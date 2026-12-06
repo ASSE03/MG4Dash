@@ -204,6 +204,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("units", 0)
         set(v) = sp.edit().putInt("units", v).apply()
 
+    /** Fork ASSE03 (repris du portage SWI68) : jeton GitHub pour l'envoi du diagnostic (dépôt privé ASSE03/MG4Dash-SWI68). */
+    var githubToken: String
+        get() = sp.getString("github_token", "") ?: ""
+        set(v) = sp.edit().putString("github_token", v.trim()).apply()
+
     /** Fork ASSE03 (repris du portage SWI68) : touche Retour partout — 0 aucune, 1 bouton flottant, 2 bord gauche, 3 bord droit. */
     var backKeyMode: Int
         get() = sp.getInt("back_key_mode", 0)

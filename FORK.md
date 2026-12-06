@@ -22,6 +22,8 @@ MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques 
 - **Accueil** : pas de carte Téléphone (contacts favoris) ; icônes de connexion du téléphone masquées par défaut.
 - **Journal** (page Énergie › JOURNAL) : recharges (kWh, coût, lieux) et trajets ; **résumé de fin de trajet** avec le score.
 - **Touche Retour partout** (Réglages › Général) : bouton flottant ou glisser depuis un bord, par-dessus toutes les applis.
+- **Diagnostic envoyé sur GitHub** (Réglages › Système › Diagnostic) : dépôt privé ASSE03/MG4Dash-SWI68, branche diagnostics ;
+  jeton GitHub saisi ou lu sur la clé USB (mg4dash_github.txt).
 - **Home Assistant** masqué (`Fork.HOME_ASSISTANT`).
 
 Le code modifié est marqué « Fork ASSE03 ». CI : `.github/workflows/build-fork.yml` (voiture + émulateur, clé de test fixe `keys/emulateur-fork.p12`).

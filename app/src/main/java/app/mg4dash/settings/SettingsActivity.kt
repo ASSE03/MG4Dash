@@ -463,6 +463,26 @@ class SettingsActivity : AppCompatActivity() {
             button(getString(R.string.st_compat_run)) { Thread { app.mg4dash.car.CarProps.dumpAll() }.start(); Compat.show(this) },
             button(getString(R.string.st_log)) { showLogDialog() },
         )
+        // Fork ASSE03 (repris du portage SWI68) : diagnostic envoyé sur GitHub (dépôt privé ASSE03/MG4Dash-SWI68)
+        val diagState = text(diag, "", R.color.text_title)
+        fun showToken() { diagState.text = if (prefs.githubToken.isBlank()) "Envoi du diagnostic : jeton GitHub absent" else "Envoi du diagnostic : jeton GitHub enregistré" }
+        showToken()
+        row(diag,
+            button("Envoyer le diagnostic") {
+                app.mg4dash.ui.Toasts.show(this, "Envoi du diagnostic…")
+                Thread {
+                    val msg = try { "Diagnostic envoyé (" + app.mg4dash.system.DiagUpload.sendNow(applicationContext).substringAfterLast('/') + ")" }
+                        catch (e: Exception) { "Envoi impossible : ${e.message}" }
+                    runOnUiThread { app.mg4dash.ui.Toasts.show(this, msg, long = true) }
+                }.start()
+            },
+            button("Jeton GitHub") { ask("Jeton GitHub", prefs.githubToken, secret = true) { prefs.githubToken = it; showToken() } },
+            button("Jeton depuis la clé USB") {
+                val t = app.mg4dash.system.DiagUpload.tokenFromUsb(this)
+                if (t == null) app.mg4dash.ui.Toasts.show(this, "Pas de mg4dash_github.txt avec un jeton sur une clé USB", long = true)
+                else { prefs.githubToken = t; showToken(); app.mg4dash.ui.Toasts.show(this, "Jeton GitHub enregistré") }
+            },
+        )
         // Storage (26/11: the head unit was full): free space, a warning under 500 MB, cleaning now
         val store = text(diag, "", R.color.text_value)
         val storeLow = text(diag, getString(R.string.st_storage_low), R.color.accent_heat)

@@ -20,7 +20,7 @@ SWI68 d'ASSE03. Version actuelle : **1.8.1-beta16-fork.17**.
 | ![Page Radio](docs/fork/radio.png) | ![Journal](docs/fork/journal.png) |
 | **Résumé de fin de trajet** | **Menu de raccourcis** (Bluetooth, Wi-Fi, Diagnostic) |
 | ![Résumé de fin de trajet](docs/fork/resume-trajet.png) | ![Menu de raccourcis](docs/fork/raccourcis.png) |
-| **Page Applis** | **Mini carte Mapbox** (style Navigation, nuit) |
+| **Page Applis** | **Mini carte Mapbox et radars fixes** (style Navigation, jour) |
 | ![Page Applis](docs/fork/applis.png) | ![Mini carte Mapbox](docs/fork/mini-carte.png) |
 
 ## Ce qui change par rapport à l'original

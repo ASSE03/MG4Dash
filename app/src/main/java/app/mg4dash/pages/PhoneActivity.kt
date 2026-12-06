@@ -207,7 +207,11 @@ class PhoneActivity : PageActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             setBackgroundResource(R.drawable.bg_button)
             setPadding(kit.dp(16), 0, kit.dp(16), 0)
+            // Fork ASSE03 (repris du portage SWI68, 28/10) : « Rechercher » du clavier Android le referme
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { v, _, _ -> hideKeyboard(v); true }
         }
+        searchField = search
         book.addView(search, kit.lp(-1, kit.dp(52), t = 12))
         contactAdapter = EntryAdapter(showType = false)
         contactEmpty = kit.text("", 18f, R.color.text_title).apply { maxLines = 3 }
@@ -301,7 +305,25 @@ class PhoneActivity : PageActivity() {
         this.adapter = adapter
         divider = null; dividerHeight = kit.dp(6)
         selector = android.graphics.drawable.ColorDrawable(0)
-        setOnItemClickListener { _, _, pos, _ -> call(adapter.items[pos].number) }
+        // Fork ASSE03 (repris du portage SWI68) : toucher un contact ou faire défiler la liste referme le clavier
+        setOnItemClickListener { v, _, pos, _ -> hideKeyboard(v); call(adapter.items[pos].number) }
+        setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
+                if (state == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard(v)
+            }
+            override fun onScroll(v: android.widget.AbsListView, a: Int, b: Int, c: Int) {}
+        })
+    }
+
+    private var searchField: EditText? = null
+
+    /** Referme le clavier, celui de MG4Dash comme celui d'Android, et retire le curseur de la recherche. */
+    private fun hideKeyboard(v: View) {
+        try {
+            searchField?.let { app.mg4dash.ui.CarKeyboard.hide(it); it.clearFocus() }
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(v.windowToken, 0)
+        } catch (_: Exception) {}
     }
 
     // ── Data ──

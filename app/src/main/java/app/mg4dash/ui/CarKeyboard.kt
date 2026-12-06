@@ -188,10 +188,17 @@ class CarKeyboard(
          * [span] gives the keyboard's left and right edges on screen, e.g. those of two cards (#93); without it, or if it
          * returns null, the keyboard takes two thirds of the screen on the driver's side.
          */
+        /** Fork ASSE03 : claviers ouverts par [attach], pour que la page puisse les refermer ([hide]). */
+        private val popups = java.util.WeakHashMap<EditText, Popup>()
+
+        /** Fork ASSE03 : referme le clavier MG4Dash de ce champ, s'il est ouvert. */
+        fun hide(field: EditText) { popups[field]?.hide() }
+
         fun attach(field: EditText, span: (() -> IntArray?)? = null, onVisible: (Boolean) -> Unit = {}) {
             if (!Prefs(field.context).ownKeyboard) return
             field.showSoftInputOnFocus = false
             val popup = Popup(field, span, onVisible) { hide -> forField(field, hide) }
+            popups[field] = popup
             field.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_UP) field.post { popup.show() }; false }
         }
 

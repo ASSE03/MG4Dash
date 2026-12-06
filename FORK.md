@@ -41,6 +41,7 @@ le fork). Version : celle de Skittle suivie de `-fork.N`. Seules les 5 dernière
 - Barre latérale : Accueil, Véhicule (icône Wi-Fi quand la voiture est connectée), Clim, Énergie, Téléphone, Radio,
   Android Auto, Réglages.
 - **Page Radio** : DAB, FM avec cadran, Android Auto ; favoris et stations, logos HD, diaporama DAB+.
+- **Page Téléphone** : pendant un appel, le bouton Appeler devient Raccrocher.
 - **Journal** (page Énergie › JOURNAL) : recharges (kWh, coût, lieux) et trajets.
 - **Menu de raccourcis** (glisser depuis le haut) : petites tuiles Bluetooth et Wi-Fi (téléphone ou réseau connecté) et
   Diagnostic (envoi immédiat).

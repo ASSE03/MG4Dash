@@ -249,14 +249,16 @@ class PhoneActivity : PageActivity() {
             }
             pad.addView(r, kit.lp(-1, 0, 1f, t = 10))
         }
-        pad.addView(kit.text(getString(R.string.ph_call), 22f).apply {
+        callButton = kit.text(getString(R.string.ph_call), 22f).apply {
             gravity = Gravity.CENTER
             setBackgroundResource(R.drawable.bg_call)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_phone, 0, 0, 0)
             compoundDrawablePadding = kit.dp(12)
             setPadding(kit.dp(24), 0, kit.dp(24), 0)
-            setOnClickListener { call(dialed.text.toString()) }
-        }, kit.lp(-1, kit.dp(64), t = 12))
+            // Fork ASSE03 (repris du portage SWI68) : pendant un appel, le bouton raccroche
+            setOnClickListener { if (inCall) hangUp() else call(dialed.text.toString()) }
+        }
+        pad.addView(callButton, kit.lp(-1, kit.dp(64), t = 12))
 
         body.addView(recent, kit.lp(0, -1, 1f, r = 6))
         body.addView(book, kit.lp(0, -1, 1f, l = 6, r = 6))
@@ -267,6 +269,7 @@ class PhoneActivity : PageActivity() {
         super.onResume()
         if (closedForMaintenance) return
         load()
+        callButton.removeCallbacks(callWatch); callButton.post(callWatch)   // Fork ASSE03 : Appeler / Raccrocher
         contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, observer)
         contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer)
     }
@@ -274,6 +277,7 @@ class PhoneActivity : PageActivity() {
     override fun onPause() {
         super.onPause()
         if (closedForMaintenance) return
+        callButton.removeCallbacks(callWatch)
         contentResolver.unregisterContentObserver(observer)
     }
 
@@ -335,6 +339,32 @@ class PhoneActivity : PageActivity() {
     // ── Appel ──
 
     private fun call(number: String) = placeCall(this, number)
+
+    // ── Fork ASSE03 (repris du portage SWI68, 28/10) : appel en cours, le bouton Appeler devient Raccrocher ──
+    private lateinit var callButton: TextView
+    private var inCall = false
+    private val callWatch = object : Runnable {
+        override fun run() {
+            val now = try { (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).isInCall } catch (_: Exception) { false }
+            if (now != inCall) {
+                inCall = now
+                callButton.text = getString(if (now) R.string.ph_hangup else R.string.ph_call)
+                callButton.setBackgroundResource(if (now) R.drawable.bg_hangup else R.drawable.bg_call)
+            }
+            callButton.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun hangUp() {
+        try {
+            @Suppress("DEPRECATION")
+            val ok = (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).endCall()
+            app.mg4dash.system.Log.i("Phone", "hang up → $ok")
+        } catch (e: Exception) {
+            app.mg4dash.system.Log.w("Phone", "hang up: ${e.message}")
+            app.mg4dash.ui.Toasts.show(this, R.string.ph_call_failed, long = true)
+        }
+    }
 
     // ── Liste ──
 

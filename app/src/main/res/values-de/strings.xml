@@ -1859,4 +1859,5 @@
     <string name="sc_bluetooth">Bluetooth</string>
     <string name="sc_wifi">WLAN</string>
     <string name="sc_diag">Diagnose</string>
+    <string name="ph_hangup">Auflegen</string>
 </resources>

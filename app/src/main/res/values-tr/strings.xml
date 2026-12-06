@@ -1859,4 +1859,5 @@
     <string name="sc_bluetooth">Bluetooth</string>
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Teşhis</string>
+    <string name="ph_hangup">Kapat</string>
 </resources>

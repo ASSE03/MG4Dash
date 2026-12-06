@@ -222,7 +222,7 @@ class EnergyActivity : PageActivity() {
             lHead.addView(limitNote)
             lim.addView(lHead, kit.lp(-1, -2))
             val limits = listOf(50, 60, 70, 80, 90, 100)
-            val (lRow, lSet) = kit.segmented(limits.map { "$it %" }) { i ->
+            val (lRow, lSet) = kit.segmented(limits.map { "$it\u00A0%" })   // Fork ASSE03 : « 100 % » sur une ligne { i ->
                 ChargeGuard.setLimit(this, limits[i]); refreshProps()
             }
             setLimit = lSet

@@ -277,6 +277,12 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/wheel_keys" />
         </service>
 
+        <!-- Fork ASSE03 : touche Retour partout (reprise du portage SWI68) -->
+        <service android:name=".system.BackService" android:label="@string/st_back_key"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/back_key" />
+        </service>
         <service android:name=".memo.MemoService" android:exported="false" />
     </application>
 </manifest>

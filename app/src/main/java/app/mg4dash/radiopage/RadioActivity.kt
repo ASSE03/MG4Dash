@@ -172,7 +172,8 @@ class RadioActivity : PageActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    withContext(Dispatchers.IO) { try { Saic68Media.read(Saic68Media.KEY_RADIO) } catch (_: Throwable) { null } }
+                    radioSnap = withContext(Dispatchers.IO) { try { Saic68Media.read(Saic68Media.KEY_RADIO) } catch (_: Throwable) { null } }
+                    showNow(MediaHub.now.value)
                     delay(1000)
                 }
             }
@@ -199,22 +200,27 @@ class RadioActivity : PageActivity() {
 
     override fun render(s: VehicleState) = Unit
 
+    /** Fork ASSE03 : la station lue au service radio SAIC (nom, texte DAB, logo), MediaHub de MG4Dash n'en a pas sur SWI68. */
+    @Volatile private var radioSnap: Saic68Media.Snapshot? = null
+
     private fun showNow(n: MediaHub.NowPlaying) {
+        if (!::title.isInitialized) return
         val aa = MediaHub.isAndroidAuto(n.packageName)
+        val r = radioSnap?.takeIf { !aa && radioIsSource() }
         val cur = Saic68Media.currentStation()
         val fm = !aa && cur?.first == SaicRadio.FM
         detail.text = when {
             !n.available -> ""
             aa -> "ANDROID AUTO"
             fm -> getString(R.string.rd_radio_fm)
-            else -> n.album.ifBlank { MediaHub.sourceLabel(n.packageName) }.uppercase()
+            else -> (r?.album ?: n.album).ifBlank { MediaHub.sourceLabel(n.packageName) }.uppercase()
         }
-        title.text = n.title.ifBlank { if (tab == TAB_AA && !MediaHub.androidAutoAvailable()) getString(R.string.rd_aa_off) else "—" }
+        title.text = (r?.title ?: n.title).ifBlank { if (tab == TAB_AA && !MediaHub.androidAutoAvailable()) getString(R.string.rd_aa_off) else "—" }
         val freq = if (fm && cur != null && cur.second > 0) String.format(java.util.Locale.getDefault(), "%.2f MHz", cur.second / 1000f) else ""
-        subtitle.text = listOf(freq, n.artist, if (aa) n.album else "").filter { it.isNotBlank() }.joinToString(" · ")
+        subtitle.text = listOf(freq, r?.artist ?: n.artist, if (aa) n.album else "").filter { it.isNotBlank() }.joinToString(" · ")
         val sl = if (!aa) slide else null
-        setArt(sl ?: n.art, photo = sl != null)
-        playBtn.setImageResource(if (n.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        setArt(sl ?: r?.art ?: n.art, photo = sl != null)
+        playBtn.setImageResource(if (r?.playing ?: n.playing) R.drawable.ic_pause else R.drawable.ic_play)
         markCurrent()
     }
 

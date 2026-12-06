@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">score gecorrigeerd voor hoogteverschil</string>
     <string name="trip_summary_regen">teruggewonnen %1$s kWh</string>
     <string name="trip_summary_title">Rit · %1$s · %2$s</string>
+    <string name="st_back_key">Terugtoets overal</string>
+    <string name="st_back_button">Knop</string>
+    <string name="st_back_left">Linkerrand</string>
+    <string name="st_back_right">Rechterrand</string>
+    <string name="st_back_key_desc">Werkt boven alle apps. Knop: tikken = terug, lang drukken = start, slepen om te verplaatsen. Rand: veeg van de rand naar het midden.</string>
 </resources>

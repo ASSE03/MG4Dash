@@ -494,6 +494,15 @@ class SettingsActivity : AppCompatActivity() {
             toggle(diag, R.string.st_energy_log, R.string.st_energy_log_desc, { prefs.energyLog }) { prefs.energyLog = it }
 
         // ════ 4G data (24/11, once a tab): this month here, the whole detail (months, days, alert, reset) in a window ════
+        // Fork ASSE03 (repris du portage SWI68) : touche Retour partout (service d'accessibilité de MG4Dash)
+        val back = panel(genR, getString(R.string.st_back_key).uppercase())
+        dropdown(back, getString(R.string.st_back_key), listOf(getString(R.string.no), getString(R.string.st_back_button),
+            getString(R.string.st_back_left), getString(R.string.st_back_right)), { prefs.backKeyMode }) {
+            prefs.backKeyMode = it
+            if (it != 0) app.mg4dash.system.BackService.ensureEnabled(this)
+            app.mg4dash.system.BackKey.apply(this)
+        }
+        text(back, getString(R.string.st_back_key_desc), R.color.text_title)
         // Fork ASSE03 (repris du portage SWI68) : Wi-Fi de la voiture maintenu allumé
         val hs = panel(genR, getString(R.string.st_hs_title))
         toggle(hs, R.string.st_hs_state, R.string.st_hs_desc, { prefs.wifiAuto }) {

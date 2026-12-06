@@ -204,6 +204,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("units", 0)
         set(v) = sp.edit().putInt("units", v).apply()
 
+    /** Fork ASSE03 (repris du portage SWI68) : touche Retour partout — 0 aucune, 1 bouton flottant, 2 bord gauche, 3 bord droit. */
+    var backKeyMode: Int
+        get() = sp.getInt("back_key_mode", 0)
+        set(v) = sp.edit().putInt("back_key_mode", v).apply()
+
     /** Fork ASSE03 (repris du portage SWI68) : radars fixes sur la mini carte. */
     var mapRadars: Boolean
         get() = sp.getBoolean("map_radars", true)

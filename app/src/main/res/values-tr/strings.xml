@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">puan yükseltiye göre düzeltildi</string>
     <string name="trip_summary_regen">recovered %1$s kWh</string>
     <string name="trip_summary_title">Trip · %1$s · %2$s</string>
+    <string name="st_back_key">Her yerde geri tuşu</string>
+    <string name="st_back_button">Düğme</string>
+    <string name="st_back_left">Sol kenar</string>
+    <string name="st_back_right">Sağ kenar</string>
+    <string name="st_back_key_desc">Tüm uygulamaların üzerinde çalışır. Düğme: dokun = geri, uzun bas = ana ekran, taşımak için sürükle. Kenar: kenardan ortaya kaydır.</string>
 </resources>

@@ -2186,19 +2186,21 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private var appsDownX = 0f
     private var appsDownY = 0f
     private var appsAllowed = false
+    private var appsMin = 0.18f
 
     private fun appsSwipe(ev: android.view.MotionEvent): Boolean {
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 appsDownX = ev.rawX; appsDownY = ev.rawY
-                appsAllowed = !insideView(b.mediaCard, ev.rawX, ev.rawY) && frames.values.none { f ->
-                    insideView(f.box, ev.rawX, ev.rawY) && (f.cards.size >= 2 || f.shown in listOf(Card.MAP, Card.WEB, Card.AA))
-                }
+                val inFrame = frames.values.firstOrNull { f -> insideView(f.box, ev.rawX, ev.rawY) }
+                appsAllowed = !insideView(b.mediaCard, ev.rawX, ev.rawY) && inFrame?.shown !in listOf(Card.MAP, Card.WEB, Card.AA)
+                // Sur un emplacement à plusieurs cartes, un glissement court change de carte : il faut un long glissement
+                appsMin = if ((inFrame?.cards?.size ?: 0) >= 2) 0.35f else 0.18f
             }
             android.view.MotionEvent.ACTION_POINTER_DOWN -> appsAllowed = false
             android.view.MotionEvent.ACTION_UP -> {
                 val dx = appsDownX - ev.rawX; val dy = Math.abs(ev.rawY - appsDownY)
-                if (appsAllowed && dx > resources.displayMetrics.widthPixels * 0.18f && dy < dx / 2) {
+                if (appsAllowed && dx > resources.displayMetrics.widthPixels * appsMin && dy < dx / 2) {
                     appsAllowed = false
                     app.mg4dash.apps.AppsPageActivity.open(this)
                     return true

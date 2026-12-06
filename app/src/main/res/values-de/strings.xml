@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">Wertung um Höhenmeter bereinigt</string>
     <string name="trip_summary_regen">zurückgewonnen %1$s kWh</string>
     <string name="trip_summary_title">Fahrt · %1$s · %2$s</string>
+    <string name="st_back_key">Zurück-Taste überall</string>
+    <string name="st_back_button">Taste</string>
+    <string name="st_back_left">Linker Rand</string>
+    <string name="st_back_right">Rechter Rand</string>
+    <string name="st_back_key_desc">Funktioniert über allen Apps, auch wenn MG4Dash nicht angezeigt wird. Taste: Tippen = zurück, lang drücken = Startseite, ziehen zum Verschieben. Rand: vom Rand zur Mitte wischen.</string>
 </resources>

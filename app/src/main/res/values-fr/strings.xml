@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">score corrigé du dénivelé</string>
     <string name="trip_summary_regen">récupéré %1$s kWh</string>
     <string name="trip_summary_title">Trajet · %1$s · %2$s</string>
+    <string name="st_back_key">Touche Retour partout</string>
+    <string name="st_back_button">Bouton</string>
+    <string name="st_back_left">Bord gauche</string>
+    <string name="st_back_right">Bord droit</string>
+    <string name="st_back_key_desc">Fonctionne par-dessus toutes les applis, même quand MG4Dash n\'est pas affiché. Bouton : toucher = retour, appui long = accueil, glisser pour le déplacer. Bord : glisser depuis le bord vers le centre.</string>
 </resources>

@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">puntuación corregida por desnivel</string>
     <string name="trip_summary_regen">recuperado %1$s kWh</string>
     <string name="trip_summary_title">Trayecto · %1$s · %2$s</string>
+    <string name="st_back_key">Tecla Atrás en todas partes</string>
+    <string name="st_back_button">Botón</string>
+    <string name="st_back_left">Borde izq.</string>
+    <string name="st_back_right">Borde der.</string>
+    <string name="st_back_key_desc">Funciona sobre todas las apps. Botón: tocar = atrás, pulsación larga = inicio, arrastrar para moverlo. Borde: deslizar desde el borde hacia el centro.</string>
 </resources>

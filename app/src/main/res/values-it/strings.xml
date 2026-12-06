@@ -1851,4 +1851,9 @@
     <string name="trip_score_note">punteggio corretto per il dislivello</string>
     <string name="trip_summary_regen">recuperati %1$s kWh</string>
     <string name="trip_summary_title">Viaggio · %1$s · %2$s</string>
+    <string name="st_back_key">Tasto Indietro ovunque</string>
+    <string name="st_back_button">Pulsante</string>
+    <string name="st_back_left">Bordo sin.</string>
+    <string name="st_back_right">Bordo des.</string>
+    <string name="st_back_key_desc">Funziona sopra tutte le app. Pulsante: tocco = indietro, pressione lunga = home, trascina per spostarlo. Bordo: scorri dal bordo verso il centro.</string>
 </resources>

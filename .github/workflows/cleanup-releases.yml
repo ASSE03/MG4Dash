@@ -1,0 +1,32 @@
+# Fork ASSE03 : ménage des releases, lancé quand ce fichier change (ou à la main) : les versions en panne listées
+# ci-dessous sont retirées, puis seules les 5 dernières versions v…-fork.N sont gardées. « emulateur » n'est jamais touchée.
+name: Ménage des versions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cleanup-releases.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # fork.16 : plantage à l'ouverture du menu de raccourcis (corrigé dans la fork.17)
+      BROKEN: "v1.8.1-beta16-fork.16"
+    steps:
+      - name: Retirer les versions en panne, garder les 5 dernières
+        run: |
+          set -euo pipefail
+          for tag in $BROKEN; do
+            gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag && echo "retiré $tag (en panne)" || true
+          done
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("v")) | select(.tag_name | contains("-fork.")) | [.created_at, .tag_name] | @tsv' \
+            | sort -r | tail -n +6 | cut -f2 | while read -r tag; do
+              gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag && echo "supprimé $tag" || true
+            done
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'

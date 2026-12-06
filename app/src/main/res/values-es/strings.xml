@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">Como al apagar</string>
     <string name="st_clim_start_on">Siempre encendida</string>
     <string name="st_clim_start_off">Siempre apagada</string>
+    <string name="st_hs_title">WI-FI</string>
+    <string name="st_hs_state">Activar Wi-Fi con MG4Dash: %1$s</string>
+    <string name="st_hs_desc">El Wi-Fi del coche se activa al iniciar MG4Dash y se reactiva si se apaga (comprobado cada minuto), para conectarse a las redes guardadas en el coche.</string>
+    <string name="st_cluster">Módulo en la pantalla del conductor</string>
+    <string name="st_cluster_desc">Sustituye el cuadro derecho del cuadro de instrumentos: guiado y límite en la pestaña Navegación, carátula y título en Música (SWI68).</string>
+    <string name="st_cluster_blink">Límite intermitente al exceder</string>
+    <string name="st_cluster_blink_desc">En la pantalla del conductor, por encima del límite + 2 km/h</string>
 </resources>

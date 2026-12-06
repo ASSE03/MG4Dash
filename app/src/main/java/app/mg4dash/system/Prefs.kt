@@ -204,8 +204,23 @@ class Prefs(context: Context) {
         get() = sp.getInt("units", 0)
         set(v) = sp.edit().putInt("units", v).apply()
 
-    /** Widget titles: always hidden (less busy, the option was removed). */
-    val hideTitles: Boolean get() = true
+    /** Fork ASSE03 (repris du portage SWI68) : module MG4Dash sur l'écran conducteur (combiné). */
+    var clusterModule: Boolean
+        get() = sp.getBoolean("cluster_module", false)
+        set(v) = sp.edit().putBoolean("cluster_module", v).apply()
+    var clusterLimitBlink: Boolean
+        get() = sp.getBoolean("cluster_limit_blink", true)
+        set(v) = sp.edit().putBoolean("cluster_limit_blink", v).apply()
+
+    /** Fork ASSE03 (repris du portage SWI68) : allume le Wi-Fi de la voiture quand MG4Dash tourne. */
+    var wifiAuto: Boolean
+        get() = sp.getBoolean("wifi_auto", false)
+        set(v) = sp.edit().putBoolean("wifi_auto", v).apply()
+
+    /** Widget titles (fork ASSE03 : l'option revient, titres affichés par défaut). */
+    var hideTitles: Boolean
+        get() = sp.getBoolean("hide_titles", false)
+        set(v) = sp.edit().putBoolean("hide_titles", v).apply()
 
     /** Map layout weather: 0 = hourly forecast, 1 = daily. */
     var weatherPage: Int
@@ -422,9 +437,9 @@ class Prefs(context: Context) {
         get() = sp.getInt("start_playback", 0)
         set(v) = sp.edit().putInt("start_playback", v).apply()
 
-    /** Playback paused when the car leaves READY (25/11), off by default. */
+    /** Playback paused when the car leaves READY (25/11). Fork ASSE03 : activé par défaut (comme le portage SWI68). */
     var pauseOutOfReady: Boolean
-        get() = sp.getBoolean("pause_out_of_ready", false)
+        get() = sp.getBoolean("pause_out_of_ready", true)
         set(v) = sp.edit().putBoolean("pause_out_of_ready", v).apply()
 
     /** Last playback state seen (#36), recorded at each change, with its time ([lastPlayingAt], wall clock). */

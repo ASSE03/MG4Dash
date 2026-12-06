@@ -270,7 +270,16 @@ object MediaHub {
             Log.i(TAG, "$cur gone: Android Auto had no music of its own, back to $pkg (${if (play) "playing" else "paused"})")
             autoSwitch(pkg, "$cur gone, $pkg under it", play = play); return
         }
-        if (curGone && !toProjection) { Log.i(TAG, "$cur gone: mode $mode, order $order, available $avail"); replacement(order, cur, avail, carPlay)?.let { autoSwitch(it, "$cur gone", play = playingState()) }; return }
+        if (curGone && !toProjection) {
+            Log.i(TAG, "$cur gone: mode $mode, order $order, available $avail")
+            // Fork ASSE03 (repris du portage SWI68, 17/11 et 23/11) : Android Auto parti avec le téléphone en quittant la
+            // voiture (plus en READY, ou en P) : la source est remplacée mais ne joue pas, sinon la radio jouait dans la
+            // voiture vide et la voiture la relançait d'elle-même à son réveil suivant (chauffage à distance)
+            val leaving = isAndroidAuto(cur) && (try { app.mg4dash.car.ReadyState.ready() == false || app.mg4dash.car.ReadyState.inPark() == true } catch (_: Exception) { false })
+            if (leaving) Log.i(TAG, "$cur gone while leaving the car (out of READY or in P): replaced without playing")
+            replacement(order, cur, avail, carPlay)?.let { autoSwitch(it, "$cur gone", play = playingState() && !leaving) }
+            return
+        }
         // As the car, or a fixed source: chosen once at startup (the sequence), then only replaced when lost
         if (mode >= 1) return
         // An app took the source (Android Auto, CarPlay, DiAuto starting its music…): that is intended,

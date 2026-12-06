@@ -1,0 +1,16 @@
+# MG4Dash — fork ASSE03
+
+MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques réglages repris du portage SWI68 :
+
+- **Mises à jour** depuis les releases de ce dépôt (`ASSE03/MG4Dash`), pas celles de Skittle6938 : même paquet et même
+  clé, elles remplaceraient le fork. Version : celle de Skittle suivie de `-fork.N`.
+- **Wi-Fi de la voiture** maintenu allumé (Réglages › Général › Wi-Fi, désactivé par défaut).
+- **Radio** : « Pause hors READY » activée par défaut ; Android Auto parti en quittant la voiture (plus en READY, ou en P) :
+  la source de remplacement ne joue pas.
+- **Fond noir pur** et **taille du texte** indépendante du réglage de police de la voiture.
+- **Titres des widgets** : option « Masquer les titres des widgets » (Réglages › Apparence), titres affichés par défaut.
+- **Module sur l'écran conducteur** (Réglages › Apparence, désactivé par défaut) : guidage, musique et limitation dans le
+  carré de droite du combiné (SWI68). Limitation : celle de la carte Avertisseur, quand elle est sur l'accueil.
+- **Home Assistant** masqué (`Fork.HOME_ASSISTANT`).
+
+Le code modifié est marqué « Fork ASSE03 ». CI : `.github/workflows/build-fork.yml` (voiture + émulateur).

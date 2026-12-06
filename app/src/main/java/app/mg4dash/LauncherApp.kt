@@ -205,6 +205,8 @@ class LauncherApp : Application() {
         }
         // MG4Dash's own traffic on the Wi-Fi first, before the weather and the map ask for anything
         app.mg4dash.system.WifiFirst.start(this)
+        app.mg4dash.system.Hotspot.start(this)   // Fork ASSE03 : Wi-Fi de la voiture maintenu allumé (option)
+        if (!BuildConfig.MOCK) app.mg4dash.system.ClusterModule.apply(this)   // Fork ASSE03 : module de l'écran conducteur (option)
         WeatherRepo.start(this)
         app.mg4dash.system.DataUsage.start(this)
         app.mg4dash.ui.Themes.publish(this)

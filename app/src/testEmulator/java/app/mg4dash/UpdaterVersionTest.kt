@@ -17,6 +17,11 @@ class UpdaterVersionTest {
         assertFalse(Updater.isNewer("1.4.0", "1.4.0"))
         assertFalse(Updater.isNewer("1.4.1-beta0", "1.4.1-beta0"))
         assertTrue(Updater.isNewer("0.8.10", "0.8.2"))
+        // Fork ASSE03 : numéro du fork après celui de la bêta
+        assertTrue(Updater.isNewer("1.8.1-beta16-fork.1", "1.8.1-beta16"))
+        assertTrue(Updater.isNewer("1.8.1-beta16-fork.10", "1.8.1-beta16-fork.9"))
+        assertTrue(Updater.isNewer("1.8.1-beta17-fork.1", "1.8.1-beta16-fork.10"))
+        assertFalse(Updater.isNewer("1.8.1-beta16-fork.2", "1.8.1-beta16-fork.2"))
     }
 
     @Test fun notesLanguage() {

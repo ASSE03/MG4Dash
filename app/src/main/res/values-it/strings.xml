@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">Come allo spegnimento</string>
     <string name="st_clim_start_on">Sempre acceso</string>
     <string name="st_clim_start_off">Sempre spento</string>
+    <string name="st_hs_title">WI-FI</string>
+    <string name="st_hs_state">Accendi il Wi-Fi con MG4Dash: %1$s</string>
+    <string name="st_hs_desc">Il Wi-Fi dell\'auto si accende all\'avvio di MG4Dash e si riaccende se si spegne (controllo ogni minuto), per collegarsi alle reti salvate nell\'auto.</string>
+    <string name="st_cluster">Modulo sul display conducente</string>
+    <string name="st_cluster_desc">Sostituisce il riquadro destro del quadro strumenti: guida e limite nella scheda Navigazione, copertina e titolo in Musica (SWI68).</string>
+    <string name="st_cluster_blink">Limite lampeggiante in eccesso di velocità</string>
+    <string name="st_cluster_blink_desc">Sul display conducente, oltre il limite + 2 km/h</string>
 </resources>

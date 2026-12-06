@@ -22,9 +22,10 @@ import kotlinx.coroutines.launch
  */
 object Updater {
     private const val TAG = "Update"
-    private const val API = "https://api.github.com/repos/Skittle6938/MG4Dash/releases?per_page=10"
+    // Fork ASSE03 : nos releases, pas celles de Skittle6938 (même paquet, même clé : elles écraseraient le fork)
+    private const val API = "https://api.github.com/repos/${Fork.REPO}/releases?per_page=10"
     /** Latest non-beta release (GitHub ignores pre-releases and drafts). */
-    private const val API_STABLE = "https://api.github.com/repos/Skittle6938/MG4Dash/releases/latest"
+    private const val API_STABLE = "https://api.github.com/repos/${Fork.REPO}/releases/latest"
 
     /** A check gives up after this, whatever the networks (27/11, #137); room for two 10 s name lookups and the 4G (02/12). */
     const val CHECK_MS = 35_000L
@@ -143,7 +144,9 @@ object Updater {
      */
     fun isNewer(remote: String, local: String = BuildConfig.VERSION_NAME): Boolean {
         fun core(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        fun pre(v: String): Int? = if (!v.contains('-')) null else v.substringAfter('-').filter { it.isDigit() }.toIntOrNull() ?: 0
+        // Fork ASSE03 : « 1.8.1-beta16-swi68.3 » → 16, 3 : nombre par nombre (le numéro du fork compte)
+        fun pre(v: String): List<Int>? = if (!v.contains('-')) null else
+            Regex("\\d+").findAll(v.substringAfter('-')).map { it.value.toIntOrNull() ?: 0 }.toList()
         val a = core(remote); val b = core(local)
         for (i in 0 until maxOf(a.size, b.size)) {
             val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
@@ -153,7 +156,13 @@ object Updater {
         return when {
             pa == null -> pb != null      // final against beta: newer
             pb == null -> false           // beta against final: older
-            else -> pa > pb
+            else -> {
+                for (i in 0 until maxOf(pa.size, pb.size)) {
+                    val x = pa.getOrElse(i) { 0 }; val y = pb.getOrElse(i) { 0 }
+                    if (x != y) return x > y
+                }
+                false
+            }
         }
     }
 

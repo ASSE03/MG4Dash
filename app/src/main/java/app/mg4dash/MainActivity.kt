@@ -345,9 +345,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
 
     /** Titles hidden (less busy, always), and the Map layout's finish. */
     private fun layoutLook() {
-        b.climHeader.visibility = if (mapLayout || Dock.vertical(this)) View.GONE else View.INVISIBLE
-        (b.energyCard.getChildAt(0) as LinearLayout).getChildAt(0).visibility = View.INVISIBLE
-        secondary.values.forEach { it.title.visibility = View.INVISIBLE }
+        // Fork ASSE03 : titres masqués seulement avec l'option « Masquer les titres des widgets »
+        val hide = prefs.hideTitles
+        b.climHeader.visibility = if (mapLayout || Dock.vertical(this)) View.GONE else if (hide) View.INVISIBLE else View.VISIBLE
+        (b.energyCard.getChildAt(0) as LinearLayout).getChildAt(0).visibility = if (hide) View.INVISIBLE else View.VISIBLE
+        secondary.values.forEach { it.title.visibility = if (hide) View.INVISIBLE else View.VISIBLE }
         // Map: speed, heading and altitude in place of the "Position" title (issue #6)
         (0 until b.mapCard.childCount).map { b.mapCard.getChildAt(it) }
             .filter { it is TextView && it.text?.toString() == getString(R.string.title_position) }
@@ -1300,6 +1302,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
 
     /** The shortcuts card's options (24/11): Home Assistant, which its shortcuts use. */
     private fun shortcutsOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup =
+        if (!app.mg4dash.system.Fork.HOME_ASSISTANT) popup else   // Fork ASSE03 : Home Assistant masqué
         popup.action(getString(R.string.st_ha_settings), getString(R.string.st_ha_desc), getString(R.string.opt_open)) {
             app.mg4dash.settings.SettingsActivity.openHa(this)
         }

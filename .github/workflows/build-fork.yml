@@ -1,0 +1,67 @@
+# Fork ASSE03 : compile MG4Dash (voiture, signée clé plateforme AOSP test-keys) et la version émulateur, puis publie.
+# À chaque push sur main qui change la version (app/build.gradle.kts), ou à la main (Actions → Run workflow).
+#  - release « v<version> » : MG4Dash-<version>.apk pour la voiture (vue par les mises à jour de MG4Dash) ;
+#  - pré-release « emulateur » : MG4Dash-<version>-emulateur.apk (app.mg4dash.emu, données simulées, clé de debug).
+name: Build fork
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/build.gradle.kts']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-fork
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compiler
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          python3 i18n/gen.py --check
+          ./gradlew --no-daemon -q :app:assembleCarRelease :app:assembleEmulatorRelease
+      - name: Signer (clé plateforme AOSP test-keys)
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          [ -x "$BT/apksigner" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0' > /dev/null
+          mkdir -p dist
+          KEY="$RUNNER_TEMP/platform.pk8"
+          curl -fsSL "https://android.googlesource.com/platform/build/+/refs/tags/android-9.0.0_r61/target/product/security/platform.pk8?format=TEXT" | base64 -d > "$KEY"
+          "$BT/apksigner" sign --key "$KEY" --cert keys/platform.x509.pem \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false \
+            --out "dist/MG4Dash-$VERSION.apk" app/build/outputs/apk/car/release/app-car-release-unsigned.apk
+          rm -f "$KEY"
+          "$BT/apksigner" verify --print-certs "dist/MG4Dash-$VERSION.apk" | head -3
+          cp app/build/outputs/apk/emulator/release/app-emulator-release.apk "dist/MG4Dash-$VERSION-emulateur.apk"
+          ls -l dist
+      - name: Publier
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "$TAG" "dist/MG4Dash-$VERSION.apk" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "MG4Dash $VERSION (fork ASSE03)" \
+            --notes "MG4Dash de Skittle6938 avec les réglages du fork ASSE03. Voir FORK.md."
+          gh release delete emulateur -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create emulateur "dist/MG4Dash-$VERSION-emulateur.apk" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "MG4Dash $VERSION (fork ASSE03) — émulateur" \
+            --notes "Version pour l'émulateur Android du PC (app.mg4dash.emu, données simulées). Ne pas installer dans la voiture."

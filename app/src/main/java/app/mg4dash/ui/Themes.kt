@@ -95,7 +95,7 @@ object Themes {
 
     /** Colours of the selector's dots (same order as the lists). */
     val BACKGROUND_SWATCHES = intArrayOf(
-        0xFF0E1939.toInt(), 0xFF0E0E10.toInt(), 0xFF1B222D.toInt(), 0xFF11372A.toInt(), 0xFF3A0D18.toInt(), 0xFF152632.toInt(), 0xFF09313F.toInt(), 0xFF0B3C38.toInt(), 0xFF0A3E1B.toInt(), 0xFF1E3314.toInt(), 0xFF303611.toInt(), 0xFF312817.toInt(), 0xFF3C280B.toInt(), 0xFF39200E.toInt(), 0xFF3F1609.toInt(), 0xFF3F0909.toInt(), 0xFF390E29.toInt(), 0xFF361136.toInt(), 0xFF270E39.toInt(), 0xFF0F0B3C.toInt(), 0xFF061042.toInt(), 0xFF132935.toInt(), 0xFF242424.toInt(), 0xFF2D241B.toInt())
+        0xFF0E1939.toInt(), 0xFF000000.toInt(), 0xFF1B222D.toInt(), 0xFF11372A.toInt(), 0xFF3A0D18.toInt(), 0xFF152632.toInt(), 0xFF09313F.toInt(), 0xFF0B3C38.toInt(), 0xFF0A3E1B.toInt(), 0xFF1E3314.toInt(), 0xFF303611.toInt(), 0xFF312817.toInt(), 0xFF3C280B.toInt(), 0xFF39200E.toInt(), 0xFF3F1609.toInt(), 0xFF3F0909.toInt(), 0xFF390E29.toInt(), 0xFF361136.toInt(), 0xFF270E39.toInt(), 0xFF0F0B3C.toInt(), 0xFF061042.toInt(), 0xFF132935.toInt(), 0xFF242424.toInt(), 0xFF2D241B.toInt())
     val ACCENT_SWATCHES = intArrayOf(0xFF2979FF.toInt(), 0xFF8E99A8.toInt(), 0xFFE53935.toInt(), 0xFF00C853.toInt(), 0xFFFF8F00.toInt(),
         0xFF00B8D4.toInt(), 0xFF00BFA5.toInt(), 0xFF1DE9B6.toInt(), 0xFF64DD17.toInt(), 0xFFAEEA00.toInt(), 0xFFFFD600.toInt(), 0xFFFFC400.toInt(), 0xFFFFAB00.toInt(), 0xFFFF6D00.toInt(), 0xFFFF6E40.toInt(), 0xFFFF4081.toInt(), 0xFFF50057.toInt(), 0xFFD500F9.toInt(), 0xFFAA00FF.toInt(), 0xFF7C4DFF.toInt(), 0xFFB388FF.toInt(), 0xFF536DFE.toInt(), 0xFF00B0FF.toInt(), 0xFF40C4FF.toInt())
     /**
@@ -308,7 +308,8 @@ object Themes {
         val scale = if (!full && h in 400 until FULL_HEIGHT_DP - 8) h / FULL_HEIGHT_DP.toFloat() else 1f
         val m = activity.resources.displayMetrics
         m.density = sys.density * big * scale
-        m.scaledDensity = sys.scaledDensity * big * scale
+        // Fork ASSE03 : la taille de texte de MG4Dash, quel que soit le réglage de police de la voiture
+        m.scaledDensity = sys.density * big * scale
         m.densityDpi = (sys.densityDpi * big * scale).toInt()
     }
 

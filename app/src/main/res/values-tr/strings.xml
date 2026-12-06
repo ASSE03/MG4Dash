@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">Kapanıştaki gibi</string>
     <string name="st_clim_start_on">Her zaman açık</string>
     <string name="st_clim_start_off">Her zaman kapalı</string>
+    <string name="st_hs_title">WI-FI</string>
+    <string name="st_hs_state">Turn Wi-Fi on with MG4Dash: %1$s</string>
+    <string name="st_hs_desc">The car\'s Wi-Fi is turned on when MG4Dash starts, and turned back on if it goes off (checked every minute), so it joins the networks saved in the car settings.</string>
+    <string name="st_cluster">Driver display module</string>
+    <string name="st_cluster_desc">Replaces the right square of the instrument cluster: guidance and speed limit on the Navigation tab, cover and title on the Music tab (SWI68).</string>
+    <string name="st_cluster_blink">Hız aşımında yanıp sönen sınır</string>
+    <string name="st_cluster_blink_desc">Sürücü ekranında, sınır + 2 km/s üzerinde</string>
 </resources>

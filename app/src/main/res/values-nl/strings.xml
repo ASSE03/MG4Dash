@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">Zoals bij het uitschakelen</string>
     <string name="st_clim_start_on">Altijd aan</string>
     <string name="st_clim_start_off">Altijd uit</string>
+    <string name="st_hs_title">WIFI</string>
+    <string name="st_hs_state">Wifi aanzetten met MG4Dash: %1$s</string>
+    <string name="st_hs_desc">De wifi van de auto gaat aan bij het starten van MG4Dash en weer aan als hij uitgaat (elke minuut gecontroleerd), om te verbinden met de opgeslagen netwerken.</string>
+    <string name="st_cluster">Module op het bestuurdersscherm</string>
+    <string name="st_cluster_desc">Vervangt het rechtervak van het instrumentenpaneel: navigatie en limiet op het tabblad Navigatie, hoes en titel op Muziek (SWI68).</string>
+    <string name="st_cluster_blink">Knipperende limiet bij te hard rijden</string>
+    <string name="st_cluster_blink_desc">Op het bestuurdersscherm, boven de limiet + 2 km/u</string>
 </resources>

@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">Wie beim Ausschalten</string>
     <string name="st_clim_start_on">Immer an</string>
     <string name="st_clim_start_off">Immer aus</string>
+    <string name="st_hs_title">WLAN</string>
+    <string name="st_hs_state">WLAN mit MG4Dash einschalten: %1$s</string>
+    <string name="st_hs_desc">Das WLAN des Autos wird beim Start von MG4Dash eingeschaltet und wieder eingeschaltet, falls es ausgeht (jede Minute geprüft), um sich mit den gespeicherten Netzen zu verbinden.</string>
+    <string name="st_cluster">Modul im Fahrerdisplay</string>
+    <string name="st_cluster_desc">Ersetzt das rechte Quadrat des Kombiinstruments: Navigation und Tempolimit im Navigations-Tab, Cover und Titel im Musik-Tab (SWI68).</string>
+    <string name="st_cluster_blink">Blinkendes Tempolimit bei Überschreitung</string>
+    <string name="st_cluster_blink_desc">Im Fahrerdisplay, ab Tempolimit + 2 km/h (Fahrzeug- oder GPS-Geschwindigkeit)</string>
 </resources>

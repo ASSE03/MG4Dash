@@ -214,10 +214,13 @@ class SettingsActivity : AppCompatActivity() {
         row(wheelPanel, button(getString(R.string.wh_configure)) { WheelWindow(this).show() })
         text(wheelPanel, getString(R.string.pf_all), R.color.text_title)
         // Home Assistant back in General (Marc, 28/11), between the wheel's shortcuts and the 4G data
+        // Fork ASSE03 : Home Assistant masqué
+        if (app.mg4dash.system.Fork.HOME_ASSISTANT) {
         val ha = panel(genR, "Home Assistant")
         app.mg4dash.ui.Rows.add(ha, app.mg4dash.ui.Rows.row(pageContext, getString(R.string.st_ha_settings),
             prefs.haUrl.takeIf { it.isNotBlank() }?.let { getString(R.string.st_ha_url, it) } ?: getString(R.string.st_ha_setup_hint),
             app.mg4dash.ui.Rows.chevron(pageContext)) { HaWindow.show(this) })
+        }
         // Language, units, tyre pressure and clock in one window (29/11, Marc); the row recalls what is shown now
         val formats = panel(genL, getString(R.string.st_lang_formats).uppercase())
         lateinit var formatsRow: LinearLayout
@@ -238,6 +241,13 @@ class SettingsActivity : AppCompatActivity() {
             if (prefs.themeMode != it) { prefs.themeMode = it; onThemeChanged() }
         }
         toggle(theme, R.string.st_night_sun, R.string.st_night_sun_desc, { prefs.nightBySun }) { prefs.nightBySun = it; app.mg4dash.ui.Themes.publish(this) }
+        // Fork ASSE03 : titres des widgets affichés ou masqués
+        toggle(theme, R.string.st_map_titles, null, { prefs.hideTitles }) { prefs.hideTitles = it }
+        // Fork ASSE03 (repris du portage SWI68) : module sur l'écran conducteur
+        toggle(theme, R.string.st_cluster, R.string.st_cluster_desc, { prefs.clusterModule }) {
+            prefs.clusterModule = it; app.mg4dash.system.ClusterModule.apply(this)
+        }
+        toggle(theme, R.string.st_cluster_blink, R.string.st_cluster_blink_desc, { prefs.clusterLimitBlink }) { prefs.clusterLimitBlink = it }
         // Today's times at the car's position, for information
         text(theme, app.mg4dash.system.SunTimes.position(this)?.let { (lat, lon) ->
             app.mg4dash.system.SunTimes.of(lat, lon)?.let { (rise, set) ->
@@ -484,6 +494,12 @@ class SettingsActivity : AppCompatActivity() {
             toggle(diag, R.string.st_energy_log, R.string.st_energy_log_desc, { prefs.energyLog }) { prefs.energyLog = it }
 
         // ════ 4G data (24/11, once a tab): this month here, the whole detail (months, days, alert, reset) in a window ════
+        // Fork ASSE03 (repris du portage SWI68) : Wi-Fi de la voiture maintenu allumé
+        val hs = panel(genR, getString(R.string.st_hs_title))
+        toggle(hs, R.string.st_hs_state, R.string.st_hs_desc, { prefs.wifiAuto }) {
+            prefs.wifiAuto = it
+            if (it) app.mg4dash.system.Hotspot.ensureOn(this)
+        }
         val data = panel(genR, getString(R.string.du_tab).uppercase())
         val last30 = TextView(pageContext)
         app.mg4dash.ui.Rows.add(data, app.mg4dash.ui.Rows.row(pageContext, getString(R.string.du_last30), null, last30.apply {

@@ -1788,4 +1788,11 @@
     <string name="st_clim_start_last">As at the stop</string>
     <string name="st_clim_start_on">Always on</string>
     <string name="st_clim_start_off">Always off</string>
+    <string name="st_hs_title">WI-FI</string>
+    <string name="st_hs_state">Turn Wi-Fi on with MG4Dash: %1$s</string>
+    <string name="st_hs_desc">The car\'s Wi-Fi is turned on when MG4Dash starts, and turned back on if it goes off (checked every minute), so it joins the networks saved in the car settings.</string>
+    <string name="st_cluster">Driver display module</string>
+    <string name="st_cluster_desc">Replaces the right square of the instrument cluster: guidance and speed limit on the Navigation tab, cover and title on the Music tab (SWI68). Speed limit from the Speed camera card, when it is on the home screen.</string>
+    <string name="st_cluster_blink">Flashing speed limit when speeding</string>
+    <string name="st_cluster_blink_desc">On the driver display, above the limit + 2 km/h (car or GPS speed)</string>
 </resources>

@@ -318,19 +318,21 @@ object Shortcuts {
     fun edit(activity: Activity, i: Int, refresh: () -> Unit) {
         val prefs = Prefs(activity)
         val ha = get(prefs, i) as? Slot.Ha
+        // Fork ASSE03 : sans Home Assistant (Fork.HOME_ASSISTANT)
+        val haOn = app.mg4dash.system.Fork.HOME_ASSISTANT
         val choices = listOfNotNull(
             activity.getString(R.string.sc_app),
-            activity.getString(R.string.sc_ha),
+            activity.getString(R.string.sc_ha).takeIf { haOn },
             activity.getString(R.string.sc_adb),
             ha?.let { activity.getString(R.string.sc_state) },
             activity.getString(R.string.sc_clear),
             activity.getString(R.string.sw_fav_count),
-            activity.getString(R.string.st_ha_settings),
+            activity.getString(R.string.st_ha_settings).takeIf { haOn },
         ).toTypedArray()
         app.mg4dash.ui.Windows.pick(activity, activity.getString(R.string.sc_edit), choices.toList()) { w ->
                 when (choices[w]) {
                     choices[0] -> pickApp(activity, choices[0]) { cn -> if (cn != null) { set(prefs, i, Slot.App(cn)); refresh() } }
-                    choices[1] -> pickHa(activity) { set(prefs, i, it); refresh() }
+                    activity.getString(R.string.sc_ha) -> pickHa(activity) { set(prefs, i, it); refresh() }
                     activity.getString(R.string.sc_clear) -> { set(prefs, i, Slot.Empty); refresh() }
                     activity.getString(R.string.sc_adb) -> { set(prefs, i, Slot.Adb); refresh() }
                     activity.getString(R.string.sw_fav_count) -> pickDensity(activity, refresh)

@@ -13,6 +13,16 @@ SWI68 d'ASSE03. Version actuelle : **1.8.1-beta16-fork.17**.
 - Le paquet est celui de l'original (`app.mg4dash`) : MG4Link le reconnaît (carte supplémentaire dans la carte Android Auto,
   choix *Autre appli*). La MG4Dash d'origine de Skittle ne peut pas être installée à côté.
 
+## Captures (émulateur, données simulées)
+
+| Page Radio | Journal des recharges et des trajets |
+|---|---|
+| ![Page Radio](docs/fork/radio.png) | ![Journal](docs/fork/journal.png) |
+| **Résumé de fin de trajet** | **Menu de raccourcis** (Bluetooth, Wi-Fi, Diagnostic) |
+| ![Résumé de fin de trajet](docs/fork/resume-trajet.png) | ![Menu de raccourcis](docs/fork/raccourcis.png) |
+| **Page Applis** | |
+| ![Page Applis](docs/fork/applis.png) | |
+
 ## Ce qui change par rapport à l'original
 
 **Mises à jour** depuis les releases de ce dépôt, pas celles de Skittle6938 (même paquet et même clé : elles remplaceraient

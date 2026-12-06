@@ -19,6 +19,7 @@ MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques 
 - **Mini carte** : tuiles Mapbox (jeton du compte Mapbox, saisi ou lu sur la clé USB dans mg4dash_mapbox.txt) et radars fixes
   de France (liste d'Horizon Maps) ; réglages par l'appui long sur la carte › options.
 - **Page Radio** (barre, après Téléphone) : DAB, FM avec cadran, Android Auto ; favoris et stations, logos HD.
+- **Accueil** : pas de carte Téléphone (contacts favoris) ; icônes de connexion du téléphone masquées par défaut.
 - **Home Assistant** masqué (`Fork.HOME_ASSISTANT`).
 
 Le code modifié est marqué « Fork ASSE03 ». CI : `.github/workflows/build-fork.yml` (voiture + émulateur, clé de test fixe `keys/emulateur-fork.p12`).

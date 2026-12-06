@@ -297,7 +297,7 @@ object CardsEditor {
             if (media) column.addView(mediaBlock(), LinearLayout.LayoutParams(-1, dp(140)))
             else {
                 // Only the cards that suit this place (owner's choice): the list stays short
-                val offered = Card.entries.filter { it !in unavailable && HomeSlots.fits(it, size) }
+                val offered = Card.entries.filter { it != Card.PHONE && it !in unavailable && HomeSlots.fits(it, size) }   // Fork ASSE03 : pas de carte Téléphone
                 // About four to a third of the screen, more only in a clearly wider place (Marc, 29/11)
                 val third = resources.displayMetrics.widthPixels / 3f
                 val cols = maxOf(4, (t.view.width / third * 4).toInt())

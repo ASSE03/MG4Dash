@@ -447,8 +447,9 @@ class Prefs(context: Context) {
     var shownUsbPorts: Set<String>
         get() = sp.getStringSet("conn_usb_shown", emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet("conn_usb_shown", v).apply()
+    /** Fork ASSE03 : icônes de connexion (batterie et réseau du téléphone…) masquées par défaut. */
     var connectionIcons: Boolean
-        get() = sp.getBoolean("connection_icons", true)
+        get() = sp.getBoolean("connection_icons", false)
         set(v) = sp.edit().putBoolean("connection_icons", v).apply()
 
     /** Price of a kWh (#102), 0 for none: the cost of each trip, kept with it. */

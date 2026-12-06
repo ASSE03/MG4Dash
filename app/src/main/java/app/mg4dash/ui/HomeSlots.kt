@@ -314,7 +314,8 @@ object HomeSlots {
             fills[slot.id] = when {
                 v == "media" && mediaFits(slot.size) && !media -> { media = true; Fill.Media }
                 else -> {
-                    val cards = v.split(',').mapNotNull { id -> Card.entries.firstOrNull { it.id == id } }.filter { used.add(it) }
+                    // Fork ASSE03 (comme le portage SWI68) : pas de carte Téléphone (contacts favoris) sur l'accueil
+                    val cards = v.split(',').mapNotNull { id -> Card.entries.firstOrNull { it.id == id } }.filter { it != Card.PHONE && used.add(it) }
                     misplaced += cards.filter { !fits(it, slot.size) }
                     Fill.Cards(cards.filter { fits(it, slot.size) }).ordered()
                 }

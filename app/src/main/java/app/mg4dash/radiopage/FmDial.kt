@@ -47,8 +47,8 @@ class FmDial(context: Context) : View(context) {
     }
 
     override fun onDraw(c: Canvas) {
-        val accent = Themes.color(context, R.color.accent_action)
-        val sub = Themes.color(context, R.color.text_sub)
+        val accent = app.mg4dash.ui.Themes.color(context, R.color.accent_action)
+        val sub = app.mg4dash.ui.Themes.color(context, R.color.text_sub)
         val cy = height * 0.58f
         track.shader = LinearGradient(xOf(minKhz), 0f, xOf(maxKhz), 0f, (accent and 0x00FFFFFF) or 0x55000000, accent, Shader.TileMode.CLAMP)
         c.drawLine(xOf(minKhz), cy, xOf(maxKhz), cy, track)

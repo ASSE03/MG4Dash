@@ -802,8 +802,8 @@
     <string name="du_month_reset">The counter starts again on the 1st of each month, like MG\'s 1 GB plan. %1$d months are kept.</string>
     <string name="du_detail_open">See the detail</string>
     <string name="du_detail_open_desc">Day by day, the alert and its threshold, the reset</string>
-    <string name="st_night_sun">Night after sunset</string>
-    <string name="st_night_sun_desc">Automatic mode: dark from sunset to sunrise at the car\'s position, even with the side lights off. Computed on the head unit, no network needed.</string>
+    <string name="st_night_sun">Sun mode</string>
+    <string name="st_night_sun_desc">Automatic mode: light from sunrise to sunset, dark at night, at the car\'s position, whatever the lights. Computed on the head unit, no network needed. Without a known position: the lights.</string>
     <string name="st_night_sun_today">Today here: sunset %1$s, sunrise %2$s</string>
     <string name="st_night_sun_nopos">Position not known yet: the sunset time will appear once the car has a GPS fix.</string>
     <string name="st_hide_saic_climate">Keep MG4Dash in front of the SAIC climate screen</string>

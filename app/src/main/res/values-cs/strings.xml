@@ -802,8 +802,8 @@
     <string name="du_month_reset">Počítadlo se nuluje 1. dne každého měsíce, stejně jako tarif MG 1 GB. Uchovává se %1$d měsíců.</string>
     <string name="du_detail_open">Zobrazit podrobnosti</string>
     <string name="du_detail_open_desc">Den po dni, upozornění a jeho práh, vynulování</string>
-    <string name="st_night_sun">Noc po západu slunce</string>
-    <string name="st_night_sun_desc">Automatický režim: tmavý od západu do východu slunce v místě vozu, i s vypnutými obrysovými světly. Počítá se v jednotce, bez sítě.</string>
+    <string name="st_night_sun">Sun mode</string>
+    <string name="st_night_sun_desc">Automatic mode: light from sunrise to sunset, dark at night, at the car\'s position, whatever the lights. Computed on the head unit, no network needed. Without a known position: the lights.</string>
     <string name="st_night_sun_today">Dnes zde: západ %1$s, východ %2$s</string>
     <string name="st_night_sun_nopos">Poloha zatím neznámá: čas západu slunce se zobrazí, jakmile vůz zachytí GPS.</string>
     <string name="st_hide_saic_climate">Držet MG4Dash před obrazovkou klimatizace SAIC</string>

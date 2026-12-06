@@ -81,6 +81,11 @@ object Themes {
     @Volatile private var pendingSince = 0L
 
     private fun rawNight(context: Context): Boolean {
+        // Fork ASSE03 (comme le portage SWI68) : en Auto, « Mode soleil » : clair du lever au coucher du soleil, sombre la
+        // nuit, à la position de la voiture, quels que soient les feux (en position auto, ils restent souvent allumés de
+        // jour). Sans position connue : la règle de MG4Dash ci-dessous (feux, mode nuit de la voiture).
+        if (Prefs(context).nightBySun && app.mg4dash.system.SunTimes.position(context) != null)
+            return app.mg4dash.system.SunTimes.isNight(context)
         val ui = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (ui == android.content.res.Configuration.UI_MODE_NIGHT_YES) return true
         // Option: night after sunset, even with side lights off (#64)

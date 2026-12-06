@@ -8,6 +8,8 @@ MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques 
 - **Radio** : « Pause hors READY » activée par défaut ; Android Auto parti en quittant la voiture (plus en READY, ou en P) :
   la source de remplacement ne joue pas.
 - **Fond noir pur** et **taille du texte** indépendante du réglage de police de la voiture.
+- **Mode soleil** (thème Auto, activé par défaut) : clair du lever au coucher du soleil, sombre la nuit, quels que soient les
+  feux ; sans position connue, la règle de MG4Dash (feux).
 - **Titres des widgets** : option « Masquer les titres des widgets » (Réglages › Apparence), titres affichés par défaut.
 - **Module sur l'écran conducteur** (Réglages › Apparence, désactivé par défaut) : guidage, musique et limitation dans le
   carré de droite du combiné (SWI68). Limitation : celle de la carte Avertisseur, quand elle est sur l'accueil.

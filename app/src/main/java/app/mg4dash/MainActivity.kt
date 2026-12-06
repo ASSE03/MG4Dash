@@ -2192,8 +2192,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 appsDownX = ev.rawX; appsDownY = ev.rawY
-                val inFrame = frames.values.firstOrNull { f -> insideView(f.box, ev.rawX, ev.rawY) }
-                appsAllowed = !insideView(b.mediaCard, ev.rawX, ev.rawY) && inFrame?.shown !in listOf(Card.MAP, Card.WEB, Card.AA)
+                // Accueil épuré : ni cartes ni lecteur de l'accueil Widgets (b n'y existe pas : chaque toucher plantait)
+                val inFrame = if (simpleMode) null else frames.values.firstOrNull { f -> insideView(f.box, ev.rawX, ev.rawY) }
+                appsAllowed = (simpleMode || !insideView(b.mediaCard, ev.rawX, ev.rawY)) && inFrame?.shown !in listOf(Card.MAP, Card.WEB, Card.AA)
                 // Sur un emplacement à plusieurs cartes, un glissement court change de carte : il faut un long glissement
                 appsMin = if ((inFrame?.cards?.size ?: 0) >= 2) 0.35f else 0.18f
             }

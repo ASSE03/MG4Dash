@@ -213,6 +213,12 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MG4Launcher" />
+        <!-- Fork ASSE03 : page Applis (glisser l'accueil vers la gauche) -->
+        <activity
+            android:name=".apps.AppsPageActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MG4Launcher" />
 
         <receiver
             android:name=".BootReceiver"

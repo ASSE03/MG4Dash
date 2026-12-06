@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Vervangt het rechtervak van het instrumentenpaneel: navigatie en limiet op het tabblad Navigatie, hoes en titel op Muziek (SWI68).</string>
     <string name="st_cluster_blink">Knipperende limiet bij te hard rijden</string>
     <string name="st_cluster_blink_desc">Op het bestuurdersscherm, boven de limiet + 2 km/u</string>
+    <string name="apps_installed">GEÏNSTALLEERDE APPS</string>
+    <string name="apps_hint">Veeg naar rechts om terug te gaan naar het startscherm</string>
+    <string name="apps_favorites">FAVORIETEN</string>
+    <string name="apps_fav_title">Favoriete apps</string>
+    <string name="apps_fav_removed">Verwijderd uit favorieten</string>
+    <string name="apps_fav_none">Tik op Bewerken om favoriete apps te kiezen, of houd een app hieronder ingedrukt</string>
+    <string name="apps_fav_added">Toegevoegd aan favorieten</string>
+    <string name="apps_edit_title">Getoonde apps</string>
+    <string name="apps_car">AUTO-APPS</string>
+    <string name="apps_android_settings">Android-instellingen</string>
+    <string name="apps_edit">Bewerken</string>
 </resources>

@@ -11,6 +11,9 @@ MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques 
 - **Titres des widgets** : option « Masquer les titres des widgets » (Réglages › Apparence), titres affichés par défaut.
 - **Module sur l'écran conducteur** (Réglages › Apparence, désactivé par défaut) : guidage, musique et limitation dans le
   carré de droite du combiné (SWI68). Limitation : celle de la carte Avertisseur, quand elle est sur l'accueil.
+- **Page Applis** : glisser l'accueil vers la gauche (favoris, applis de la voiture, applis installées, « Modifier ») ;
+  glisser vers la droite pour revenir. L'appui long sur « Accueil » garde la liste de MG4Dash.
+- **Barre latérale** dans l'ordre du portage : Accueil, Véhicule, Clim, Énergie, Téléphone, Android Auto, Réglages.
 - **Home Assistant** masqué (`Fork.HOME_ASSISTANT`).
 
 Le code modifié est marqué « Fork ASSE03 ». CI : `.github/workflows/build-fork.yml` (voiture + émulateur).

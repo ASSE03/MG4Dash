@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Replaces the right square of the instrument cluster: guidance and speed limit on the Navigation tab, cover and title on the Music tab (SWI68). Speed limit from the Speed camera card, when it is on the home screen.</string>
     <string name="st_cluster_blink">Flashing speed limit when speeding</string>
     <string name="st_cluster_blink_desc">On the driver display, above the limit + 2 km/h (car or GPS speed)</string>
+    <string name="apps_installed">INSTALLED APPS</string>
+    <string name="apps_hint">Swipe right to go back to the home screen</string>
+    <string name="apps_favorites">FAVOURITES</string>
+    <string name="apps_fav_title">Favourite apps</string>
+    <string name="apps_fav_removed">Removed from favourites</string>
+    <string name="apps_fav_none">Touch Edit to choose your favourite apps, or long press an app below</string>
+    <string name="apps_fav_added">Added to favourites</string>
+    <string name="apps_edit_title">Apps shown</string>
+    <string name="apps_car">CAR APPS</string>
+    <string name="apps_android_settings">Android settings</string>
+    <string name="apps_edit">Edit</string>
 </resources>

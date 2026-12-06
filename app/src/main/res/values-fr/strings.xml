@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Remplace le carré de droite du combiné : guidage et limitation sur l\'onglet Navigation, pochette et titre sur l\'onglet Musique (SWI68). La limitation vient de la carte Avertisseur, quand elle est sur l\'accueil.</string>
     <string name="st_cluster_blink">Limitation clignotante en excès de vitesse</string>
     <string name="st_cluster_blink_desc">Sur l\'écran conducteur, au-delà de la limitation + 2 km/h (vitesse voiture ou GPS)</string>
+    <string name="apps_installed">APPLIS INSTALLÉES</string>
+    <string name="apps_hint">Glissez vers la droite pour revenir à l\'accueil</string>
+    <string name="apps_favorites">FAVORIS</string>
+    <string name="apps_fav_title">Applis favorites</string>
+    <string name="apps_fav_removed">Retirée des favoris</string>
+    <string name="apps_fav_none">Touchez Modifier pour choisir vos applis favorites, ou faites un appui long sur une appli plus bas</string>
+    <string name="apps_fav_added">Ajoutée aux favoris</string>
+    <string name="apps_edit_title">Applis affichées</string>
+    <string name="apps_car">APPLIS DE LA VOITURE</string>
+    <string name="apps_android_settings">Paramètres Android</string>
+    <string name="apps_edit">Modifier</string>
 </resources>

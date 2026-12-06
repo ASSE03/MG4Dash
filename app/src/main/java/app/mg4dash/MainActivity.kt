@@ -2136,12 +2136,47 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             }
         }
         if (edgeSwipe.onTouch(ev, window.decorView.width) { super.dispatchTouchEvent(it) }) return true
+        if (!app.mg4dash.ui.CardsEditor.isOpen(this) && appsSwipe(ev)) return true
         if (!simpleMode && !app.mg4dash.ui.CardsEditor.isOpen(this) && pinchToEdit.onTouch(ev) { super.dispatchTouchEvent(it) }) return true
         // A window over home moved (its OK) or touched: the card at rest under it takes none of that gesture
         if (onWindow) return super.dispatchTouchEvent(ev)
         if (!app.mg4dash.ui.CardsEditor.isOpen(this) && longPress(ev)) return true
         if (!app.mg4dash.ui.CardsEditor.isOpen(this) && restTouch(ev)) return true
         return super.dispatchTouchEvent(ev)
+    }
+
+    // Fork ASSE03 (repris du portage SWI68) : glisser l'accueil vers la gauche ouvre la page Applis (AppsPageActivity),
+    // sauf depuis une carte qui se fait glisser elle-même (emplacement à plusieurs cartes, carte, web, Android Auto, musique)
+    private var appsDownX = 0f
+    private var appsDownY = 0f
+    private var appsAllowed = false
+
+    private fun appsSwipe(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                appsDownX = ev.rawX; appsDownY = ev.rawY
+                appsAllowed = !insideView(b.mediaCard, ev.rawX, ev.rawY) && frames.values.none { f ->
+                    insideView(f.box, ev.rawX, ev.rawY) && (f.cards.size >= 2 || f.shown in listOf(Card.MAP, Card.WEB, Card.AA))
+                }
+            }
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> appsAllowed = false
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = appsDownX - ev.rawX; val dy = Math.abs(ev.rawY - appsDownY)
+                if (appsAllowed && dx > resources.displayMetrics.widthPixels * 0.18f && dy < dx / 2) {
+                    appsAllowed = false
+                    app.mg4dash.apps.AppsPageActivity.open(this)
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun insideView(v: android.view.View?, x: Float, y: Float): Boolean {
+        if (v == null || !v.isShown) return false
+        val r = android.graphics.Rect()
+        if (!v.getGlobalVisibleRect(r)) return false
+        return r.contains(x.toInt(), y.toInt())
     }
 
     /**

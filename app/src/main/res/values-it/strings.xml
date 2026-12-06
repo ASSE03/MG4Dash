@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Sostituisce il riquadro destro del quadro strumenti: guida e limite nella scheda Navigazione, copertina e titolo in Musica (SWI68).</string>
     <string name="st_cluster_blink">Limite lampeggiante in eccesso di velocità</string>
     <string name="st_cluster_blink_desc">Sul display conducente, oltre il limite + 2 km/h</string>
+    <string name="apps_installed">APP INSTALLATE</string>
+    <string name="apps_hint">Scorri verso destra per tornare alla home</string>
+    <string name="apps_favorites">PREFERITE</string>
+    <string name="apps_fav_title">App preferite</string>
+    <string name="apps_fav_removed">Rimossa dalle preferite</string>
+    <string name="apps_fav_none">Tocca Modifica per scegliere le app preferite, o tieni premuta un\'app qui sotto</string>
+    <string name="apps_fav_added">Aggiunta alle preferite</string>
+    <string name="apps_edit_title">App visualizzate</string>
+    <string name="apps_car">APP DELL\'AUTO</string>
+    <string name="apps_android_settings">Impostazioni Android</string>
+    <string name="apps_edit">Modifica</string>
 </resources>

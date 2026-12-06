@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Sustituye el cuadro derecho del cuadro de instrumentos: guiado y límite en la pestaña Navegación, carátula y título en Música (SWI68).</string>
     <string name="st_cluster_blink">Límite intermitente al exceder</string>
     <string name="st_cluster_blink_desc">En la pantalla del conductor, por encima del límite + 2 km/h</string>
+    <string name="apps_installed">APPS INSTALADAS</string>
+    <string name="apps_hint">Deslice a la derecha para volver al inicio</string>
+    <string name="apps_favorites">FAVORITOS</string>
+    <string name="apps_fav_title">Apps favoritas</string>
+    <string name="apps_fav_removed">Quitada de favoritos</string>
+    <string name="apps_fav_none">Toque Editar para elegir sus apps favoritas, o mantenga pulsada una app abajo</string>
+    <string name="apps_fav_added">Añadida a favoritos</string>
+    <string name="apps_edit_title">Apps mostradas</string>
+    <string name="apps_car">APPS DEL COCHE</string>
+    <string name="apps_android_settings">Ajustes de Android</string>
+    <string name="apps_edit">Editar</string>
 </resources>

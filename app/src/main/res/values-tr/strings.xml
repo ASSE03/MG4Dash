@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Replaces the right square of the instrument cluster: guidance and speed limit on the Navigation tab, cover and title on the Music tab (SWI68).</string>
     <string name="st_cluster_blink">Hız aşımında yanıp sönen sınır</string>
     <string name="st_cluster_blink_desc">Sürücü ekranında, sınır + 2 km/s üzerinde</string>
+    <string name="apps_installed">INSTALLED APPS</string>
+    <string name="apps_hint">Swipe right to go back to the home screen</string>
+    <string name="apps_favorites">FAVORİLER</string>
+    <string name="apps_fav_title">Favori uygulamalar</string>
+    <string name="apps_fav_removed">Favorilerden çıkarıldı</string>
+    <string name="apps_fav_none">Favori uygulamaları seçmek için Düzenle\'ye dokunun veya aşağıdaki bir uygulamaya uzun basın</string>
+    <string name="apps_fav_added">Favorilere eklendi</string>
+    <string name="apps_edit_title">Apps shown</string>
+    <string name="apps_car">CAR APPS</string>
+    <string name="apps_android_settings">Android settings</string>
+    <string name="apps_edit">Edit</string>
 </resources>

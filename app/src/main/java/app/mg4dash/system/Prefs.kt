@@ -204,6 +204,14 @@ class Prefs(context: Context) {
         get() = sp.getInt("units", 0)
         set(v) = sp.edit().putInt("units", v).apply()
 
+    /** Fork ASSE03 (repris du portage SWI68) : page Applis, favoris (composants ou paquets) et applis installées masquées. */
+    var favoriteApps: List<String>
+        get() = sp.getString("favorite_apps", "").orEmpty().split('|').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("favorite_apps", v.joinToString("|")).apply()
+    var hiddenApps: Set<String>
+        get() = sp.getStringSet("hidden_apps", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("hidden_apps", v.toSet()).apply()
+
     /** Fork ASSE03 (repris du portage SWI68) : module MG4Dash sur l'écran conducteur (combiné). */
     var clusterModule: Boolean
         get() = sp.getBoolean("cluster_module", false)

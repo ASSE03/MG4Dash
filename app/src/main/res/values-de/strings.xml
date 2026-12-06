@@ -1795,4 +1795,15 @@
     <string name="st_cluster_desc">Ersetzt das rechte Quadrat des Kombiinstruments: Navigation und Tempolimit im Navigations-Tab, Cover und Titel im Musik-Tab (SWI68).</string>
     <string name="st_cluster_blink">Blinkendes Tempolimit bei Überschreitung</string>
     <string name="st_cluster_blink_desc">Im Fahrerdisplay, ab Tempolimit + 2 km/h (Fahrzeug- oder GPS-Geschwindigkeit)</string>
+    <string name="apps_installed">INSTALLIERTE APPS</string>
+    <string name="apps_hint">Nach rechts wischen, um zur Startseite zurückzukehren</string>
+    <string name="apps_favorites">FAVORITEN</string>
+    <string name="apps_fav_title">Lieblings-Apps</string>
+    <string name="apps_fav_removed">Aus Favoriten entfernt</string>
+    <string name="apps_fav_none">Tippen Sie auf Bearbeiten, um Lieblings-Apps zu wählen, oder halten Sie eine App unten gedrückt</string>
+    <string name="apps_fav_added">Zu Favoriten hinzugefügt</string>
+    <string name="apps_edit_title">Angezeigte Apps</string>
+    <string name="apps_car">FAHRZEUG-APPS</string>
+    <string name="apps_android_settings">Android-Einstellungen</string>
+    <string name="apps_edit">Bearbeiten</string>
 </resources>

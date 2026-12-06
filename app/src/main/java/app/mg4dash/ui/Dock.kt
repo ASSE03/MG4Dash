@@ -282,13 +282,15 @@ object Dock {
         // on the right (right-hand drive), it stays on the left: the bar takes the full height
         // (the shortcuts menu hides the button: full height, as on the right)
         if (!rightSide(activity) && fogShown(activity)) bar.addView(android.view.View(activity), LinearLayout.LayoutParams(-1, kit.dp(BigDisplay.unscaled(sized, 68))))   // under MG's fog button: its pixels
+        // Fork ASSE03 (repris du portage SWI68, 26/10) : de haut en bas comme la barre du bas de gauche à droite, Clim comprise
         val order = listOf(
-            ITEMS.first { it.label == R.string.dock_settings },
-            ITEMS.first { it.label == R.string.dock_aa },
-            ITEMS.first { it.label == R.string.dock_phone },
-            ITEMS.first { it.label == R.string.dock_energy },
-            ITEMS.first { it.label == R.string.dock_vehicle },
             ITEMS.first { it.label == R.string.dock_home },
+            ITEMS.first { it.label == R.string.dock_vehicle },
+            ITEMS.first { it.label == R.string.dock_climate },
+            ITEMS.first { it.label == R.string.dock_energy },
+            ITEMS.first { it.label == R.string.dock_phone },
+            ITEMS.first { it.label == R.string.dock_aa },
+            ITEMS.first { it.label == R.string.dock_settings },
         )
         order.forEach { item ->
             val selected = item.page == current

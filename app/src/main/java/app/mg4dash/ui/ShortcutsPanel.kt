@@ -351,12 +351,116 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
                 }
                 grid.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = kit.dp(16) })
             }
+            // Fork ASSE03 (repris du portage SWI68) : petites tuiles Bluetooth, Wi-Fi (avec l'appareil ou le réseau connecté) et Diagnostic
+            if (!editing) grid.addView(radioRow(), LinearLayout.LayoutParams(-1, kit.dp(76)).apply { bottomMargin = kit.dp(16) })
             if (prefs.shortcutsBrightness && !editing) grid.addView(BrightnessBar(),
                 LinearLayout.LayoutParams(-1, kit.dp(84)).apply { bottomMargin = kit.dp(16) })
             if (editing) grid.addView(TextView(ctx).apply {
                 text = ctx.getString(R.string.sc_edit_hint); setTextColor(c(R.color.text_sub)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             })
             if (progress > 0f) root.post { setProgress(progress) }
+        }
+
+        // ── Fork ASSE03 (repris du portage SWI68) : petites tuiles Bluetooth, Wi-Fi et Diagnostic ──
+
+        private val radios = ArrayList<SmallTile>()
+
+        private fun btAdapter(): android.bluetooth.BluetoothAdapter? = try { android.bluetooth.BluetoothAdapter.getDefaultAdapter() } catch (_: Exception) { null }
+        private fun wifi(): android.net.wifi.WifiManager? = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+
+        /** Nom du téléphone relié en Bluetooth (profils audio, appels), ou null. */
+        private fun btDevice(): String? = try {
+            val s = app.mg4dash.system.StatusMonitor.read(ctx)
+            if (!s.btConnected) null else btAdapter()?.bondedDevices?.firstOrNull { d ->
+                try { d.javaClass.getMethod("isConnected").invoke(d) as? Boolean == true } catch (_: Exception) { false }
+            }?.name ?: ""
+        } catch (_: Exception) { null }
+
+        /** Réseau Wi-Fi connecté, ou null. */
+        @Suppress("DEPRECATION")
+        private fun wifiNetwork(): String? = try {
+            wifi()?.connectionInfo?.takeIf { it.networkId != -1 }?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        } catch (_: Exception) { null }
+
+        private fun radioRow(): View {
+            radios.clear()
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            radios += SmallTile(R.drawable.ic_sc_bt, R.string.sc_bluetooth, { btAdapter()?.isEnabled }, detail = { btDevice() }) { on ->
+                val a = btAdapter() ?: return@SmallTile
+                @Suppress("DEPRECATION") val ok = if (on) a.enable() else a.disable()
+                Log.i(TAG, "Bluetooth ${if (on) "on" else "off"} → $ok")
+            }
+            radios += SmallTile(R.drawable.ic_sc_wifi, R.string.sc_wifi, { wifi()?.isWifiEnabled }, detail = { wifiNetwork() }) { on ->
+                @Suppress("DEPRECATION") val ok = wifi()?.setWifiEnabled(on)
+                Log.i(TAG, "Wi-Fi ${if (on) "on" else "off"} → $ok")
+            }
+            // Diagnostic : envoyé tout de suite, au moment où un problème se voit
+            val diag = SmallTile(R.drawable.ic_sc_diag, R.string.sc_diag, { false }, action = {
+                app.mg4dash.ui.Toasts.show(ctx, "Envoi du diagnostic…")
+                Thread {
+                    val msg = try { "Diagnostic envoyé (" + app.mg4dash.system.DiagUpload.sendNow(ctx.applicationContext).substringAfterLast('/') + ")" }
+                        catch (e: Exception) { "Envoi impossible : ${e.message}" }
+                    main.post { app.mg4dash.ui.Toasts.show(ctx, msg, long = true) }
+                }.start()
+            }) { }
+            val cells: List<View> = radios + diag
+            for (i in 0 until COLS) {
+                val v: View = cells.getOrNull(i) ?: View(ctx)
+                row.addView(v, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) leftMargin = kit.dp(16) })
+            }
+            return row
+        }
+
+        /** Petite tuile : icône à gauche, nom et état (ou appareil connecté) à droite ; allumée aux couleurs du thème. */
+        @SuppressLint("ViewConstructor")
+        private inner class SmallTile(iconRes: Int, label: Int, val read: () -> Boolean?, val action: (() -> Unit)? = null,
+                                      val detail: (() -> String?)? = null, val set: (Boolean) -> Unit) : LinearLayout(ctx) {
+            private val icon = ImageView(ctx).apply { setImageResource(iconRes) }
+            private val name = TextView(ctx).apply { text = ctx.getString(label); setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); maxLines = 1 }
+            private val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+            private val bg = GradientDrawable().apply { cornerRadius = kit.dp(18).toFloat() }
+            private var on: Boolean? = null
+            private var holdUntil = 0L
+
+            init {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = bg
+                setPadding(kit.dp(14), 0, kit.dp(8), 0)
+                addView(icon, LayoutParams(kit.dp(28), kit.dp(28)))
+                val texts = LinearLayout(ctx).apply { orientation = VERTICAL }
+                texts.addView(name); texts.addView(state)
+                addView(texts, LayoutParams(0, -2, 1f).apply { leftMargin = kit.dp(10) })
+                isClickable = true
+                setOnClickListener {
+                    val a = action
+                    if (a != null) { a(); return@setOnClickListener }
+                    val cur = on ?: return@setOnClickListener
+                    show(!cur); holdUntil = SystemClock.uptimeMillis() + 5_000
+                    Thread { try { set(!cur) } catch (e: Exception) { Log.w(TAG, "radio: ${e.message}") } }.start()
+                }
+                setOnLongClickListener { edit(true); true }
+                refresh()
+            }
+
+            fun refresh() {
+                if (action != null) { show(null); alpha = 1f; state.text = ""; return }
+                if (SystemClock.uptimeMillis() < holdUntil && read() != on) return
+                show(read())
+            }
+
+            private fun show(v: Boolean?) {
+                on = v
+                val lit = v == true
+                bg.setColor(if (lit) accentTint else c(R.color.button_idle))
+                if (lit) bg.setStroke(kit.dp(2), accentBorder) else bg.setStroke(0, 0)
+                icon.setColorFilter(if (lit) accentText else c(R.color.text_value))
+                icon.alpha = if (v == false) 0.55f else 1f
+                name.setTextColor(c(R.color.text_value))
+                state.setTextColor(if (lit) accentText else c(R.color.text_sub))
+                // Allumé : l'appareil ou le réseau connecté s'il y en a un, sinon « Activé »
+                val d = if (lit) detail?.invoke() else null
+                state.text = when (v) { true -> d?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.sc_on); false -> ctx.getString(R.string.sc_off); null -> "" }
+                alpha = if (v == null && action == null) 0.45f else 1f
+            }
         }
 
         private fun edit(on: Boolean) {
@@ -635,6 +739,7 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
                     lastShown.putAll(read)
                     if (availabilityChanged) render() else tileViews.forEach { (t, v) -> v.show(read[t]) }
                     aidsRefresh?.invoke()
+                    radios.forEach { it.refresh() }   // Fork ASSE03
                     main.postDelayed(tick, REFRESH_MS)
                 }
             }.start()

@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Linker Rand</string>
     <string name="st_back_right">Rechter Rand</string>
     <string name="st_back_key_desc">Funktioniert über allen Apps, auch wenn MG4Dash nicht angezeigt wird. Taste: Tippen = zurück, lang drücken = Startseite, ziehen zum Verschieben. Rand: vom Rand zur Mitte wischen.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">WLAN</string>
+    <string name="sc_diag">Diagnose</string>
 </resources>

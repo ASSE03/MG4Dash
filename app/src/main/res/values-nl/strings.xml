@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Linkerrand</string>
     <string name="st_back_right">Rechterrand</string>
     <string name="st_back_key_desc">Werkt boven alle apps. Knop: tikken = terug, lang drukken = start, slepen om te verplaatsen. Rand: veeg van de rand naar het midden.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wifi</string>
+    <string name="sc_diag">Diagnose</string>
 </resources>

@@ -24,6 +24,8 @@ MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash), avec quelques 
 - **Touche Retour partout** (Réglages › Général) : bouton flottant ou glisser depuis un bord, par-dessus toutes les applis.
 - **Diagnostic envoyé sur GitHub** (Réglages › Système › Diagnostic) : dépôt privé ASSE03/MG4Dash-SWI68, branche diagnostics ;
   jeton GitHub saisi ou lu sur la clé USB (mg4dash_github.txt).
+- **Menu de raccourcis** (glisser depuis le haut) : petites tuiles Bluetooth et Wi-Fi (avec le téléphone ou le réseau
+  connecté) et Diagnostic (envoi immédiat).
 - **Home Assistant** masqué (`Fork.HOME_ASSISTANT`).
 
 Le code modifié est marqué « Fork ASSE03 ». CI : `.github/workflows/build-fork.yml` (voiture + émulateur, clé de test fixe `keys/emulateur-fork.p12`).

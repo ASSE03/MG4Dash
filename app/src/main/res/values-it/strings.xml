@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Bordo sin.</string>
     <string name="st_back_right">Bordo des.</string>
     <string name="st_back_key_desc">Funziona sopra tutte le app. Pulsante: tocco = indietro, pressione lunga = home, trascina per spostarlo. Bordo: scorri dal bordo verso il centro.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_diag">Diagnostica</string>
 </resources>

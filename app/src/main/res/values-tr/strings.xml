@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Sol kenar</string>
     <string name="st_back_right">Sağ kenar</string>
     <string name="st_back_key_desc">Tüm uygulamaların üzerinde çalışır. Düğme: dokun = geri, uzun bas = ana ekran, taşımak için sürükle. Kenar: kenardan ortaya kaydır.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_diag">Teşhis</string>
 </resources>

@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Borde izq.</string>
     <string name="st_back_right">Borde der.</string>
     <string name="st_back_key_desc">Funciona sobre todas las apps. Botón: tocar = atrás, pulsación larga = inicio, arrastrar para moverlo. Borde: deslizar desde el borde hacia el centro.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_diag">Diagnóstico</string>
 </resources>

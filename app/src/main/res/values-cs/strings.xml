@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Left edge</string>
     <string name="st_back_right">Right edge</string>
     <string name="st_back_key_desc">Works over every app, even when MG4Dash is not shown. Button: tap = back, long press = home, drag to move it. Edge: swipe from the edge towards the centre.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_diag">Diagnostic</string>
 </resources>

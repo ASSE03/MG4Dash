@@ -1856,4 +1856,7 @@
     <string name="st_back_left">Bord gauche</string>
     <string name="st_back_right">Bord droit</string>
     <string name="st_back_key_desc">Fonctionne par-dessus toutes les applis, même quand MG4Dash n\'est pas affiché. Bouton : toucher = retour, appui long = accueil, glisser pour le déplacer. Bord : glisser depuis le bord vers le centre.</string>
+    <string name="sc_bluetooth">Bluetooth</string>
+    <string name="sc_wifi">Wi-Fi</string>
+    <string name="sc_diag">Diagnostic</string>
 </resources>

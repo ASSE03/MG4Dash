@@ -148,6 +148,9 @@ class LauncherApp : Application() {
         if (!BuildConfig.MOCK && app.mg4dash.system.Prefs(this).adbAtStart) app.mg4dash.system.AdbSwitch.enable(this, "setting at start")
         // SAIC's offline debug log kept off (setting, on by default, #111): SAIC turns it back on at each boot
         app.mg4dash.system.SaicLog.start(this)
+        // Fork ASSE03 (repris du portage SWI68) : journal des recharges et des trajets, résumé de fin de trajet
+        app.mg4dash.journal.ChargeLog.start(this)
+        app.mg4dash.journal.TripLog.start(this)
         Log.i("App", "start ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         // Data out of the settings file (#111): moved once, then the files' sizes now and their writes every hour
         app.mg4dash.system.DataFiles.migrate(this)

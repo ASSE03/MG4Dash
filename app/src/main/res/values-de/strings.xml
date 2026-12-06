@@ -1846,4 +1846,9 @@
     <string name="rd_tab_all">Alle Sender</string>
     <string name="rd_tab_fav">★ Favoriten</string>
     <string name="title_radio">RADIO</string>
+    <string name="trip_elev">Höhenmeter +%1$d m / −%2$d m</string>
+    <string name="trip_score">Fahrwertung</string>
+    <string name="trip_score_note">Wertung um Höhenmeter bereinigt</string>
+    <string name="trip_summary_regen">zurückgewonnen %1$s kWh</string>
+    <string name="trip_summary_title">Fahrt · %1$s · %2$s</string>
 </resources>

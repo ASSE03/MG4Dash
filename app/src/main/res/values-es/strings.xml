@@ -1846,4 +1846,9 @@
     <string name="rd_tab_all">Todas las emisoras</string>
     <string name="rd_tab_fav">★ Favoritos</string>
     <string name="title_radio">RADIO</string>
+    <string name="trip_elev">desnivel +%1$d m / −%2$d m</string>
+    <string name="trip_score">puntuación</string>
+    <string name="trip_score_note">puntuación corregida por desnivel</string>
+    <string name="trip_summary_regen">recuperado %1$s kWh</string>
+    <string name="trip_summary_title">Trayecto · %1$s · %2$s</string>
 </resources>

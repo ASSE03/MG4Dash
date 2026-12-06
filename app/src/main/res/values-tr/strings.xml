@@ -1846,4 +1846,9 @@
     <string name="rd_tab_all">Tüm istasyonlar</string>
     <string name="rd_tab_fav">★ Favoriler</string>
     <string name="title_radio">RADIO</string>
+    <string name="trip_elev">yükselti +%1$d m / −%2$d m</string>
+    <string name="trip_score">sürüş puanı</string>
+    <string name="trip_score_note">puan yükseltiye göre düzeltildi</string>
+    <string name="trip_summary_regen">recovered %1$s kWh</string>
+    <string name="trip_summary_title">Trip · %1$s · %2$s</string>
 </resources>

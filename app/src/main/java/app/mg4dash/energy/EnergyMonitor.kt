@@ -123,6 +123,9 @@ object EnergyMonitor {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Fork ASSE03 (repris du portage SWI68) : chaque seconde mesurée, kWh sortis, récupérés, clim, accessoires (journal des trajets). */
+    @Volatile var onIncrement: ((out: Float, regen: Float, clim: Float, acc: Float) -> Unit)? = null
+
     fun start(context: Context) {
         val prefs = Prefs(context)
         // Running values and history in their own files, written at most every 2 min and at stops (#111)
@@ -351,6 +354,7 @@ object EnergyMonitor {
                 } else if (!stopped) {
                     regen = -p * h
                 }
+                try { onIncrement?.invoke(out / 1000f, regen / 1000f, clim / 1000f, acc / 1000f) } catch (_: Exception) {}
                 fun add(t: Totals, k: Int?, k0: Int, d: Distance.Period): Totals {
                     val whole = if (k != null && k0 >= 0) (k - k0).coerceAtLeast(0) else t.km
                     return t.copy(

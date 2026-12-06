@@ -160,6 +160,10 @@ class EnergyActivity : PageActivity() {
 
     override fun buildBody() {
         prefs = Prefs(this)
+        // Fork ASSE03 (repris du portage SWI68) : journal des recharges et des trajets
+        header.addView(kit.toggleTile("JOURNAL") {
+            startActivity(android.content.Intent(this, app.mg4dash.journal.JournalActivity::class.java))
+        }.apply { textSize = 18f; setPadding(kit.dp(20), 0, kit.dp(20), 0) }, kit.lp(-2, kit.dp(52), r = 12))
         header.addView(kit.text(getString(R.string.en_stock), 19f, R.color.accent_action).apply {
             setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12))
             setBackgroundResource(R.drawable.bg_button)

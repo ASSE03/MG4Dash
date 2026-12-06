@@ -98,6 +98,7 @@ abstract class PageActivity : AppCompatActivity() {
         builtVertical = Dock.vertical(this)
         setContentView(root)
         buildBody()
+        app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet sur toutes les pages
         minTextSp?.let { MinText.keep(body, it); MinText.keep(header, it) }
         // Same panel outline as home, faded or full according to the setting (#40)
         FadeOutline.applyTo(root)

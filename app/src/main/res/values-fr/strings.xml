@@ -1846,4 +1846,9 @@
     <string name="rd_tab_all">Toutes les stations</string>
     <string name="rd_tab_fav">★ Favoris</string>
     <string name="title_radio">RADIO</string>
+    <string name="trip_elev">dénivelé +%1$d m / −%2$d m</string>
+    <string name="trip_score">score de conduite</string>
+    <string name="trip_score_note">score corrigé du dénivelé</string>
+    <string name="trip_summary_regen">récupéré %1$s kWh</string>
+    <string name="trip_summary_title">Trajet · %1$s · %2$s</string>
 </resources>

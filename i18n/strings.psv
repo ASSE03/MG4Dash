@@ -1852,3 +1852,8 @@ rd_seek|Search|Recherche|Suchlauf|Buscar|Ricerca|Zoeken|Ara|Search
 rd_tab_all|All stations|Toutes les stations|Alle Sender|Todas las emisoras|Tutte le stazioni|Alle zenders|Tüm istasyonlar|All stations
 rd_tab_fav|★ Favourites|★ Favoris|★ Favoriten|★ Favoritos|★ Preferite|★ Favorieten|★ Favoriler|★ Favourites
 title_radio|RADIO|RADIO|RADIO|RADIO|RADIO|RADIO|RADIO|RADIO
+trip_elev|elevation +%1$d m / −%2$d m|dénivelé +%1$d m / −%2$d m|Höhenmeter +%1$d m / −%2$d m|desnivel +%1$d m / −%2$d m|dislivello +%1$d m / −%2$d m|hoogteverschil +%1$d m / −%2$d m|yükselti +%1$d m / −%2$d m|elevation +%1$d m / −%2$d m
+trip_score|driving score|score de conduite|Fahrwertung|puntuación|punteggio|rijscore|sürüş puanı|driving score
+trip_score_note|score corrected for elevation|score corrigé du dénivelé|Wertung um Höhenmeter bereinigt|puntuación corregida por desnivel|punteggio corretto per il dislivello|score gecorrigeerd voor hoogteverschil|puan yükseltiye göre düzeltildi|score corrected for elevation
+trip_summary_regen|recovered %1$s kWh|récupéré %1$s kWh|zurückgewonnen %1$s kWh|recuperado %1$s kWh|recuperati %1$s kWh|teruggewonnen %1$s kWh|recovered %1$s kWh|recovered %1$s kWh
+trip_summary_title|Trip · %1$s · %2$s|Trajet · %1$s · %2$s|Fahrt · %1$s · %2$s|Trayecto · %1$s · %2$s|Viaggio · %1$s · %2$s|Rit · %1$s · %2$s|Trip · %1$s · %2$s|Trip · %1$s · %2$s

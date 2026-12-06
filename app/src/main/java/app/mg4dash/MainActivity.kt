@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             val sh = SimpleHome(this)
             simple = sh
             setContentView(sh.root)
+            app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet
             homePicture(sh.root)
             app.mg4dash.ui.FadeOutline.applyTo(sh.root)
             sh.start()
@@ -111,6 +112,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         registerReceiver(callChanged, android.content.IntentFilter("android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"))
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet
         homePicture(b.root)
         b.fanGauge.segments = VehicleState.FAN_MAX
         // Touched or slid along: that fan level, sent once when lifted

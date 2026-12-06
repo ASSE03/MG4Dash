@@ -67,7 +67,9 @@ abstract class PageActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }
+        // Fork ASSE03 : pas de mode Entretien dans l'émulateur (comme l'accueil) ; après 3 plantages, la garde le mettait et
+        // toutes les pages se refermaient sans rien dire
+        if (!app.mg4dash.BuildConfig.MOCK && app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }
         Themes.apply(this)
         themeSig = Themes.signature(this)
         kit = Kit(this)

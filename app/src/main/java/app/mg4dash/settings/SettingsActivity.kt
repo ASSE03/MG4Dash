@@ -54,7 +54,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }
+        if (!app.mg4dash.BuildConfig.MOCK && app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }   // Fork ASSE03 : pas dans l'émulateur
         prefs = Prefs(this)
         app.mg4dash.ui.Themes.apply(this)
         themeSig = app.mg4dash.ui.Themes.signature(this)

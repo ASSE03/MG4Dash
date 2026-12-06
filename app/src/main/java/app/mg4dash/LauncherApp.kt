@@ -282,7 +282,7 @@ class LauncherApp : Application() {
                     .filter { now - it < CRASH_WINDOW_MS } + now
                 sp.edit().putString("times", recent.joinToString(",")).commit()
                 Log.e("Crash", "crash #${recent.size} in the window", error)
-                if (recent.size >= CRASH_LIMIT) {
+                if (recent.size >= CRASH_LIMIT && !BuildConfig.MOCK) {   // Fork ASSE03 : jamais dans l'émulateur
                     sp.edit().putString("times", "").putBoolean("fell_back", true).commit()
                     HomeSwitcher.switchToStock(app, auto = true)
                 }

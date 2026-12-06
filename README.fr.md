@@ -10,6 +10,13 @@
 
 </div>
 
+> [!IMPORTANT]
+> **Fork ASSE03** de MG4Dash : la version de Skittle6938 avec les réglages du portage SWI68 (page Radio, journal des
+> trajets et recharges, mini carte Mapbox et radars, mode soleil, page Applis, touche Retour, diagnostic…).
+> Mises à jour depuis les [releases de ce dépôt](https://github.com/ASSE03/MG4Dash/releases).
+> **Tout ce qui change est décrit dans [FORK.md](FORK.md)** ; la suite de cette page est celle de l'original.
+
+
 MG4Dash remplace l'écran d'accueil de la **MG4** par un tableau de bord plein écran conçu pour son écran 1920 × 720 : climatisation, batterie et autonomie, une carte ou l'appli de votre choix, la météo et les médias sur un seul écran, plus des pages Climatisation, Énergie, Véhicule, Son et Téléphone. Chaque carte peut être déplacée ou remplacée, et tout l'affichage suit les feux de la voiture, en mode sombre, clair ou automatique.
 
 Il fonctionne sur tous les firmwares d'autoradio de la MG4 (SWI69, SWI131/132/173, SWI68, SWI133, SWI165), en français, anglais, allemand, espagnol, italien, néerlandais, turc et tchèque, en km ou en miles. C'est un logiciel libre, fait par un propriétaire de MG4, pas par SAIC / MG.

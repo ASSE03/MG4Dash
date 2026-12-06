@@ -1,6 +1,7 @@
 # Fork ASSE03 : compile MG4Dash (voiture, signée clé plateforme AOSP test-keys) et la version émulateur, puis publie.
 # À chaque push sur main qui change la version (app/build.gradle.kts), ou à la main (Actions → Run workflow).
 #  - release « v<version> » : MG4Dash-<version>.apk pour la voiture (vue par les mises à jour de MG4Dash) ;
+#  - les 5 dernières versions seulement sont gardées ;
 #  - pré-release « emulateur » : MG4Dash-<version>-emulateur.apk (app.mg4dash.emu, données simulées, clé de test fixe).
 name: Build fork
 
@@ -68,3 +69,12 @@ jobs:
           gh release create emulateur "dist/MG4Dash-$VERSION-emulateur.apk" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "MG4Dash $VERSION (fork ASSE03) — émulateur" \
             --notes "Version pour l'émulateur Android du PC (app.mg4dash.emu, données simulées). Ne pas installer dans la voiture."
+      - name: Garder les 5 dernières versions
+        run: |
+          set -euo pipefail
+          # Les releases v… du fork, de la plus récente à la plus ancienne ; « emulateur » n'est jamais touchée
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("v")) | select(.tag_name | contains("-fork.")) | [.created_at, .tag_name] | @tsv' \
+            | sort -r | tail -n +6 | cut -f2 | while read -r tag; do
+              echo "suppression de $tag"
+              gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+            done

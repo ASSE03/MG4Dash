@@ -10,6 +10,13 @@
 
 </div>
 
+> [!IMPORTANT]
+> **ASSE03 fork** of MG4Dash: Skittle6938's version with the SWI68 port's additions (Radio page, trip and charge journal,
+> Mapbox mini map with speed cameras, sun mode, apps page, back key, diagnostics…). Updates come from
+> [this repository's releases](https://github.com/ASSE03/MG4Dash/releases). **All changes are listed in [FORK.md](FORK.md)**
+> (in French); the rest of this page is the original's.
+
+
 MG4Dash replaces the home screen of the **MG4** with a full-screen dashboard made for its 1920 × 720 screen: climate, battery and range, a map or the app of your choice, weather and media on one screen, plus pages for climate, energy, vehicle, sound and phone. Every card can be moved or swapped, and the whole look follows the car's lights in dark, light or automatic mode.
 
 It runs on every MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI133, SWI165), in English, French, German, Spanish, Italian, Dutch, Turkish and Czech, with km or miles. It is free software, made by an MG4 owner, not by SAIC / MG.

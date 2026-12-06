@@ -333,7 +333,7 @@ object Dock {
             cell.addView(icon, android.widget.FrameLayout.LayoutParams(kit.dp(size), kit.dp(size), android.view.Gravity.CENTER))
             // Replaced by the weather's connection icons, absent from simple home (#86)
             val prefs = app.mg4dash.system.Prefs(activity)
-            if (item.label == R.string.dock_vehicle && (!prefs.connectionIcons || prefs.homeStyle == 1)) wifiBadge(activity, cell, size)
+            if (item.label == R.string.dock_vehicle) wifiBadge(activity, cell, size)   // Fork ASSE03 : toujours, comme le portage SWI68 (la barre de connexions est masquée)
             if (item.label == R.string.dock_vehicle) watchEsc(activity, cell, icon, selected)
             if (!pageGestures(activity, cell, item, current)) {
                 cell.setOnClickListener { open(activity, item, current) }

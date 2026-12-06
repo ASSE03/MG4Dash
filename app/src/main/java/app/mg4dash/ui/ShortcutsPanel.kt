@@ -242,6 +242,9 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
         val editMode get() = editing
         private val tileViews = HashMap<Tile, TileView>()
 
+        // Fork ASSE03 : déclarées avant init, qui construit le panneau (render) : déclarées plus bas, elles n'existaient pas encore
+        private val radios = ArrayList<SmallTile>()
+
         init {
             val vertical = Dock.vertical(ctx); val right = Dock.rightSide(ctx)
             val side = kit.dp(Dock.keyboardMarginDp(ctx))
@@ -362,8 +365,6 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
         }
 
         // ── Fork ASSE03 (repris du portage SWI68) : petites tuiles Bluetooth, Wi-Fi et Diagnostic ──
-
-        private val radios = ArrayList<SmallTile>()
 
         private fun btAdapter(): android.bluetooth.BluetoothAdapter? = try { android.bluetooth.BluetoothAdapter.getDefaultAdapter() } catch (_: Exception) { null }
         private fun wifi(): android.net.wifi.WifiManager? = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager

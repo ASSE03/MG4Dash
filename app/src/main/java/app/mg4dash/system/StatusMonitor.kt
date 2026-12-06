@@ -27,7 +27,10 @@ object StatusMonitor {
             btOn = btOn,
             btConnected = btConnected,
             wifiOn = wifi?.isWifiEnabled == true,
-            wifiConnected = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
+            // Fork ASSE03 : le partage de connexion du téléphone n'est pas toujours le réseau par défaut d'Android (la 4G de la
+            // voiture le reste) : un Wi-Fi connecté compte aussi
+            wifiConnected = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true || WifiFirst.wifi != null ||
+                (try { wifi?.connectionInfo?.networkId ?: -1 } catch (_: Exception) { -1 }) != -1,
         )
     }
 

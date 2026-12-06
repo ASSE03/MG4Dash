@@ -30,7 +30,7 @@ import java.util.Locale
  * ([stockScreens]); Home: long press = list of apps; Android Auto: long press = choose its app. No double tap.
  */
 object Dock {
-    enum class Page { HOME, VEHICLE, CLIMATE, ENERGY, PHONE, SETTINGS, APPS }
+    enum class Page { HOME, VEHICLE, CLIMATE, ENERGY, PHONE, RADIO, SETTINGS, APPS }   // Fork ASSE03 : RADIO
 
     private data class Item(val icon: Int, val label: Int, val page: Page?, val accent: Boolean = false)
 
@@ -40,6 +40,7 @@ object Dock {
         Item(R.drawable.ic_snow, R.string.dock_climate, Page.CLIMATE),
         Item(R.drawable.ic_bolt, R.string.dock_energy, Page.ENERGY),
         Item(R.drawable.ic_phone, R.string.dock_phone, Page.PHONE),
+        Item(R.drawable.ic_radio, R.string.dock_radio, Page.RADIO),   // Fork ASSE03 (repris du portage SWI68) : page Radio
         Item(R.drawable.ic_navigation, R.string.dock_aa, null, accent = true),
         Item(R.drawable.ic_settings, R.string.dock_settings, Page.SETTINGS),
     )
@@ -289,6 +290,7 @@ object Dock {
             ITEMS.first { it.label == R.string.dock_climate },
             ITEMS.first { it.label == R.string.dock_energy },
             ITEMS.first { it.label == R.string.dock_phone },
+            ITEMS.first { it.label == R.string.dock_radio },
             ITEMS.first { it.label == R.string.dock_aa },
             ITEMS.first { it.label == R.string.dock_settings },
         )
@@ -567,6 +569,7 @@ object Dock {
             Page.CLIMATE -> ClimateActivity::class.java
             Page.ENERGY -> EnergyActivity::class.java
             Page.PHONE -> app.mg4dash.pages.PhoneActivity::class.java
+            Page.RADIO -> app.mg4dash.radiopage.RadioActivity::class.java
             Page.SETTINGS -> SettingsActivity::class.java
             Page.APPS -> return
         }

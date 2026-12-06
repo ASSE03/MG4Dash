@@ -204,6 +204,23 @@ class Prefs(context: Context) {
         get() = sp.getInt("units", 0)
         set(v) = sp.edit().putInt("units", v).apply()
 
+    /** Fork ASSE03 (repris du portage SWI68) : radars fixes sur la mini carte. */
+    var mapRadars: Boolean
+        get() = sp.getBoolean("map_radars", true)
+        set(v) = sp.edit().putBoolean("map_radars", v).apply()
+    /** Fork ASSE03 (repris du portage SWI68) : tuiles de la carte, 0 = OpenStreetMap, 1 = Mapbox (avec le jeton ci-dessous). */
+    var mapSource: Int
+        get() = sp.getInt("map_source", 0)
+        set(v) = sp.edit().putInt("map_source", v).apply()
+    /** Jeton d'accès public du compte Mapbox de l'utilisateur (pk.…). */
+    var mapboxToken: String
+        get() = sp.getString("mapbox_token", "") ?: ""
+        set(v) = sp.edit().putString("mapbox_token", v.trim()).apply()
+    /** Style Mapbox : "auto" (navigation jour / nuit) ou un style mapbox/… */
+    var mapboxStyle: String
+        get() = sp.getString("mapbox_style", "auto") ?: "auto"
+        set(v) = sp.edit().putString("mapbox_style", v).apply()
+
     /** Fork ASSE03 (repris du portage SWI68) : page Applis, favoris (composants ou paquets) et applis installées masquées. */
     var favoriteApps: List<String>
         get() = sp.getString("favorite_apps", "").orEmpty().split('|').filter { it.isNotBlank() }

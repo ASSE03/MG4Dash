@@ -50,6 +50,21 @@ class MapCard(private val context: Context, holder: ViewGroup) {
         const val HEADING_OFFSET = 0.38f
     }
 
+    /** Fork ASSE03 : source, style et jeton des tuiles affichées (MapTiles.signature). */
+    private var tilesSig = ""
+    /** Tuiles inversées (rendu nuit d'OpenStreetMap). */
+    private var filtered = false
+    private var radars: Radars.Layer? = null
+    private var radarsAt = 0L
+    private val radarsRun = Runnable { radarsAt = android.os.SystemClock.uptimeMillis(); radars?.refresh() }
+    private fun radarsSoon() {
+        val m = map ?: return
+        m.removeCallbacks(radarsRun)
+        val wait = (1_000L - (android.os.SystemClock.uptimeMillis() - radarsAt)).coerceAtLeast(0L)
+        m.postDelayed(radarsRun, wait)
+    }
+
+
     init {
         // Robolectric (PC screenshots) cannot draw osmdroid: leave the background.
         if (Build.FINGERPRINT == "robolectric") {
@@ -65,7 +80,8 @@ class MapCard(private val context: Context, holder: ViewGroup) {
             TileCache.configure(conf)
             // Tiles counted in the 4G data counter (map)
             val m = MapView(context, TaggedTileProvider(context.applicationContext)).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
+                // Fork ASSE03 (repris du portage SWI68) : OpenStreetMap ou Mapbox (jeton de l'utilisateur, MapTiles)
+                setTileSource(MapTiles.source(context, darkMap()))
                 setMultiTouchControls(true)
                 zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
                 isTilesScaledToDpi = true
@@ -74,7 +90,9 @@ class MapCard(private val context: Context, holder: ViewGroup) {
                 controller.setZoom(zoomLevel)
                 // Dark map in dark theme; original tiles in light theme
                 dark = darkMap(); darkCheckedAt = System.currentTimeMillis()
-                if (dark == true) overlayManager.tilesOverlay.setColorFilter(darkFilter())
+                tilesSig = MapTiles.signature(context, dark == true)
+                // Les styles Mapbox ont leurs propres couleurs de nuit : seules les tuiles OpenStreetMap sont inversées
+                if (dark == true && !MapTiles.mapbox(context)) { overlayManager.tilesOverlay.setColorFilter(darkFilter()); filtered = true }
                 overlayManager.tilesOverlay.loadingBackgroundColor = app.mg4dash.ui.Themes.color(context, R.color.bg_top)
                 overlayManager.tilesOverlay.loadingLineColor = app.mg4dash.ui.Themes.color(context, R.color.panel_border)
             }
@@ -113,6 +131,13 @@ class MapCard(private val context: Context, holder: ViewGroup) {
             }
             holder.addView(m, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             map = m; marker = mk
+            // Fork ASSE03 (repris du portage SWI68) : radars fixes, recalculés au plus une fois par seconde quand la carte bouge
+            radars = Radars.Layer(context, m)
+            m.addMapListener(object : org.osmdroid.events.MapListener {
+                override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { radarsSoon(); return false }
+                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { radarsSoon(); return false }
+            })
+            m.post { radars?.refresh() }
         }
     }
 
@@ -124,16 +149,20 @@ class MapCard(private val context: Context, holder: ViewGroup) {
     }
     private var dark: Boolean? = null
     private var darkCheckedAt = 0L
-
     /** In auto, the map follows day / night changes without waiting for the screen to be rebuilt. */
     private fun refreshDark(m: MapView) {
         val now = System.currentTimeMillis()
         if (now - darkCheckedAt < 30_000L) return
         darkCheckedAt = now
         val d = darkMap()
-        if (d == dark) return
+        // Fork ASSE03 : source ou style changés (réglages), ou jour / nuit en style Mapbox automatique : nouvelles tuiles
+        val sig = MapTiles.signature(context, d)
+        if (sig != tilesSig) { tilesSig = sig; m.setTileSource(MapTiles.source(context, d)) }
         dark = d
-        m.overlayManager.tilesOverlay.setColorFilter(if (d) darkFilter() else null)
+        val want = d && !MapTiles.mapbox(context)
+        if (want == filtered) return
+        filtered = want
+        m.overlayManager.tilesOverlay.setColorFilter(if (want) darkFilter() else null)
     }
 
     /** Colour inversion + desaturation: readable "night" look, with no key or paid style. */
@@ -182,7 +211,7 @@ class MapCard(private val context: Context, holder: ViewGroup) {
         val tiles = VisibleTiles.around(center?.latitude ?: location.latitude, center?.longitude ?: location.longitude, zoomLevel,
             org.osmdroid.util.TileSystem.getTileSize(), w, h, m.mapOrientation, if (follow && headingUp) (h * HEADING_OFFSET).toInt() else 0)
         tilesCached = try {
-            tiles.all { tileCache?.exists(TileSourceFactory.MAPNIK, org.osmdroid.util.MapTileIndex.getTileIndex(it.z, it.x, it.y)) == true }
+            tiles.all { tileCache?.exists(m.tileProvider.tileSource, org.osmdroid.util.MapTileIndex.getTileIndex(it.z, it.x, it.y)) == true }
         } catch (_: Throwable) { false }
         return tilesCached
     }
@@ -252,6 +281,7 @@ class MapCard(private val context: Context, holder: ViewGroup) {
         // Heading up: the car moves towards the bottom of the widget to show more road ahead (issue #6)
         m.setMapCenterOffset(0, if (headingUp && follow) (m.height * HEADING_OFFSET).toInt() else 0)
         if (follow) m.controller.animateTo(p, zoomLevel, 800L)
+        radarsSoon()
         m.invalidate()
     }
 

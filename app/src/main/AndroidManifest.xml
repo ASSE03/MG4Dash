@@ -213,6 +213,12 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MG4Launcher" />
+        <!-- Fork ASSE03 : page Radio (reprise du portage SWI68) -->
+        <activity
+            android:name=".radiopage.RadioActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MG4Launcher" />
         <!-- Fork ASSE03 : page Applis (glisser l'accueil vers la gauche) -->
         <activity
             android:name=".apps.AppsPageActivity"

@@ -1,7 +1,7 @@
 # Fork ASSE03 : compile MG4Dash (voiture, signée clé plateforme AOSP test-keys) et la version émulateur, puis publie.
 # À chaque push sur main qui change la version (app/build.gradle.kts), ou à la main (Actions → Run workflow).
 #  - release « v<version> » : MG4Dash-<version>.apk pour la voiture (vue par les mises à jour de MG4Dash) ;
-#  - pré-release « emulateur » : MG4Dash-<version>-emulateur.apk (app.mg4dash.emu, données simulées, clé de debug).
+#  - pré-release « emulateur » : MG4Dash-<version>-emulateur.apk (app.mg4dash.emu, données simulées, clé de test fixe).
 name: Build fork
 
 on:
@@ -51,7 +51,10 @@ jobs:
             --out "dist/MG4Dash-$VERSION.apk" app/build/outputs/apk/car/release/app-car-release-unsigned.apk
           rm -f "$KEY"
           "$BT/apksigner" verify --print-certs "dist/MG4Dash-$VERSION.apk" | head -3
-          cp app/build/outputs/apk/emulator/release/app-emulator-release.apk "dist/MG4Dash-$VERSION-emulateur.apk"
+          # Émulateur : toujours la même clé de test (keys/emulateur-fork.p12), sinon chaque version refuserait de
+          # s'installer par-dessus la précédente (la clé de debug change à chaque compilation)
+          "$BT/apksigner" sign --ks keys/emulateur-fork.p12 --ks-pass pass:android --ks-key-alias emulateur \
+            --out "dist/MG4Dash-$VERSION-emulateur.apk" app/build/outputs/apk/emulator/release/app-emulator-release.apk
           ls -l dist
       - name: Publier
         run: |

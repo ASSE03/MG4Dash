@@ -927,11 +927,45 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     /** The OpenStreetMap map's options (17/11, once in Settings › Home): zoom, colours, energy when offline. */
     private fun mapOptions() {
         val zoom = prefs.mapZoom; val theme = prefs.mapTheme
+        // Fork ASSE03 (repris du portage SWI68) : radars fixes, tuiles Mapbox (jeton du compte Mapbox de l'utilisateur)
+        val tiles = app.mg4dash.map.MapTiles.signature(this, false) + prefs.mapRadars
+        val styles = app.mg4dash.map.MapTiles.STYLES
+        fun styleName(s: String) = if (s == "auto") getString(R.string.st_mapbox_style_auto)
+            else s.substringBeforeLast("-v").split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        fun tokenState() = getString(if (prefs.mapboxToken.isBlank()) R.string.st_mapbox_no_token else R.string.st_mapbox_token_set)
         app.mg4dash.ui.OptionsPopup(this, getString(R.string.st_style_map), R.drawable.ic_map)
             .choice(getString(R.string.st_map_zoom), null, listOf("14", "15", "16", "17", "18"), { prefs.mapZoom - 14 }) { prefs.mapZoom = 14 + it }
             .choice(getString(R.string.st_map_theme), null, listOf(R.string.st_mode_auto, R.string.st_mode_light, R.string.st_mode_dark).map { getString(it) }, { prefs.mapTheme }) { prefs.mapTheme = it }
+            .toggle(getString(R.string.st_map_radars), getString(R.string.st_map_radars_desc), { prefs.mapRadars }) { prefs.mapRadars = it }
+            .choice(getString(R.string.st_map_source), null, listOf("OpenStreetMap", "Mapbox"), { prefs.mapSource }) { prefs.mapSource = it }
+            .choice(getString(R.string.st_mapbox_style, "").trimEnd(' ', ':', ' ', ' '), null, styles.map { styleName(it) },
+                { styles.indexOf(prefs.mapboxStyle).coerceAtLeast(0) }) { prefs.mapboxStyle = styles[it] }
+            .action(getString(R.string.st_mapbox_set_token), tokenState() + " · " + getString(R.string.st_mapbox_desc), getString(R.string.st_mapbox_set_token)) {
+                val input = android.widget.EditText(this).apply { setText(prefs.mapboxToken); setSingleLine() }
+                android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(R.string.st_mapbox_set_token).setView(input)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        prefs.mapboxToken = input.text.toString(); if (prefs.mapboxToken.isNotBlank()) prefs.mapSource = 1
+                        app.mg4dash.ui.Themes.recreateSmooth(this)
+                    }
+                    .setNegativeButton(R.string.cancel, null).show()
+            }
+            .action(getString(R.string.st_mapbox_import), getString(R.string.st_mapbox_import_desc), getString(R.string.st_mapbox_import)) {
+                val token = app.mg4dash.map.MapTiles.tokenFromUsb(this)
+                if (token == null) app.mg4dash.ui.Toasts.show(this, R.string.st_mapbox_import_none, long = true)
+                else { prefs.mapboxToken = token; prefs.mapSource = 1; app.mg4dash.ui.Toasts.show(this, R.string.st_mapbox_token_set, long = true); app.mg4dash.ui.Themes.recreateSmooth(this) }
+            }
+            .action(getString(R.string.st_mapbox_test), null, getString(R.string.st_mapbox_test), dismiss = false) {
+                app.mg4dash.map.MapTiles.test(prefs.mapboxToken) { code ->
+                    val msg = when (code) { 200 -> getString(R.string.st_mapbox_ok); 0 -> getString(R.string.st_mapbox_offline); else -> getString(R.string.st_mapbox_bad, code) }
+                    app.mg4dash.ui.Toasts.show(this, msg, long = true)
+                }
+            }
             .toggle(getString(R.string.st_map_offline_switch).trimEnd(' ', ':', ' ', ' '), getString(R.string.st_map_offline_switch_desc), { prefs.mapOfflineSwitch }) { prefs.mapOfflineSwitch = it }
-            .show { if (prefs.mapZoom != zoom || prefs.mapTheme != theme) app.mg4dash.ui.Themes.recreateSmooth(this) else refreshCards() }
+            .show {
+                val changed = app.mg4dash.map.MapTiles.signature(this, false) + prefs.mapRadars != tiles
+                if (prefs.mapZoom != zoom || prefs.mapTheme != theme || changed) app.mg4dash.ui.Themes.recreateSmooth(this) else refreshCards()
+            }
     }
 
     /** The energy card's options (17/11, once in Settings › Home): live power in it, volts and amps, back to it plugged in. */

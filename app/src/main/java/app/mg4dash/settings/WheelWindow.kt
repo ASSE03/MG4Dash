@@ -23,7 +23,20 @@ internal class WheelWindow(private val a: Activity) {
             Windows.show(a, s(R.string.wh_test), message, onDismiss = { WheelShortcuts.test(null) })
         }
         val input = Rows.ghostButton(a, s(R.string.wh_input)) { configureInput() }
-        Windows.show(a, s(R.string.wh_title), columns, widthDp = 1300, sub = s(R.string.pf_all), buttons = listOf(input, test))
+        // A "*" MG4Dash could not set: its line appears as soon as that is known
+        WheelNative.onStatus = { paint() }
+        // MG4Dash's joystick climate actions and redrawn popup (06/12 review): can be turned off, the car's own then
+        val content = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(columns)
+        val group = Rows.group(a)
+        val sw = SwitchView(a).apply { on = Prefs(a).wheelClimateLong }
+        Rows.add(group, Rows.row(a, s(R.string.wh_climate_long), s(R.string.wh_climate_long_desc), sw) {
+            Prefs(a).wheelClimateLong = !Prefs(a).wheelClimateLong; sw.on = Prefs(a).wheelClimateLong
+            app.mg4dash.system.HvacPopupOverlay.applyAsync(a)
+        })
+        content.addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (16 * a.resources.displayMetrics.density).toInt() })
+        Windows.show(a, s(R.string.wh_title), content, widthDp = 1300, sub = s(R.string.pf_all), buttons = listOf(input, test),
+            onDismiss = { WheelNative.onStatus = null })
     }
 
     private fun paint() {
@@ -38,6 +51,21 @@ internal class WheelWindow(private val a: Activity) {
                 })
             }
             box.addView(group)
+            // Climate pop-up or "None" chosen where MG4Dash cannot set the car's "*" (or the car did not read it back)
+            val short = WheelShortcuts.action(a, side, WheelPress.SHORT)
+            val byHand = when {
+                !WheelNative.manual(side) -> null
+                short == WheelShortcuts.HVAC_POPUP -> R.string.wh_set_in_car
+                short == null -> R.string.wh_set_none_in_car
+                else -> null
+            }
+            if (byHand != null)
+                box.addView(android.widget.TextView(a).apply {
+                    text = s(byHand)
+                    setTextColor(Themes.color(a, R.color.text_sub))
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f)
+                    val p = (12 * a.resources.displayMetrics.density).toInt(); setPadding(p, p, p, 0)
+                })
             columns.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 if (side == WheelSide.RIGHT) leftMargin = (16 * a.resources.displayMetrics.density).toInt()
             })

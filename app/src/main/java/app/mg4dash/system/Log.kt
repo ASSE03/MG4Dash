@@ -43,8 +43,15 @@ object Log {
         add("E", tag, if (t != null) "$msg : ${t.javaClass.simpleName} ${t.message}" else msg, t)
     }
 
+    /**
+     * Maintenance mode (06/12, Marc): MG4Dash records nothing, its log included. Only errors still reach the file;
+     * the other lines stay in memory and in logcat.
+     */
+    @Volatile var quiet = false
+
     @Synchronized
     private fun add(level: String, tag: String, msg: String, t: Throwable?) {
+        if (quiet && level != "E") return
         if (buffer.size >= MAX) buffer.removeFirst()
         val now = System.currentTimeMillis()
         buffer.addLast(Line(now, "${line(now, level, tag)}  $msg"))
@@ -107,8 +114,18 @@ object Log {
                 i("Log", "kept: ${k.size - crashes} log file(s) and $crashes crash record(s), ${k.sumOf { it.length() } / 1024} KB, " +
                     "since ${k.minOfOrNull { it.lastModified() }?.let { stamp(it) } ?: "now"}")
             } catch (_: Throwable) {}
-            try { DropBox.collect(context, d) } catch (e: Throwable) { w("Log", "DropBox: ${e.javaClass.simpleName} ${e.message}") }
         }, "MG4Dash-log-start").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * What Android recorded since the last time ([DropBox]), copied into the log folder. Called by the full start only,
+     * after the maintenance test (06/12 review: nothing recorded in maintenance mode).
+     */
+    fun collectDropBox(context: Context) {
+        val d = dir ?: return
+        Thread({
+            try { DropBox.collect(context, d) } catch (e: Throwable) { w("Log", "DropBox: ${e.javaClass.simpleName} ${e.message}") }
+        }, "MG4Dash-dropbox").apply { isDaemon = true }.start()
     }
 
     private fun writerLoop() {

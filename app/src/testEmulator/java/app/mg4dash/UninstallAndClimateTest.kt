@@ -27,14 +27,14 @@ class UninstallAndClimateTest {
         override fun remove(pkg: String): Boolean { log += "remove $pkg"; return pkg !in failing }
         override fun clearSettings() { log += "settings" }
     }
-    private val all = setOf("app.mg4dash.overlay.nofog", "app.mg4dash.web", "app.mg4dash.rescue", "app.mg4dash")
+    private val all = setOf("app.mg4dash.overlay.nofog", "app.mg4dash.overlay.hvacpopup", "app.mg4dash.web", "app.mg4dash.rescue", "app.mg4dash")
 
     @Test fun dashRemovesItselfLastAfterSaicHome() {
         val f = Fake(installed = all)
         val r = Uninstaller.uninstallDash(f, "app.mg4dash")
         assertNull(r.failed)
-        assertEquals(listOf("home", "remove app.mg4dash.overlay.nofog", "remove app.mg4dash.web", "settings", "remove app.mg4dash.rescue", "remove app.mg4dash"), f.log)
-        assertEquals(listOf(Step.HOME, Step.OVERLAY, Step.WEB, Step.SETTINGS, Step.RESCUE, Step.DASH), r.done)
+        assertEquals(listOf("home", "remove app.mg4dash.overlay.nofog", "remove app.mg4dash.overlay.hvacpopup", "remove app.mg4dash.web", "settings", "remove app.mg4dash.rescue", "remove app.mg4dash"), f.log)
+        assertEquals(listOf(Step.HOME, Step.OVERLAY, Step.OVERLAY, Step.WEB, Step.SETTINGS, Step.RESCUE, Step.DASH), r.done)
     }
 
     @Test fun nothingRemovedWithoutSaicHome() {
@@ -56,6 +56,17 @@ class UninstallAndClimateTest {
         val f = Fake(installed = all, failing = setOf("app.mg4dash.overlay.nofog"))
         assertEquals(Step.OVERLAY, Uninstaller.uninstallDash(f, "app.mg4dash").failed)
         assertFalse(f.log.any { it == "remove app.mg4dash" || it == "remove app.mg4dash.rescue" })
+    }
+
+    @Test fun climatePopupOverlayFailingStopsBeforeDash() {
+        val f = Fake(installed = all, failing = setOf("app.mg4dash.overlay.hvacpopup"))
+        assertEquals(Step.OVERLAY, Uninstaller.uninstallDash(f, "app.mg4dash").failed)
+        assertFalse(f.log.any { it == "remove app.mg4dash" || it == "remove app.mg4dash.rescue" })
+    }
+
+    @Test fun settingsClearedIncludeTheTrialsAndThePopupDelay() {
+        assertTrue("mg4dash_stock_radio_off" in Uninstaller.SETTINGS_KEYS)
+        assertTrue("mg4dash_popup_delay_ms" in Uninstaller.SETTINGS_KEYS)
     }
 
     @Test fun missingAddOnsSkipped() {
@@ -136,5 +147,44 @@ class UninstallAndClimateTest {
         // Prefilled from the climate, saved for the start
         assertTrue(app.mg4dash.system.Prefs(ctx).climateHoldTemp > 0f)
         assertTrue(app.mg4dash.system.Prefs(ctx).climateHoldFan in VehicleState.FAN_MIN..VehicleState.FAN_MAX)
+    }
+
+    /** Before the uninstall, MG4Dash's entries leave policy_control: the SAIC bars back over the map app and calls (06/12 review). */
+    @Test fun barsGivenBackBeforeTheUninstall() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val cr = ctx.contentResolver
+        app.mg4dash.ui.EmbeddedApp.immersive(ctx, "com.maps")
+        val before = android.provider.Settings.Global.getString(cr, "policy_control") ?: ""
+        assertTrue("claimed first: $before", before.contains("com.maps"))
+        app.mg4dash.ui.EmbeddedApp.releaseAll(ctx)
+        val after = android.provider.Settings.Global.getString(cr, "policy_control") ?: ""
+        assertFalse("map app released: $after", after.contains("com.maps"))
+        assertFalse("MG4Dash released: $after", after.contains(app.mg4dash.system.ImmersivePolicy.MG4DASH))
+    }
+
+    /** Once the uninstall started, a return to home claims nothing again; its claims key cleared once released. */
+    @Test fun nothingClaimedAgainDuringTheUninstall() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val cr = ctx.contentResolver
+        val key = app.mg4dash.system.ImmersivePolicy.OWNER_KEYS.getValue(app.mg4dash.system.ImmersivePolicy.MG4DASH)
+        try {
+            app.mg4dash.ui.EmbeddedApp.immersive(ctx, "com.maps")
+            assertFalse(android.provider.Settings.Global.getString(cr, key).isNullOrEmpty())
+            assertTrue(app.mg4dash.ui.EmbeddedApp.releasedAll(ctx))
+            app.mg4dash.ui.EmbeddedApp.refreshImmersive(ctx)
+            app.mg4dash.ui.EmbeddedApp.immersive(ctx, "com.maps")
+            val after = android.provider.Settings.Global.getString(cr, "policy_control") ?: ""
+            assertFalse("nothing claimed again: $after", after.contains("com.maps"))
+            Uninstaller.CarOps(ctx).clearSettings()
+            assertTrue(android.provider.Settings.Global.getString(cr, key).isNullOrEmpty())
+        } finally { app.mg4dash.ui.EmbeddedApp.resetReleaseForTest() }
+    }
+
+    @Test fun uninstallClearsMg4DashOwnKeysOnly() {
+        for (k in listOf("mg4dash_immersive", "mg4dash_rescue_colors", "mg4dash_shortcuts_strip", "mg4dash_radio_off"))
+            assertTrue(k, k in Uninstaller.SETTINGS_KEYS)
+        // Read by the other apps once MG4Dash is gone, or shared with MG4Control
+        for (k in listOf("mg4dash_theme", "mg4dash_updates_wifi_only", "immersive_managed"))
+            assertFalse(k, k in Uninstaller.SETTINGS_KEYS)
     }
 }

@@ -4,6 +4,7 @@ import android.graphics.Paint
 import app.mg4dash.car.VehicleState
 import app.mg4dash.ui.PopupLeds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,5 +57,26 @@ class PopupTempTest {
         assertNull("no calibration", PopupLeds.drawnOver(on, 0))
         // Switched off by MG4Dash (centre held), before the car reports it: gone at once
         assertNull(PopupLeds.drawnOver(on, -5, on = false))
+    }
+
+    /** The drawing goes as soon as the wheel leaves the climate, not before a fast drawing's pop-up could come (06/12). */
+    @Test fun removedAsSoonAsThePopupGoes() {
+        assertTrue("wheel back on the screen", PopupLeds.closeNow(0, 5_000))
+        assertTrue(PopupLeds.closeNow(null, PopupLeds.FAST_GRACE_MS))
+        assertFalse("still on the climate", PopupLeds.closeNow(2, 5_000))
+        assertFalse("just drawn by the fast path: the wheel follows a little later", PopupLeds.closeNow(0, 150))
+    }
+
+    /** The log says why the calibrated number is not drawn, matching [PopupLeds.drawnOver] (06/12). */
+    @Test fun whyNotDrawn() {
+        val on = VehicleState(hvacOn = true, driverTemp = 26f)
+        assertNull(PopupLeds.notDrawnWhy(on, -5))
+        assertEquals("no calibration", PopupLeds.notDrawnWhy(on, 0))
+        assertEquals("climate on = null", PopupLeds.notDrawnWhy(on.copy(hvacOn = null), -5))
+        assertEquals("climate just switched off", PopupLeds.notDrawnWhy(on, -5, on = false))
+        assertTrue(PopupLeds.notDrawnWhy(on.copy(driverTemp = null), -5)!!.startsWith("set point unknown"))
+        assertTrue(PopupLeds.notDrawnWhy(on.copy(driverTemp = VehicleState.tempHi), -5)!!.contains("LO / HI"))
+        for (s in listOf(on, on.copy(hvacOn = false), on.copy(driverTemp = null), on.copy(driverTemp = 40f)))
+            for (o in listOf(0, -5, 2)) assertEquals((PopupLeds.drawnOver(s, o) == null), PopupLeds.notDrawnWhy(s, o) != null)
     }
 }

@@ -71,14 +71,23 @@ object Uninstaller {
 
     /** The global settings MG4Dash and its rescue app keep. */
     val SETTINGS_KEYS = listOf("mg4dash_alive", "mg4dash_home", "mg4dash_rescued", "mg4dash_rescue_ok", "mg4dash_rescue_busy",
-        "mg4dash_rescue_disabled", "mg4dash_rescue_recompiled")
+        "mg4dash_rescue_disabled", "mg4dash_rescue_recompiled", StockRadioSwitch.KEY, app.mg4dash.ui.PopupLeds.DELAY_KEY,
+        // Its policy_control claims (emptied just before), the rescue's colours, the shortcuts strip, Radio Dash off for
+        // maintenance. Kept: mg4dash_theme (MG4Radio's colours and AM band), mg4dash_updates_wifi_only (MG4Link's
+        // updates), immersive_managed (shared with MG4Control)
+        ImmersivePolicy.OWNER_KEYS.getValue(ImmersivePolicy.MG4DASH), "mg4dash_rescue_colors", "mg4dash_shortcuts_strip",
+        RadioDashGuard.KEY)
+
+    /** The resource overlays MG4Dash installs. */
+    val OVERLAYS = listOf(FogOverlay.PKG, HvacPopupOverlay.PKG)
 
     /** MG4Dash's own uninstall, in its safe order. */
     fun uninstallDash(ops: Ops, self: String): Result {
         val done = ArrayList<Step>()
         fun step(s: Step, ok: Boolean): Boolean { if (ok) done += s else Log.w(TAG, "stopped at $s"); return ok }
         if (!step(Step.HOME, ops.stockHomeBack())) return Result(done, Step.HOME)
-        if (ops.installed(FogOverlay.PKG) && !step(Step.OVERLAY, ops.remove(FogOverlay.PKG))) return Result(done, Step.OVERLAY)
+        // Its SystemUI overlays: the fog light one, and the climate popup's (its bottom line tells presses nothing handles any more)
+        for (pkg in OVERLAYS) if (ops.installed(pkg) && !step(Step.OVERLAY, ops.remove(pkg))) return Result(done, Step.OVERLAY)
         if (ops.installed(WebViewer.PKG) && !step(Step.WEB, ops.remove(WebViewer.PKG))) return Result(done, Step.WEB)
         ops.clearSettings(); done += Step.SETTINGS
         if (ops.installed(Rescue.PKG) && !step(Step.RESCUE, ops.remove(Rescue.PKG))) return Result(done, Step.RESCUE)
@@ -122,7 +131,10 @@ object Uninstaller {
         }
 
         override fun clearSettings() {
-            for (k in SETTINGS_KEYS) try { android.provider.Settings.Global.putString(context.contentResolver, k, null) } catch (_: Exception) {}
+            // Its claims key only once policy_control holds nothing of MG4Dash (06/12 review)
+            val keep = if (app.mg4dash.ui.EmbeddedApp.releasedAll(context)) emptySet()
+                else setOf(ImmersivePolicy.OWNER_KEYS.getValue(ImmersivePolicy.MG4DASH)).also { Log.w(TAG, "policy_control not released: its key kept") }
+            for (k in SETTINGS_KEYS - keep) try { android.provider.Settings.Global.putString(context.contentResolver, k, null) } catch (_: Exception) {}
         }
     }
 

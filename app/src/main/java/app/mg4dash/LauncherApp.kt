@@ -6,6 +6,7 @@ import app.mg4dash.energy.ConsumptionEstimator
 import app.mg4dash.media.MediaHub
 import app.mg4dash.system.HomeSwitcher
 import app.mg4dash.system.Log
+import app.mg4dash.system.Prefs
 import app.mg4dash.weather.WeatherRepo
 
 class LauncherApp : Application() {
@@ -67,16 +68,25 @@ class LauncherApp : Application() {
      */
     private fun startMaintenance() {
         Log.i("App", "start ${BuildConfig.VERSION_NAME} in maintenance mode: the three-finger gesture only")
-        app.mg4dash.system.HomeSwitcher.init(this)
-        app.mg4dash.system.HomeSwitcher.ensureHome(this, "start, maintenance")
-        app.mg4dash.system.FogOverlay.start(this)
-        app.mg4dash.ui.ShortcutsPanel.init(this)
-        app.mg4dash.ui.ShortcutsPanel.GlobalStrip.update(this)
-        app.mg4dash.system.Rescue.start(this)
-        app.mg4dash.system.Rescue.alive(this)
-        // Radio Dash kept off for the whole maintenance (the car switched off halfway included)
-        if (!app.mg4dash.system.Prefs(this).valetAuto) app.mg4dash.system.RadioDashGuard.maintenanceOn(this)
+        for (step in MAINTENANCE_START) try { maintenanceStep(step) } catch (e: Throwable) { Log.e("App", "maintenance start, $step", e) }
     }
+
+    private fun maintenanceStep(step: String) { when (step) {
+        "home" -> { app.mg4dash.system.HomeSwitcher.init(this); app.mg4dash.system.HomeSwitcher.ensureHome(this, "start, maintenance") }
+        "fog overlay off" -> app.mg4dash.system.FogOverlay.start(this)
+        "gesture" -> { app.mg4dash.ui.ShortcutsPanel.init(this); app.mg4dash.ui.ShortcutsPanel.GlobalStrip.update(this) }
+        "rescue" -> { app.mg4dash.system.Rescue.start(this); app.mg4dash.system.Rescue.alive(this) }
+        // Radio Dash kept off for the whole maintenance (the car switched off halfway included)
+        "radio dash off" -> { if (!app.mg4dash.system.Prefs(this).valetAuto) app.mg4dash.system.RadioDashGuard.maintenanceOn(this) }
+        // What MG4Dash changed stays undone (06/12, Marc): these only take back MG4Dash's own changes, if any are left.
+        // The brightness is given back once, on entering (HomeSwitcher.afterStockHome), not at each start
+        "popup overlay off" -> app.mg4dash.system.HvacPopupOverlay.start(this)
+        "bars released" -> app.mg4dash.ui.EmbeddedApp.refreshImmersive(this)
+        "saic log on" -> app.mg4dash.system.SaicLog.maintenanceAsync(this, true)
+        // Nothing recorded from here on, its own log included (errors only)
+        "log quiet" -> { Log.i("App", "maintenance mode: nothing recorded from now on, errors only"); Log.quiet = true }
+        else -> Log.w("App", "maintenance start: unknown step $step")
+    } }
 
     /**
      * Safety net trials (build with -PcrashTest, never published): the crash of code that does not load, as on 19/11;
@@ -105,14 +115,9 @@ class LauncherApp : Application() {
     private fun startAll() {
         if (started) return
         started = true
-        // A profile switch cut by the car switching off: finished before anything reads the settings
-        app.mg4dash.system.Profiles.resume(this)
         // MG4Dash's own language when one is chosen (29/11): services, toasts and cards drawn with this context
         app.mg4dash.system.AppLanguage.applyToApp(this)
         installCrashGuard()
-        // Storage kept from filling up (26/11): once a day, a while after the start
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ app.mg4dash.system.StorageCleaner.runIfDue(this, "start") }, 120_000)
-        app.mg4dash.system.StorageCleaner.watchCarLogs(this)
         // The stock radio switched off or on again as it should be (trial, MG4Radio #6), in maintenance mode too; and
         // again whenever Radio Dash is installed, removed, switched on or off
         Thread({ app.mg4dash.system.StockRadioSwitch.apply(this, "start") }, "stock-radio").start()
@@ -126,6 +131,13 @@ class LauncherApp : Application() {
             addAction(android.content.Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
         })
         if (!BuildConfig.MOCK && app.mg4dash.system.Maintenance.on(this)) { startMaintenance(); return }
+        // Android's own records (crashes, freezes, restarts) copied into the log, out of maintenance mode only
+        Log.collectDropBox(this)
+        // A profile switch cut by the car switching off: finished before anything reads the settings
+        app.mg4dash.system.Profiles.resume(this)
+        // Storage kept from filling up (26/11): once a day, a while after the start
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ app.mg4dash.system.StorageCleaner.runIfDue(this, "start") }, 120_000)
+        app.mg4dash.system.StorageCleaner.watchCarLogs(this)
         // Profiles, not in maintenance mode (no switch there: it would set the drive and the brightness)
         // One listener per process: the latest app's (a new app per test would pile them up)
         switchListener?.let { app.mg4dash.system.Profiles.offSwitch(it) }
@@ -283,7 +295,8 @@ class LauncherApp : Application() {
                     .filter { now - it < CRASH_WINDOW_MS } + now
                 sp.edit().putString("times", recent.joinToString(",")).commit()
                 Log.e("Crash", "crash #${recent.size} in the window", error)
-                if (recent.size >= CRASH_LIMIT && !BuildConfig.MOCK) {   // Fork ASSE03 : jamais dans l'émulateur
+                val prefs = Prefs(app)
+                if (fallsBack(recent.size, prefs.valetMode, prefs.valetAuto) && !BuildConfig.MOCK) {   // Fork ASSE03 : jamais dans l'émulateur
                     sp.edit().putString("times", "").putBoolean("fell_back", true).commit()
                     HomeSwitcher.switchToStock(app, auto = true)
                 }
@@ -295,6 +308,20 @@ class LauncherApp : Application() {
     }
 
     companion object {
+        /**
+         * All a start in maintenance mode runs (06/12, Marc: MG4Dash acts on nothing and records nothing there): the way
+         * out (SAIC home known, the three-finger gesture), the rescue app, and what takes back MG4Dash's own changes.
+         */
+        internal val MAINTENANCE_START = listOf("home", "fog overlay off", "gesture", "rescue", "radio dash off",
+            "popup overlay off", "bars released", "saic log on", "log quiet")
+
+        /**
+         * The crash guard falls back to SAIC home after [CRASH_LIMIT] crashes, except in the driver's own maintenance
+         * mode (SAIC home already, and the guard's own "auto" maintenance would end it at the next start; 06/12 review).
+         */
+        internal fun fallsBack(crashes: Int, maintenance: Boolean, auto: Boolean): Boolean =
+            crashes >= CRASH_LIMIT && !(maintenance && !auto)
+
         // The process-wide handlers and listener: installed once, pointing at the latest app
         @Volatile private var rescueBase: android.content.Context? = null
         @Volatile private var rescueInstalled = false

@@ -127,6 +127,7 @@ object EnergyMonitor {
     @Volatile var onIncrement: ((out: Float, regen: Float, clim: Float, acc: Float) -> Unit)? = null
 
     fun start(context: Context) {
+        if (app.mg4dash.system.Maintenance.blocks(context, "EnergyMonitor")) return
         val prefs = Prefs(context)
         // Running values and history in their own files, written at most every 2 min and at stops (#111)
         val sp = app.mg4dash.system.DataFiles.live(context)

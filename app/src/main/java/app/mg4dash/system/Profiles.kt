@@ -80,6 +80,8 @@ object Profiles {
         "climhold_enabled", "climhold_fan", "climhold_gap_min", "climhold_lock_sec", "climhold_max_min", "climhold_run_min", "climhold_runs",
         "climhold_scheduled", "climhold_screen_off", "climhold_start_min", "climhold_temp", "ac_cycle_active", "ac_cycle_off", "ac_cycle_on", "ac_cycle_resume",
         "hide_saic_climate",
+        // The joystick's long presses on the climate (one choice for the car)
+        "wheel_climate_long",
         // The state of the moment
         "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen",
     )
@@ -155,7 +157,10 @@ object Profiles {
 
     fun current(c: Context): Profile = list(c).let { l -> l.firstOrNull { it.id == store(c).getString("current", null) } ?: l.first() }
 
-    /** Changes at each switch: in the theme's signature, so that the open screens rebuild even with the same theme. */
+    /**
+     * Changes at each dashboard loaded (a switch with the dashboard, an edit of another one): in the theme's signature,
+     * so that the open screens rebuild even with the same theme. A switch without the dashboard leaves it as it is.
+     */
     fun generation(c: Context): Int = store(c).getInt("generation", 0)
 
     /** Why [name] is refused for a profile ([except]: the one being renamed), or null. */
@@ -253,6 +258,7 @@ object Profiles {
      */
     fun applyAtStart(c: Context, ready: () -> Boolean = { linkReady(app.mg4dash.car.CarBridge.state.value) },
                      handler: android.os.Handler = android.os.Handler(android.os.Looper.getMainLooper())) {
+        if (Maintenance.blocks(c, "profile at start")) return
         val boot = try { android.provider.Settings.Global.getInt(c.contentResolver, android.provider.Settings.Global.BOOT_COUNT) } catch (_: Exception) { null }
         if (!newBoot(c, boot)) return
         val choice = startChoice(c)
@@ -446,7 +452,10 @@ object Profiles {
         }
         val e = s.edit().putString("current", to).remove("switching")
         if (!load) e.putString("dashboard_owner", owner)
-        e.putInt("generation", generation(c) + 1).commit()
+        // The screens rebuild only for a dashboard loaded: without it nothing they draw from the settings changed (06/12,
+        // Marc: a black flash at each switch); what shows the driver is refreshed in place ([onSwitch])
+        if (load) e.putInt("generation", generation(c) + 1)
+        e.commit()
     }
 
     /** Replay only the dashboard transaction after process death. A vehicle command belongs to an explicit activation. */

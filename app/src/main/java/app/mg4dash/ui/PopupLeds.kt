@@ -17,6 +17,7 @@ import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
 import app.mg4dash.climate.WheelCentre
 import app.mg4dash.system.HvacPopupOverlay
+import app.mg4dash.system.Maintenance
 import app.mg4dash.system.Firmware
 import app.mg4dash.system.Log
 import app.mg4dash.system.Prefs
@@ -86,6 +87,42 @@ object PopupLeds {
     /** The lamps are shown while the pop-up is, the wheel on the climate. */
     fun shownFor(function: Int?): Boolean = function == WheelCentre.CLIMATE
 
+    /**
+     * The drawing to take away now: the wheel no longer on the climate (SystemUI closed its pop-up: its timeout, the
+     * climate key) once a fast drawing had its time for the pop-up to come ([FAST_GRACE_MS]: the wheel's function
+     * follows the press a little later).
+     */
+    fun closeNow(function: Int?, sinceShownMs: Long): Boolean = !shownFor(function) && sinceShownMs >= FAST_GRACE_MS
+
+    /** While drawn, how often the wheel's function is read (a property, cheap) to take the drawing away at once. */
+    internal const val CLOSE_WATCH_MS = 40L
+    private val closeReader = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /**
+     * 06/12, Marc: away "as fast as possible" when the pop-up goes. The window list ([check], every [WATCH_MS], a
+     * dumpsys of 100 ms or more) left the drawing up to 0.6 s after the pop-up had gone; the wheel's function, read
+     * every [CLOSE_WATCH_MS] while drawn, says it within one read.
+     */
+    private val closeWatch = object : Runnable {
+        override fun run() {
+            if (view == null) return
+            closeReader.execute {
+                val fn = CarProps.getInt(CarProps.SWC_FUNCTION)
+                main.post {
+                    if (view == null) return@post
+                    if (closeNow(fn, android.os.SystemClock.uptimeMillis() - fastShownAt)) {
+                        checkHiddenAt = android.os.SystemClock.uptimeMillis()
+                        hide()
+                        Log.i(TAG, "wheel off the climate ($fn): drawing removed at once")
+                    } else main.postDelayed(this, CLOSE_WATCH_MS)
+                }
+            }
+        }
+    }
+
+    /** The lamps are MG4Dash's joystick actions shown: drawn only with its setting on. */
+    internal fun lampsWanted(c: Context) = Prefs(c).wheelClimateLong
+
     /** The lamps lit for a climate state. */
     fun lit(s: VehicleState): Set<Lamp> = buildSet {
         if (s.hvacOn == true) {
@@ -120,6 +157,21 @@ object PopupLeds {
         val t = s.driverTemp ?: return null
         val ours = calibrated(t, offset, VehicleState.tempLo, VehicleState.tempHi) ?: return null
         return systemUiNumber(t) to ours
+    }
+
+    /**
+     * Why MG4Dash's number is not drawn over SystemUI's for [s] (null: it is), for the log (06/12: the calibrated set
+     * point missing now and then, back later, cause not seen).
+     */
+    fun notDrawnWhy(s: VehicleState, offset: Int = VehicleState.tempOffset, on: Boolean? = s.hvacOn): String? {
+        val t = s.driverTemp
+        return when {
+            offset == 0 -> "no calibration"
+            on != true -> "climate ${if (s.hvacOn == true) "just switched off" else "on = ${s.hvacOn}"}"
+            t == null || t.isNaN() || t <= 0f -> "set point unknown ($t)"
+            t <= VehicleState.tempLo || t >= VehicleState.tempHi -> "set point $t at LO / HI (${VehicleState.tempLo}..${VehicleState.tempHi})"
+            else -> null
+        }
     }
 
     /** SystemUI's number for [t]: the whole degrees, cut. */
@@ -309,8 +361,8 @@ object PopupLeds {
      * MG4Dash even hears the press). The wheel's function read at the press is already the new one or not yet, either
      * way: not used. Open or not is what MG4Dash knows: its drawing shown, or about to be.
      */
-    /** After the press: at once (04/12, Marc: "immédiat ou le plus vite possible"), SystemUI's pop-up follows within ~100 ms. */
-    internal const val FAST_DELAY_MS = 0L
+    /** After the press: 200 ms (06/12, Marc, tried on the car: at once, then 100 ms, still came before SystemUI's pop-up). */
+    internal const val FAST_DELAY_MS = 200L
     /** How long a fast drawing waits for the pop-up to be listed before the checks may take it away. */
     internal const val FAST_GRACE_MS = 1_000L
     /** A press this soon after the checks removed the drawing (SystemUI closed the pop-up first): a close, not an opening. */
@@ -415,6 +467,7 @@ object PopupLeds {
 
     /** Ready ahead when a star opens the pop-up from MG4Dash (at MG4Dash's start and after a star setting changes). */
     fun prepare(c: Context) {
+        if (Maintenance.blocks(c, "PopupLeds")) return
         val app = c.applicationContext
         main.post { if (armed(app) && HvacPopupOverlay.fits(app)) park(app) else unpark() }
     }
@@ -438,6 +491,9 @@ object PopupLeds {
             view = v
             viewFrame = f
             v.firstFrame = true
+            v.onScreen = true
+            v.logTemp()
+            main.removeCallbacks(closeWatch); main.postDelayed(closeWatch, CLOSE_WATCH_MS)
             stateJob = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
                 // The climate switched on or off while the pop-up shows (wheel, button, screen): read at once, not at
                 // the next regular poll (1 to 5 s)
@@ -451,6 +507,7 @@ object PopupLeds {
     private fun hide() {
         val v = view ?: return
         view = null; viewFrame = null
+        v.onScreen = false; v.forgetLog()
         stateJob?.cancel(); stateJob = null
         val plp = parkedLp
         try {
@@ -467,6 +524,22 @@ object PopupLeds {
             set(v) { if (v != field) { field = v; invalidate() } }
         /** SystemUI's number and ours (null: nothing drawn over the set point). */
         private var temp: Pair<String, String>? = null
+        /** On the screen over the pop-up (not parked): the set point's changes are logged. */
+        var onScreen = false
+        private var loggedWhy: String? = "-"
+
+        fun forgetLog() { loggedWhy = "-" }
+
+        /** The set point drawn or why not, logged when it changes while on the screen. */
+        fun logTemp() {
+            val s = last ?: return
+            val switchedOff = offAt > 0L && android.os.SystemClock.uptimeMillis() - offAt < OFF_FOR_MS
+            val why = notDrawnWhy(s, on = if (switchedOff) false else s.hvacOn)
+            if (why == loggedWhy) return
+            loggedWhy = why
+            Log.i(TAG, if (why == null) "set point ${temp?.second} drawn over SystemUI's ${temp?.first} (calibration ${VehicleState.tempOffset})"
+                else "set point not drawn: $why, SystemUI's own number shown")
+        }
         private val tempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = TEMP_COLOUR; typeface = android.graphics.Typeface.DEFAULT
             textSize = TEMP_SP * c.resources.displayMetrics.scaledDensity
@@ -490,11 +563,13 @@ object PopupLeds {
 
         fun update(s: VehicleState) {
             last = s
-            lamps = lit(s)
+            // The joystick setting off: the car's own popup, no lamps (the calibrated temperature still drawn)
+            lamps = if (lampsWanted(context)) lit(s) else emptySet()
             if (s.hvacOn == false) offAt = 0L
             val switchedOff = offAt > 0L && android.os.SystemClock.uptimeMillis() - offAt < OFF_FOR_MS
             val next = drawnOver(s, on = if (switchedOff) false else s.hvacOn)
             if (next != temp) { temp = next; invalidate() }
+            if (onScreen) logTemp()
         }
 
         /** Set when shown: the first frame really drawn is logged against the star's press. */

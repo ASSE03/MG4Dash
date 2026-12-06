@@ -98,6 +98,29 @@ class WheelShortcutsTest {
         assertFalse(key("wheel/240/31", true))
     }
 
+    /** "None" picked on the short press: -1 asked once, then nothing at the starts; never set or maintenance: nothing. */
+    @Test fun noneWrittenOnceWhenPicked() {
+        val asked = mutableListOf<Pair<WheelSide, Int>>()
+        WheelNative.writtenOnce = { s, v -> asked += s to v }
+        try {
+            WheelShortcuts.set(c, WheelSide.LEFT, WheelPress.SHORT, null)
+            assertEquals(listOf(WheelSide.LEFT to -1), asked)
+            // The next start: the short press reads null, nothing written
+            assertEquals(null, WheelNative.desired(WheelShortcuts.action(c, WheelSide.LEFT, WheelPress.SHORT), valet = false))
+            // Long and double presses: nothing asked
+            WheelShortcuts.set(c, WheelSide.LEFT, WheelPress.LONG, null)
+            WheelShortcuts.set(c, WheelSide.RIGHT, WheelPress.DOUBLE, null)
+            assertEquals(1, asked.size)
+            // Not an action: nothing run, nothing caught
+            assertFalse(WheelShortcuts.assigned(c, WheelSide.LEFT))
+            assertFalse(WheelShortcuts.runs(null, false))
+            // Maintenance: silent
+            app.mg4dash.system.Prefs(c).valetMode = true
+            WheelShortcuts.set(c, WheelSide.RIGHT, WheelPress.SHORT, null)
+            assertEquals(1, asked.size)
+        } finally { WheelNative.writtenOnce = null; app.mg4dash.system.Prefs(c).valetMode = false }
+    }
+
     /** The car's "*" function follows the short press only (30/11): pop-up 0, another action -1, nothing: left alone. */
     @Test fun carFunctionFollowsTheShortPress() {
         assertEquals(0, WheelNative.desired(WheelShortcuts.HVAC_POPUP, valet = false))
@@ -109,10 +132,10 @@ class WheelShortcutsTest {
         assertFalse("unreadable", WheelNative.same(null, -1))
         assertEquals("nothing on the short press", null, WheelNative.desired(null, valet = false))
         assertEquals("valet mode", null, WheelNative.desired(WheelShortcuts.HVAC_POPUP, valet = true))
-        assertTrue(WheelShortcuts.popupOffered(WheelPress.SHORT, Firmware.Gen.SWI69))
-        assertFalse("long press", WheelShortcuts.popupOffered(WheelPress.LONG, Firmware.Gen.SWI69))
-        assertFalse("double press", WheelShortcuts.popupOffered(WheelPress.DOUBLE, Firmware.Gen.SWI69))
-        assertFalse("another firmware", WheelShortcuts.popupOffered(WheelPress.SHORT, Firmware.Gen.SWI173))
+        assertTrue("every firmware: the same setting", WheelShortcuts.popupOffered(WheelPress.SHORT))
+        assertFalse("long press", WheelShortcuts.popupOffered(WheelPress.LONG))
+        assertFalse("double press", WheelShortcuts.popupOffered(WheelPress.DOUBLE))
+        assertFalse("nothing known yet: no line to set it by hand", WheelNative.manual(WheelSide.LEFT))
     }
 
     /** The pop-up runs nothing in MG4Dash; while it is shown, pages are ignored, profiles and commands still run. */
@@ -150,5 +173,27 @@ class WheelShortcutsTest {
         WheelShortcuts.report(c, WheelSide.LEFT, true, false); WheelShortcuts.report(c, WheelSide.LEFT, false, false)
         assertEquals(b.id, Profiles.current(c).id)
         val k = keys(true); tap(k); k.reset(); advance(800); assertTrue(seen.isEmpty())
+    }
+
+    /** Maintenance mode (06/12, Marc: "leave it silent"): no star written at all; leaving it, the driver's choice again. */
+    @Test fun noStarWrittenInMaintenance() {
+        for (target in listOf(WheelShortcuts.HVAC_POPUP, "page/CLIMATE", "profile/p2", null))
+            assertEquals("maintenance: $target", null, WheelNative.desired(target, valet = true))
+        assertEquals(0, WheelNative.desired(WheelShortcuts.HVAC_POPUP, valet = false))
+        assertEquals(-1, WheelNative.desired("page/CLIMATE", valet = false))
+    }
+
+    /** The keys the accessibility service learnt survive the stars' sync and a restart; only the old originals go (06/12). */
+    @Test fun learntKeysSurviveTheSync() {
+        val sp = c.getSharedPreferences("mg4_wheel_hardware", Context.MODE_PRIVATE)
+        sp.edit().clear().putString("input_SWI69_RIGHT", "300").putInt("original_SWI69_RIGHT", 2).commit()
+        WheelNative.forgetOriginals(sp)
+        assertEquals("300", sp.getString("input_SWI69_RIGHT", null))
+        assertFalse(sp.contains("original_SWI69_RIGHT"))
+        // Later passes (each sync, each start) never touch the file again
+        sp.edit().putString("input_SWI69_LEFT", "299").commit()
+        WheelNative.forgetOriginals(sp)
+        assertEquals("299", sp.getString("input_SWI69_LEFT", null))
+        assertEquals("300", sp.getString("input_SWI69_RIGHT", null))
     }
 }

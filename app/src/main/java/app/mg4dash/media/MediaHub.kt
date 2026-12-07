@@ -836,7 +836,8 @@ object MediaHub {
                 }
                 val live = (s as? app.mg4dash.system.Projection.Session.Read)?.let { it.target != null }
                 // End of projection: the phone does not reconnect Bluetooth music by itself
-                if (projectionLive == true && live == false) io.launch { kotlinx.coroutines.delay(3_000); app.mg4dash.system.BtAudio.connectMusic(ctx) }
+                // Fork ASSE03 (07/12) : coupé, le téléphone perdait son appairage depuis le fork (absent du portage SWI68)
+                if (app.mg4dash.system.Fork.BT_MUSIC_AFTER_PROJECTION && projectionLive == true && live == false) io.launch { kotlinx.coroutines.delay(3_000); app.mg4dash.system.BtAudio.connectMusic(ctx) }
                 if (s is app.mg4dash.system.Projection.Session.Read && s.target != null) carPlay = s.target == app.mg4dash.system.Apps.CARPLAY
                 if (live != projectionLive) {
                     Log.i(TAG, "projection: ${if (live == null) "unknown" else if (live) "phone connected" else "no phone"}")

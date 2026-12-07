@@ -9,4 +9,9 @@ object Fork {
     const val HOME_ASSISTANT = false
     /** Dépôt des mises à jour de MG4Dash. */
     const val REPO = "ASSE03/MG4Dash"
+    /**
+     * Musique Bluetooth redemandée au téléphone 3 s après la fin d'Android Auto (original). Coupé pour essai :
+     * depuis le fork, le téléphone perdait son appairage avec la voiture, et le portage SWI68 ne le faisait pas.
+     */
+    const val BT_MUSIC_AFTER_PROJECTION = false
 }

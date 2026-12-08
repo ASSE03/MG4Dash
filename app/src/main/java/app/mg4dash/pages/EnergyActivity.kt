@@ -227,6 +227,9 @@ class EnergyActivity : PageActivity() {
             }
             setLimit = lSet
             fitChips(lRow)
+            // Fork ASSE03 (08/12) : « 100 % » passait encore sur deux lignes (bouton trop étroit) : une seule ligne,
+            // le texte rétrécit plutôt que de se couper
+            lRow.children().forEach { v -> (v as TextView).setPadding(kit.dp(6), kit.dp(3), kit.dp(6), kit.dp(3)); app.mg4dash.ui.FitText.apply(v, 20f, 12f, lines = 1) }
             lim.addView(lRow, kit.lp(-1, -2, t = 6))
             chips.addView(lim, kit.lp(0, -2, 1.25f, r = 18))
         }

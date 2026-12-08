@@ -137,7 +137,10 @@ internal class StartupSequence(
         val car = i.carSource?.takeUnless { it in PASSING }
         // The projection was the car's last source: a CarPlay through a box (Carlinkit…) connects late (#106)
         val projectionWait = i.projectionLast && i.now - chooseAt < PROJECTION_WAIT_MS
-        val t = if (car != null && i.phoneDecides(car)) car else when (mode) {
+        // Fork ASSE03 (08/12) : source de démarrage « Radio » choisie → la radio (en DAB) même si la voiture reprend
+        // Android Auto (MG4Link) ; les autres réglages gardent la projection comme l'original
+        val radioWanted = app.mg4dash.system.Fork.RADIO_OVER_PROJECTION && mode is Mode.Fixed && mode.pkg == radio
+        val t = if (car != null && i.phoneDecides(car) && !radioWanted) car else when (mode) {
             is Mode.Car -> car ?: if (waited && !projectionWait) radio else null
             is Mode.Fixed -> if (mode.pkg in i.available) mode.pkg else if (waited) radio else null
             is Mode.Auto -> {

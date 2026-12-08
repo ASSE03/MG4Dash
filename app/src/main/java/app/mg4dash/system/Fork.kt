@@ -16,4 +16,6 @@ object Fork {
     const val BT_MUSIC_AFTER_PROJECTION = false
     /** Au démarrage, la radio passe en DAB si la voiture la relance en FM ou AM (radiopage.DabAtStart). */
     const val DAB_AT_START = true
+    /** Source de démarrage « Radio » : prise même quand la voiture reprend Android Auto (StartupSequence). */
+    const val RADIO_OVER_PROJECTION = true
 }

@@ -141,7 +141,7 @@ class StartupSequenceTest {
     @Test fun projectionTheCarPlaysIsKeptInEveryMode() {
         val cp = "carplay"
         fun input(t: Long, carSource: String?) = Input(t, available = listOf(radio, bt), carSource = carSource, phoneDecides = { it == cp })
-        for (mode in listOf(Mode.Auto(listOf(bt, radio)), Mode.Fixed(cp), Mode.Fixed(bt), Mode.Fixed(radio), Mode.Car)) {
+        for (mode in listOf(Mode.Auto(listOf(bt, radio)), Mode.Fixed(cp), Mode.Fixed(bt), Mode.Car)) {
             for (play in listOf(true, false)) {
                 val s = seq(mode, play)
                 val a = run(s, 0, 20_000) { t -> input(t, cp) }

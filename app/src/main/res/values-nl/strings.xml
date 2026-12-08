@@ -297,6 +297,8 @@
     <string name="st_settings">Instellingen</string>
     <string name="st_replace_msg">MG4Dash opent bij het starten en met de Home-knop.\n\nEr wordt niets verwijderd: het originele SAIC-startscherm wordt alleen uitgeschakeld als startscherm en de andere functies van de auto blijven normaal werken.\n\nU kunt altijd terug met de Onderhoudsmodus, op dezelfde plek. Als MG4Dash een paar keer achter elkaar zou vastlopen, komt het originele startscherm vanzelf terug.</string>
     <string name="st_replace_btn">Vervangen</string>
+    <string name="st_replace_wait_rescue">MG4Dash Rescue, het vangnet, is nog niet klaar. Wacht een minuut en probeer het opnieuw.</string>
+    <string name="st_home_choice_wait_rescue">MG4Dash Rescue, het vangnet, is nog niet klaar: het SAIC-startscherm blijft. Kies over een minuut opnieuw MG4Dash als startscherm.</string>
     <string name="valet_banner_title">Onderhoudsmodus aan</string>
     <string name="valet_banner_sub">Het originele SAIC-startscherm is het startscherm.</string>
     <string name="valet_banner_go">Terug naar MG4Dash</string>
@@ -419,6 +421,7 @@
     <string name="upd_data_warning">Deze update downloadt %1$s MB aan gegevens: bij voorkeur via wifi vanaf een hotspot, of via USB indien mogelijk.</string>
     <string name="rescue_stock">MG4Dash startte niet: het SAIC-startscherm is teruggezet. Instellingen › Systeem › SAIC-start vervangen om MG4Dash weer te gebruiken.</string>
     <string name="rescue_recompiled">MG4Dash startte niet en is automatisch hersteld.</string>
+    <string name="rescue_usb">SAIC-startscherm teruggezet door het reddingsbestand op een USB-stick (mg4dash_rescue.txt). Instellingen › Systeem › SAIC-start vervangen om MG4Dash weer te gebruiken.</string>
     <string name="st_update_available">Versie %2$s beschikbaar (geïnstalleerd: %1$s)</string>
     <string name="st_update_install">Installeren</string>
     <string name="st_update_confirm">MG4Dash %1$s downloaden en installeren? Het scherm herstart.</string>
@@ -1592,6 +1595,8 @@
     <string name="st_car_logs_desc">Het systeem van de auto (niet MG4Dash) schrijft ongeveer 180 MB logboeken per uur. MG4Dash beperkt ze tot 150 MB.</string>
     <string name="st_saic_log">Debuglogboek van SAIC uitschakelen</string>
     <string name="st_saic_log_desc">130 tot 230 MB minder schrijfacties per uur op het geheugen van de auto. De offline logboeken van SAIC, nuttig bij storingen, worden niet meer bewaard: zet het uit om ze terug te krijgen, bijvoorbeeld voor een bezoek aan de dealer.</string>
+    <string name="st_log_full">Volledig MG4Dash-logboek</string>
+    <string name="st_log_full_desc">Schrijft elke regel van het logboek naar het geheugen van de auto, om een probleem na te bootsen voor een melding. Uit: alleen fouten.</string>
     <string name="vh_locked">Vergrendeld</string>
     <string name="vh_unlocked">Ontgrendeld</string>
     <string name="vh_doors">Portieren</string>
@@ -1786,6 +1791,10 @@
     <string name="cc_opt_hide_desc">De auto neemt hun plaats in, groter en gecentreerd.</string>
     <string name="cc_opt_power">Live vermogen onder de auto</string>
     <string name="cc_opt_power_desc">Verbruikt en teruggewonnen vermogen, alleen in READY.</string>
+    <string name="cc_opt_motion">Animaties (knipperlichten en wielen)</string>
+    <string name="cc_opt_motion_desc">De knipperlichten knipperen op de auto, de wielen draaien mee met de snelheid.</string>
+    <string name="cc_opt_temps">Bandentemperaturen</string>
+    <string name="cc_opt_temps_desc">Onder de druk van elke band.</string>
     <string name="st_clim_start">Klimaat bij het starten</string>
     <string name="st_clim_start_desc">Ingesteld zodra de auto klaar is. Het startprofiel gaat voor als het het klimaat instelt.</string>
     <string name="st_clim_start_nothing">Niets doen</string>
@@ -1864,4 +1873,14 @@
     <string name="sc_wifi">Wifi</string>
     <string name="sc_diag">Diagnose</string>
     <string name="ph_hangup">Ophangen</string>
+    <string name="home_confirm_title">MG4Dash als startscherm houden?</string>
+    <string name="home_confirm_msg">Zonder antwoord binnen %d s komt het SAIC-startscherm vanzelf terug.</string>
+    <string name="home_confirm_yes">Ja, houden</string>
+    <string name="rescue_confirm">SAIC-startscherm teruggezet: MG4Dash is niet op tijd als startscherm bevestigd. Instellingen › Systeem › SAIC-start vervangen om het opnieuw te proberen.</string>
+    <string name="rescue_star">SAIC-startscherm teruggezet: beide stertoetsen op het stuur zijn 10 s ingedrukt gehouden. Instellingen › Systeem › SAIC-start vervangen om MG4Dash weer te gebruiken.</string>
+    <string name="st_rescue_install_error">De installatie is mislukt: %s</string>
+    <string name="st_replace_no_rescue_title">Vervangen zonder vangnet?</string>
+    <string name="st_replace_no_rescue_msg">Zonder MG4Dash Rescue zet niets het SAIC-startscherm vanzelf terug als MG4Dash vastloopt, en werken het bestand op de USB-stick en de sterren op het stuur niet.</string>
+    <string name="st_replace_anyway">Toch vervangen</string>
+    <string name="st_back_no_rescue">Zonder dat zet niets het SAIC-startscherm vanzelf terug als MG4Dash vastloopt (geen bestand op de USB-stick, geen sterren op het stuur). Om toch terug te gaan, tik binnen 30 s opnieuw.</string>
 </resources>

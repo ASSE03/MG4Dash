@@ -30,12 +30,28 @@
                 <action android:name="app.mg4dash.rescue.UPDATED" />
                 <!-- Sent by MG4Dash when its code does not load -->
                 <action android:name="app.mg4dash.rescue.CRASH" />
+                <!-- #196: SAIC home just replaced: MG4Dash to confirm by a touch, the rescue keeps the time -->
+                <action android:name="app.mg4dash.rescue.CONFIRM" />
                 <!-- The rescue's own alarm: the crash log read every 5 min -->
                 <action android:name="app.mg4dash.rescue.SCAN" />
+            </intent-filter>
+            <!-- #193: a USB key with mg4dash_rescue.txt at its root puts SAIC home back (no touch screen, no ADB needed).
+                 Exempt from Android 8's limits on implicit broadcasts: delivered to a manifest receiver -->
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_MOUNTED" />
+                <action android:name="android.intent.action.MEDIA_UNMOUNTED" />
+                <action android:name="android.intent.action.MEDIA_EJECT" />
+                <action android:name="android.intent.action.MEDIA_REMOVED" />
+                <action android:name="android.intent.action.MEDIA_BAD_REMOVAL" />
+                <data android:scheme="file" />
             </intent-filter>
         </receiver>
 
         <service android:name=".RescueService" android:exported="false" />
+        <!-- #196: both steering wheel stars held 10 s put SAIC home back; alive from the boot -->
+        <service android:name=".StarService" android:exported="false" />
+        <!-- 08/12: bound by MG4Dash, the home, with a token of its process: its death checked at once (same system uid only: checked in onTransact) -->
+        <service android:name=".WatchService" android:exported="true" tools:ignore="ExportedService" />
 
         <!-- "Updating MG4Dash…" (#132): a home only while the rescue recompiles MG4Dash after an update (enabled then,
              disabled after), so Android shows it instead of its black "Phone is starting"; below MG4Dash's homes (0, -1) -->

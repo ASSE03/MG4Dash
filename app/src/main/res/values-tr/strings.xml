@@ -297,6 +297,8 @@
     <string name="st_settings">Ayarlar</string>
     <string name="st_replace_msg">MG4Dash başlangıçta ve Ana ekran düğmesiyle açılacak.\n\nHiçbir şey kaldırılmaz: orijinal SAIC ana ekranı yalnızca ana ekran olarak kapatılır, aracın diğer işlevleri normal şekilde çalışmaya devam eder.\n\nAynı yerdeki Bakım modu ile istediğiniz zaman geri dönebilirsiniz. MG4Dash art arda birkaç kez çökerse orijinal ana ekran kendiliğinden geri gelir.</string>
     <string name="st_replace_btn">Değiştir</string>
+    <string name="st_replace_wait_rescue">Güvenlik ağı MG4Dash Rescue henüz hazır değil. Bir dakika bekleyip yeniden deneyin.</string>
+    <string name="st_home_choice_wait_rescue">Güvenlik ağı MG4Dash Rescue henüz hazır değil: SAIC ana ekranı korunuyor. Bir dakika sonra MG4Dash\'i yeniden ana ekran olarak seçin.</string>
     <string name="valet_banner_title">Bakım modu açık</string>
     <string name="valet_banner_sub">Orijinal SAIC ana ekranı şu an ana ekran.</string>
     <string name="valet_banner_go">MG4Dash\'a dön</string>
@@ -419,6 +421,7 @@
     <string name="upd_data_warning">Bu güncelleme %1$s MB veri indirir: tercihen bir erişim noktasından Wi-Fi ile veya mümkünse USB ile.</string>
     <string name="rescue_stock">MG4Dash başlamadı: SAIC ana ekranı geri getirildi. MG4Dash\'e dönmek için Ayarlar › Sistem › SAIC ana ekranını değiştir.</string>
     <string name="rescue_recompiled">MG4Dash başlamadı ve otomatik olarak onarıldı.</string>
+    <string name="rescue_usb">SAIC ana ekranı bir USB bellekteki kurtarma dosyasıyla geri getirildi (mg4dash_rescue.txt). MG4Dash\'e dönmek için Ayarlar › Sistem › SAIC ana ekranını değiştir.</string>
     <string name="st_update_available">%2$s sürümü mevcut (yüklü: %1$s)</string>
     <string name="st_update_install">Yükle</string>
     <string name="st_update_confirm">MG4Dash %1$s indirilip yüklensin mi? Ekran yeniden başlayacak.</string>
@@ -1592,6 +1595,8 @@
     <string name="st_car_logs_desc">Aracın kendi sistemi (MG4Dash değil) saatte yaklaşık 180 MB kayıt yazar. MG4Dash bunları 150 MB ile sınırlar.</string>
     <string name="st_saic_log">SAIC hata ayıklama kaydını kapat</string>
     <string name="st_saic_log_desc">Aracın belleğine saatte 130 ila 230 MB daha az yazma. Arızalarda işe yarayan SAIC çevrimdışı kayıtları artık saklanmaz: geri almak için kapatın, örneğin servise gitmeden önce.</string>
+    <string name="st_log_full">Tam MG4Dash kaydı</string>
+    <string name="st_log_full_desc">Bir sorunu bildirmek üzere yeniden oluşturmak için kaydın her satırını aracın belleğine yazar. Kapalı: yalnızca hatalar.</string>
     <string name="vh_locked">Kilitli</string>
     <string name="vh_unlocked">Kilit açık</string>
     <string name="vh_doors">Kapılar</string>
@@ -1786,6 +1791,10 @@
     <string name="cc_opt_hide_desc">Araç onların yerini alır, daha büyük ve ortada.</string>
     <string name="cc_opt_power">Aracın altında anlık güç</string>
     <string name="cc_opt_power_desc">Harcanan ve geri kazanılan güç, yalnızca READY\'de gösterilir.</string>
+    <string name="cc_opt_motion">Animasyonlar (sinyaller ve tekerlekler)</string>
+    <string name="cc_opt_motion_desc">Sinyaller araçta yanıp söner, tekerlekler hızla döner.</string>
+    <string name="cc_opt_temps">Lastik sıcaklıkları</string>
+    <string name="cc_opt_temps_desc">Her lastiğin basıncının altında.</string>
     <string name="st_clim_start">Çalıştırmada klima</string>
     <string name="st_clim_start_desc">Araç hazır olduğunda ayarlanır. Klimayı ayarlıyorsa başlangıç profili önce gelir.</string>
     <string name="st_clim_start_nothing">Hiçbir şey yapma</string>
@@ -1864,4 +1873,14 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Teşhis</string>
     <string name="ph_hangup">Kapat</string>
+    <string name="home_confirm_title">MG4Dash ana ekran olarak kalsın mı?</string>
+    <string name="home_confirm_msg">%d sn içinde yanıt verilmezse SAIC ana ekranı kendiliğinden geri gelir.</string>
+    <string name="home_confirm_yes">Evet, kalsın</string>
+    <string name="rescue_confirm">SAIC ana ekranı geri getirildi: MG4Dash zamanında ana ekran olarak onaylanmadı. Yeniden denemek için Ayarlar › Sistem › SAIC ana ekranını değiştir.</string>
+    <string name="rescue_star">SAIC ana ekranı geri getirildi: direksiyondaki iki yıldız tuşu 10 sn basılı tutuldu. MG4Dash\'e dönmek için Ayarlar › Sistem › SAIC ana ekranını değiştir.</string>
+    <string name="st_rescue_install_error">Kurulumu başarısız oldu: %s</string>
+    <string name="st_replace_no_rescue_title">Güvenlik ağı olmadan değiştirilsin mi?</string>
+    <string name="st_replace_no_rescue_msg">MG4Dash Rescue olmadan, MG4Dash donarsa hiçbir şey SAIC ana ekranını kendiliğinden geri getirmez; ne USB bellekteki dosya ne de direksiyondaki yıldız tuşları çalışır.</string>
+    <string name="st_replace_anyway">Yine de değiştir</string>
+    <string name="st_back_no_rescue">O olmadan, MG4Dash donarsa hiçbir şey SAIC ana ekranını kendiliğinden geri getirmez (USB bellek dosyası yok, direksiyon yıldızları yok). Yine de dönmek için 30 sn içinde tekrar dokunun.</string>
 </resources>

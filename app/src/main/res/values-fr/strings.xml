@@ -297,6 +297,8 @@
     <string name="st_settings">Réglages</string>
     <string name="st_replace_msg">MG4Dash s\'ouvrira au démarrage et avec le bouton Accueil.\n\nRien n\'est désinstallé : l\'accueil SAIC d\'origine est simplement désactivé en tant qu\'écran d\'accueil, et les autres fonctions de la voiture continuent de marcher normalement.\n\nVous pouvez revenir en arrière à tout moment avec le mode Entretien, au même endroit. Si MG4Dash plantait plusieurs fois de suite, l\'accueil d\'origine reviendrait de lui-même.</string>
     <string name="st_replace_btn">Remplacer</string>
+    <string name="st_replace_wait_rescue">MG4Dash Rescue, le filet de sécurité, n\'est pas encore prêt. Attendez une minute puis réessayez.</string>
+    <string name="st_home_choice_wait_rescue">MG4Dash Rescue, le filet de sécurité, n\'est pas encore prêt : l\'accueil SAIC est gardé. Choisissez de nouveau MG4Dash comme accueil dans une minute.</string>
     <string name="valet_banner_title">Mode Entretien actif</string>
     <string name="valet_banner_sub">L\'accueil SAIC d\'origine est l\'écran d\'accueil.</string>
     <string name="valet_banner_go">Remettre MG4Dash</string>
@@ -419,6 +421,7 @@
     <string name="upd_data_warning">Cette mise à jour télécharge %1$s Mo de données : de préférence en Wi-Fi depuis un partage de connexion, ou par USB si possible.</string>
     <string name="rescue_stock">MG4Dash n\'avait pas démarré : l\'accueil SAIC a été remis. Réglages › Système › Remplacer l\'accueil SAIC pour revenir à MG4Dash.</string>
     <string name="rescue_recompiled">MG4Dash n\'avait pas démarré et a été réparé automatiquement.</string>
+    <string name="rescue_usb">Accueil SAIC remis par le fichier de secours d\'une clé USB (mg4dash_rescue.txt). Réglages › Système › Remplacer l\'accueil SAIC pour revenir à MG4Dash.</string>
     <string name="st_update_available">Version %2$s disponible (installée : %1$s)</string>
     <string name="st_update_install">Installer</string>
     <string name="st_update_confirm">Télécharger et installer MG4Dash %1$s ? L\'écran va redémarrer.</string>
@@ -1592,6 +1595,8 @@
     <string name="st_car_logs_desc">Le système de la voiture (pas MG4Dash) écrit environ 180 Mo de journaux par heure. MG4Dash les limite à 150 Mo.</string>
     <string name="st_saic_log">Couper le journal de débogage SAIC</string>
     <string name="st_saic_log_desc">130 à 230 Mo d\'écritures en moins par heure sur la mémoire de la voiture. Les journaux hors ligne de SAIC, utiles en cas de panne, ne sont plus gardés : éteindre pour les retrouver, par exemple avant un passage en concession.</string>
+    <string name="st_log_full">Journal complet de MG4Dash</string>
+    <string name="st_log_full_desc">Écrit chaque ligne du journal dans la mémoire de la voiture, pour reproduire un problème à signaler. Éteint : seulement les erreurs.</string>
     <string name="vh_locked">Verrouillé</string>
     <string name="vh_unlocked">Déverrouillé</string>
     <string name="vh_doors">Portes</string>
@@ -1786,6 +1791,10 @@
     <string name="cc_opt_hide_desc">La voiture prend leur place, plus grande et centrée.</string>
     <string name="cc_opt_power">Puissance en direct sous la voiture</string>
     <string name="cc_opt_power_desc">Puissance consommée et récupérée, affichée en READY seulement.</string>
+    <string name="cc_opt_motion">Animations (clignotants et roues)</string>
+    <string name="cc_opt_motion_desc">Les clignotants clignotent sur la voiture, les roues tournent avec la vitesse.</string>
+    <string name="cc_opt_temps">Températures des pneus</string>
+    <string name="cc_opt_temps_desc">Sous la pression de chaque pneu.</string>
     <string name="st_clim_start">Clim au démarrage</string>
     <string name="st_clim_start_desc">Réglée une fois la voiture prête. Le profil de démarrage passe avant s\'il règle la clim.</string>
     <string name="st_clim_start_nothing">Ne rien faire</string>
@@ -1864,4 +1873,14 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostic</string>
     <string name="ph_hangup">Raccrocher</string>
+    <string name="home_confirm_title">Garder MG4Dash comme accueil ?</string>
+    <string name="home_confirm_msg">Sans réponse dans %d s, l\'accueil SAIC revient tout seul.</string>
+    <string name="home_confirm_yes">Oui, garder</string>
+    <string name="rescue_confirm">Accueil SAIC remis : MG4Dash n\'a pas été confirmé comme accueil à temps. Réglages › Système › Remplacer l\'accueil SAIC pour réessayer.</string>
+    <string name="rescue_star">Accueil SAIC remis : les deux étoiles du volant ont été tenues 10 s. Réglages › Système › Remplacer l\'accueil SAIC pour revenir à MG4Dash.</string>
+    <string name="st_rescue_install_error">Son installation a échoué : %s</string>
+    <string name="st_replace_no_rescue_title">Remplacer sans filet de sécurité ?</string>
+    <string name="st_replace_no_rescue_msg">Sans MG4Dash Rescue, rien ne remet l\'accueil SAIC tout seul si MG4Dash se bloque, et ni le fichier sur clé USB ni les étoiles du volant ne fonctionnent.</string>
+    <string name="st_replace_anyway">Remplacer quand même</string>
+    <string name="st_back_no_rescue">Sans lui, rien ne remet l\'accueil SAIC tout seul si MG4Dash se bloque (ni fichier sur clé USB, ni étoiles du volant). Pour revenir quand même, touchez à nouveau dans les 30 s.</string>
 </resources>

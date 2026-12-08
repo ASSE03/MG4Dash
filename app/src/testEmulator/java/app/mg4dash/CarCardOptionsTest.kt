@@ -30,7 +30,7 @@ class CarCardOptionsTest {
     private val opts get() = CardPrefs(ctx, HomeSlots.Card.CAR)
 
     @Before fun clean() { ctx.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE).edit().clear().commit() }
-    @After fun reset() { CarCard.debugLiveKw = 0f }
+    @After fun reset() { CarCard.debugLiveKw = 0f; CarCard.debugTurn = null }
 
     private fun card(): CarCard {
         val act = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
@@ -39,6 +39,26 @@ class CarCardOptionsTest {
         card.shown(true)
         repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS); Thread.sleep(10) }
         return card
+    }
+
+    /**
+     * 07/12: 0x21209324/25 are the turn lamps' validity flags, not their state: no hazard lights guessed from them. Left
+     * and right come from 0x21409326 (1, 2), the hazard lights from its 3 only.
+     */
+    @Test fun noHazardGuessedFromTheValidityFlags() {
+        try {
+            app.mg4dash.car.CarProps.setInt(0x21209324, 1, "test"); app.mg4dash.car.CarProps.setInt(0x21209325, 1, "test")
+            CarCard.debugTurn = 0
+            assertEquals(app.mg4dash.showroom.CarMotion.Signal.NONE, card().motionSignal)
+            CarCard.debugTurn = 1
+            assertEquals(app.mg4dash.showroom.CarMotion.Signal.LEFT, card().motionSignal)
+            CarCard.debugTurn = 3
+            assertEquals(app.mg4dash.showroom.CarMotion.Signal.HAZARD, card().motionSignal)
+        } finally {
+            app.mg4dash.car.CarProps.setInt(0x21209324, 0, "test"); app.mg4dash.car.CarProps.setInt(0x21209325, 0, "test")
+        }
+        val src = java.io.File("src/main/java/app/mg4dash/cards/CarCard.kt").readText()
+        assertFalse(src.contains("LAMP_LEFT") || src.contains("hazardFromLamps") || src.contains("lampOf("))
     }
 
     @Test fun offByDefault() {
@@ -50,6 +70,21 @@ class CarCardOptionsTest {
     @Test fun perProfileAndInTheBackup() {
         assertTrue(Profiles.isPersonal(opts.key(CarCard.HIDE_OPENINGS)))
         assertTrue(Profiles.isPersonal(opts.key(CarCard.LIVE_POWER)))
+        assertTrue(Profiles.isPersonal(opts.key(CarCard.ANIMATIONS)))
+        assertTrue(Profiles.isPersonal(opts.key(CarCard.TYRE_TEMPS)))
+    }
+
+    /** #182 (Marc 19:06): the animations are an option, off by default; off, nothing is read nor drawn. */
+    /** Marc 19:59: the animations are on by default; switched off, nothing is read. */
+    @Test fun animationsOnByDefault() {
+        CarCard.debugTurn = 1
+        val c = card()
+        assertTrue(c.animated)
+        assertEquals(app.mg4dash.showroom.CarMotion.Signal.LEFT, c.motionSignal)
+        opts.setBool(CarCard.ANIMATIONS, false)
+        val off = card()
+        assertFalse(off.animated)
+        assertEquals("off: the indicator is not even read", app.mg4dash.showroom.CarMotion.Signal.NONE, off.motionSignal)
     }
 
     @Test fun hiddenColumnGivesTheCarMoreRoom() {
@@ -67,5 +102,48 @@ class CarCardOptionsTest {
         val c = card()
         assertTrue(c.carBox.width() <= before)
         assertTrue(c.powerRow != null)
+    }
+
+    /** Marc 19:17: each tyre's temperature under its pressure, "21°", an option on by default. */
+    @Test fun tyreTemperaturesOnByDefault() {
+        val c = card()
+        assertEquals(listOf("21°", "22°", "21°", "22°"), c.tempTexts)
+    }
+
+    @Test fun tyreTemperaturesHiddenWhenOffOrUnknown() {
+        opts.setBool(CarCard.TYRE_TEMPS, false)
+        assertEquals(listOf("", "", "", ""), card().tempTexts)
+        opts.setBool(CarCard.TYRE_TEMPS, true)
+        // One sensor unreadable: its place stays empty, the others shown
+        app.mg4dash.car.CarProps.setInt(0x2140155b + 1, 999, "test")
+        try { assertEquals(listOf("21°", "", "21°", "22°"), card().tempTexts) }
+        finally { app.mg4dash.car.CarProps.setInt(0x2140155b + 1, 22, "test") }
+    }
+
+    /** Marc 22:13: the stop lights from the brake pedal's pressure, pressed above 300, released under 100. */
+    @Test fun stopLightsFollowThePedal() {
+        val m = app.mg4dash.showroom.CarMotion
+        assertTrue(m.brakeOf(4425, false)); assertTrue(m.brakeOf(301, false))
+        assertFalse(m.brakeOf(0, true)); assertFalse(m.brakeOf(99, true))
+        assertTrue("between the two, unchanged", m.brakeOf(200, true)); assertFalse(m.brakeOf(200, false))
+        assertFalse("unreadable", m.brakeOf(null, true))
+        try {
+            app.mg4dash.car.CarProps.setInt(CarCard.BRAKE_PRESSURE, 4500, "test")
+            assertTrue(card().motionBrake)
+            opts.setBool(CarCard.ANIMATIONS, false)
+            assertFalse("animations off: not read", card().motionBrake)
+        } finally { app.mg4dash.car.CarProps.setInt(CarCard.BRAKE_PRESSURE, 0, "test") }
+    }
+
+    /** The stop lights hidden with the card: nothing read nor drawn once it is hidden. */
+    @Test fun stopLightsOffWhenHidden() {
+        try {
+            app.mg4dash.car.CarProps.setInt(CarCard.BRAKE_PRESSURE, 4500, "test")
+            val c = card()
+            assertTrue(c.motionBrake)
+            c.shown(false)
+            repeat(5) { shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS) }
+            assertFalse(c.motionBrake)
+        } finally { app.mg4dash.car.CarProps.setInt(CarCard.BRAKE_PRESSURE, 0, "test") }
     }
 }

@@ -67,6 +67,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.MOCK && app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }
+        // #193 trials (-PcrashTest, never published): home's main thread blocked before its first frame, or a minute after it
+        // "freezeboot": the same, only within 5 minutes of the car's start (so it can be made the home first)
+        if (BuildConfig.CRASH_TEST == "freezeboot" && android.os.SystemClock.elapsedRealtime() < 300_000) { app.mg4dash.system.Log.e("CrashTest", "freeze before the first frame, after boot"); while (true) Thread.sleep(60_000) }
+        if (BuildConfig.CRASH_TEST == "freezestart") { app.mg4dash.system.Log.e("CrashTest", "freeze before the first frame"); while (true) Thread.sleep(60_000) }
+        if (BuildConfig.CRASH_TEST == "freeze") handler.postDelayed({ app.mg4dash.system.Log.e("CrashTest", "freeze"); while (true) Thread.sleep(60_000) }, 60_000)
         // MG4Dash Rescue's sign of life: once this screen is drawn, the code really loads
         app.mg4dash.system.Rescue.aliveAtFirstFrame(this)
         prefs = Prefs(this)
@@ -1051,6 +1056,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         app.mg4dash.ui.EmbeddedApp.refreshImmersive(this)
         // MG4Dash had not started and the rescue app stepped in: say so once
         app.mg4dash.system.Rescue.notice?.let { app.mg4dash.system.Rescue.notice = null; app.mg4dash.ui.Toasts.show(this, it, long = true) }
+        // #196: SAIC home just replaced, MG4Dash still to confirm as the home
+        app.mg4dash.system.HomeConfirm.show(this)
         // Home layout changed in the settings: rebuild the screen
         if ((prefs.homeStyle == 1) != simpleMode || (!simpleMode && HomeSlots.layoutOf(prefs) != slotLayout) || Dock.vertical(this) != builtVertical || (builtVertical && Dock.rightSide(this) != builtRight) || prefs.shortcutsMenu != builtShortcuts || prefs.hideTitles != builtHideTitles ||
             CarBridge.heatingShown(this) != builtHeating || (!simpleMode && cardPower != builtCardPower) || (!simpleMode && prefs.cardsOff != builtCardsOff) ||
@@ -1134,7 +1141,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         if (intent?.getBooleanExtra(app.mg4dash.ui.CardsEditor.EXTRA_EDIT, false) == true) b.root.post { editCards() }
     }
 
+    // The home never closes: back does nothing on purpose, so super (which would finish it) is not called
     @Deprecated("Accueil : retour sans effet")
+    @android.annotation.SuppressLint("MissingSuperCall")
     override fun onBackPressed() { /* l'accueil ne se ferme pas */ }
 
     // ── Carte ────────────────────────────────────────────────────────────────

@@ -13,8 +13,8 @@ android {
         applicationId = "app.mg4dash.rescue"
         minSdk = 28
         targetSdk = 28
-        versionCode = 12
-        versionName = "1.8"
+        versionCode = 19
+        versionName = "1.15"
     }
 
     buildTypes {
@@ -40,7 +40,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
 
 // Failing tests in full in the CI log (the build runs with -q)
@@ -53,3 +53,8 @@ tasks.withType<Test>().configureEach {
 }
 
 apply(from = rootProject.file("gradle/robolectric-offline.gradle.kts"))
+
+// Plain Java: the Kotlin library the build tools add on their own (AGP 9) is kept out of the APK (2.3 MB instead of 37 KB)
+configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+}

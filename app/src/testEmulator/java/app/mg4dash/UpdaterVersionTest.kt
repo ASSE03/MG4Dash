@@ -24,6 +24,19 @@ class UpdaterVersionTest {
         assertFalse(Updater.isNewer("1.8.1-beta16-fork.2", "1.8.1-beta16-fork.2"))
     }
 
+    /** A local build (docs/RELEASE.md): 1.9.0-dev is offered 1.9.0 and the later betas, not the earlier ones. */
+    @Test fun localBuildIsJustBelowItsVersion() {
+        assertTrue(Updater.isNewer("1.9.0", "1.9.0-dev"))
+        assertTrue(Updater.isNewer("1.9.1-beta1", "1.9.0-dev"))
+        assertTrue(Updater.isNewer("1.9.1", "1.9.0-dev"))
+        assertFalse(Updater.isNewer("1.9.0-beta16", "1.9.0-dev"))
+        assertFalse(Updater.isNewer("1.8.0", "1.9.0-dev"))
+        // A beta built locally: that beta and the next ones
+        assertTrue(Updater.isNewer("1.9.1-beta1", "1.9.1-beta1-dev"))
+        assertTrue(Updater.isNewer("1.9.1-beta2", "1.9.1-beta1-dev"))
+        assertFalse(Updater.isNewer("1.9.0", "1.9.1-beta1-dev"))
+    }
+
     @Test fun notesLanguage() {
         val md = "**Beta 1** english\n\n<details><summary>Français</summary>\n\n**Beta 1** français\n</details>\n<details><summary>Deutsch</summary>\ndeutsch\n</details>"
         org.junit.Assert.assertEquals("**Beta 1** english", Updater.localNotes(md, "en"))

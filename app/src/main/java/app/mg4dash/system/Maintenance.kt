@@ -46,9 +46,17 @@ object Maintenance {
         // The driver chose MG4Dash as the home again in Android's settings: maintenance left, MG4Dash the home again.
         // The other apps' shortcuts open its pages, never this.
         if (activity is app.mg4dash.MainActivity && chosenAsHome(activity)) {
-            Log.i(TAG, "MG4Dash chosen as the home: leaving maintenance mode")
+            if (Rescue.ready(activity)) {
+                Log.i(TAG, "MG4Dash chosen as the home: leaving maintenance mode")
+                activity.finish()
+                backToDash(activity, ready = true)
+                return true
+            }
+            // #193: not without the rescue ready; maintenance kept meanwhile, and the choice undone (else HOME still
+            // opens MG4Dash, refused again: a loop)
+            refuseChosenHome(activity)
             activity.finish()
-            backToDash(activity)
+            activity.overridePendingTransition(0, 0)
             return true
         }
         // Opened from an app list (another launcher, MG4Swipe): maintenance left, the SAIC home kept, MG4Dash opened
@@ -66,6 +74,21 @@ object Maintenance {
         return true
     }
 
+    @Volatile private var refusedAt = 0L
+
+    /**
+     * MG4Dash chosen as the home while the rescue is not ready: SAIC home the preferred HOME again, the rescue
+     * prepared, the driver told once (not again within a minute) to choose MG4Dash again shortly.
+     */
+    internal fun refuseChosenHome(context: Context, now: Long = android.os.SystemClock.elapsedRealtime()) {
+        Log.w(TAG, "MG4Dash chosen as the home, MG4Dash Rescue ${Rescue.installedVersion(context)} not ready: choice undone")
+        HomeSwitcher.undoHomeChoice(context)
+        Rescue.prepare(context)
+        if (refusedAt != 0L && now - refusedAt < 60_000) return
+        refusedAt = now
+        app.mg4dash.ui.Toasts.show(context, context.getString(app.mg4dash.R.string.st_home_choice_wait_rescue), long = true)
+    }
+
     /** MG4Dash's own entry of an app list (a launcher's app drawer): MAIN with the LAUNCHER category. */
     internal fun openedFromAppList(intent: Intent?): Boolean =
         intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
@@ -75,21 +98,45 @@ object Maintenance {
         HomeSwitcher.currentHome(context) == HomeSwitcher.ours(context)
     } catch (_: Exception) { false }
 
+    /** Until when (elapsedRealtime) a tap goes back to MG4Dash without its rescue, the driver warned on the tap before. */
+    @Volatile private var withoutRescueUntil = 0L
+    private const val WITHOUT_RESCUE_TAP_MS = 30_000L
+
     /**
      * Back to MG4Dash (the banner, the offer): it becomes the home again and restarts in full, as only its light part
      * runs in maintenance mode: the process stopped, home opened again a moment later.
      */
-    fun backToDash(context: Context): Boolean {
+    fun backToDash(context: Context, ready: Boolean = Rescue.ready(context)): Boolean {
+        // #193: never the home again without its safety net, as Settings' Replace (the rescue of this version installed
+        // and answering first)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ready && now < withoutRescueUntil) {
+            // Warned on the tap before: back without the rescue
+            Log.w(TAG, "back to MG4Dash without MG4Dash Rescue, the driver warned")
+            withoutRescueUntil = 0L
+        } else if (!ready) {
+            Log.w(TAG, "back to MG4Dash refused: MG4Dash Rescue ${Rescue.installedVersion(context)} not ready (${Rescue.installError(context)})")
+            Rescue.prepare(context)
+            // 1.9.1 review: why the install failed, and after a while the way on without it: a second tap, warned
+            val allowed = Rescue.refused(context)
+            if (allowed) withoutRescueUntil = now + WITHOUT_RESCUE_TAP_MS
+            val text = Rescue.refusalText(context) +
+                (if (allowed) "\n\n" + context.getString(app.mg4dash.R.string.st_back_no_rescue) else "")
+            app.mg4dash.ui.Toasts.show(context, text, long = true)
+            return false
+        } else Rescue.refusalsDone(context)
         val app = context.applicationContext
         val ok = HomeSwitcher.replaceStock(app)
         Log.i(TAG, "back to MG4Dash → $ok: restarting in full")
         if (!ok) return false
+        // #196: confirmed by a touch on the restarted home within 30 s, or the rescue puts SAIC home back
+        HomeConfirm.start(app)
         try {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(HomeSwitcher.ours(app))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val pi = PendingIntent.getActivity(app, 7, home, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(AlarmManager.RTC, System.currentTimeMillis() + 800, pi)
-            if (!MOCK) android.os.Process.killProcess(android.os.Process.myPid())
+            stopProcess()
         } catch (e: Exception) { Log.w(TAG, "restart: ${e.message}") }
         return true
     }
@@ -106,7 +153,7 @@ object Maintenance {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val pi = PendingIntent.getActivity(app, 9, main, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(AlarmManager.RTC, System.currentTimeMillis() + 800, pi)
-            if (!MOCK) android.os.Process.killProcess(android.os.Process.myPid())
+            stopProcess()
         } catch (e: Exception) { Log.w(TAG, "restart as an app: ${e.message}") }
     }
 
@@ -122,7 +169,21 @@ object Maintenance {
             val pi = PendingIntent.getBroadcast(app, 8, wake, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(AlarmManager.RTC, System.currentTimeMillis() + 1500, pi)
             Log.i(TAG, "maintenance mode: restarting with the gesture only")
-            if (!MOCK) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 600)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ stopProcess() }, 600)
         } catch (e: Exception) { Log.w(TAG, "restart: ${e.message}") }
+    }
+
+    /** Stops MG4Dash's process; replaced in the tests. */
+    @Volatile internal var kill: () -> Unit = { if (!MOCK) android.os.Process.killProcess(android.os.Process.myPid()) }
+
+    /**
+     * #193 review: the process stopped on purpose (restarted in full or light), the radios' package changes asked just
+     * before done first (5 s at most), or Radio Dash could stay off out of maintenance mode.
+     */
+    internal fun stopProcess() {
+        HomeSwitcher.awaitRadios(5_000)
+        // 08/12: a stop on purpose, never a death for the rescue to check (nor a second relaunch)
+        RescueLink.beforeStop()
+        kill()
     }
 }

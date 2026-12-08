@@ -297,6 +297,8 @@
     <string name="st_settings">Settings</string>
     <string name="st_replace_msg">MG4Dash will open at startup and with the Home button.\n\nNothing is uninstalled: the original SAIC home screen is simply switched off as the home screen, and the car\'s other functions keep working normally.\n\nYou can go back at any time with Maintenance mode, in the same place. If MG4Dash ever crashed several times in a row, the original home screen would come back by itself.</string>
     <string name="st_replace_btn">Replace</string>
+    <string name="st_replace_wait_rescue">MG4Dash Rescue, the safety net, is not ready yet. Wait a minute, then try again.</string>
+    <string name="st_home_choice_wait_rescue">MG4Dash Rescue, the safety net, is not ready yet: SAIC home kept. Choose MG4Dash as the home again in a minute.</string>
     <string name="valet_banner_title">Maintenance mode on</string>
     <string name="valet_banner_sub">The original SAIC home screen is the home screen.</string>
     <string name="valet_banner_go">Back to MG4Dash</string>
@@ -419,6 +421,7 @@
     <string name="upd_data_warning">This update downloads %1$s MB of data: better on Wi-Fi from a phone hotspot, or over USB if possible.</string>
     <string name="rescue_stock">MG4Dash did not start: the SAIC home screen was put back. Settings › System › Replace SAIC home to use MG4Dash again.</string>
     <string name="rescue_recompiled">MG4Dash did not start and was repaired automatically.</string>
+    <string name="rescue_usb">SAIC home screen put back by the rescue file of a USB key (mg4dash_rescue.txt). Settings › System › Replace SAIC home to use MG4Dash again.</string>
     <string name="st_update_available">Version %2$s available (installed: %1$s)</string>
     <string name="st_update_install">Install</string>
     <string name="st_update_confirm">Download and install MG4Dash %1$s? The screen will restart.</string>
@@ -1592,6 +1595,8 @@
     <string name="st_car_logs_desc">The car\'s own system (not MG4Dash) writes about 180 MB of logs an hour. MG4Dash keeps them to 150 MB.</string>
     <string name="st_saic_log">Switch off SAIC\'s debug log</string>
     <string name="st_saic_log_desc">130 to 230 MB fewer writes an hour on the car\'s memory. SAIC\'s offline logs, used for faults, are no longer kept: switch it off to get them back, for example before a visit to the dealer.</string>
+    <string name="st_log_full">Whole MG4Dash log</string>
+    <string name="st_log_full_desc">Writes every line of the log to the car\'s memory, to reproduce a problem for a ticket. Off: errors only.</string>
     <string name="vh_locked">Locked</string>
     <string name="vh_unlocked">Unlocked</string>
     <string name="vh_doors">Doors</string>
@@ -1786,6 +1791,10 @@
     <string name="cc_opt_hide_desc">The car takes their place, larger and centred.</string>
     <string name="cc_opt_power">Live power under the car</string>
     <string name="cc_opt_power_desc">Power drawn and regenerated, shown in READY only.</string>
+    <string name="cc_opt_motion">Animations (indicators and wheels)</string>
+    <string name="cc_opt_motion_desc">The indicators blink on the car, the wheels turn with the speed.</string>
+    <string name="cc_opt_temps">Tyre temperatures</string>
+    <string name="cc_opt_temps_desc">Under each tyre\'s pressure.</string>
     <string name="st_clim_start">Climate at start</string>
     <string name="st_clim_start_desc">Set once the car is ready. The start profile comes first if it sets the climate.</string>
     <string name="st_clim_start_nothing">Do nothing</string>
@@ -1864,4 +1873,14 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostic</string>
     <string name="ph_hangup">Hang up</string>
+    <string name="home_confirm_title">Keep MG4Dash as the home screen?</string>
+    <string name="home_confirm_msg">Without an answer within %d s, the SAIC home screen comes back on its own.</string>
+    <string name="home_confirm_yes">Yes, keep it</string>
+    <string name="rescue_confirm">SAIC home screen put back: MG4Dash was not confirmed as the home screen in time. Settings › System › Replace SAIC home to try again.</string>
+    <string name="rescue_star">SAIC home screen put back: both steering wheel stars were held for 10 s. Settings › System › Replace SAIC home to use MG4Dash again.</string>
+    <string name="st_rescue_install_error">Its installation failed: %s</string>
+    <string name="st_replace_no_rescue_title">Replace without the safety net?</string>
+    <string name="st_replace_no_rescue_msg">Without MG4Dash Rescue, nothing puts the SAIC home back on its own if MG4Dash freezes, and neither the USB stick file nor the steering wheel stars work.</string>
+    <string name="st_replace_anyway">Replace anyway</string>
+    <string name="st_back_no_rescue">Without it, nothing puts the SAIC home back on its own if MG4Dash freezes (no USB stick file, no steering wheel stars). To go back anyway, tap again within 30 s.</string>
 </resources>

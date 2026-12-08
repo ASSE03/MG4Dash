@@ -297,6 +297,8 @@
     <string name="st_settings">Nastavení</string>
     <string name="st_replace_msg">MG4Dash se otevře při spuštění a po stisknutí tlačítka Domů.\n\nNic se neodinstaluje: původní domovská obrazovka SAIC se pouze vypne jako domovská obrazovka a ostatní funkce vozu fungují normálně.\n\nKdykoli se můžete vrátit pomocí Režimu údržby na stejném místě. Pokud by MG4Dash několikrát za sebou spadl, původní domovská obrazovka se vrátí sama.</string>
     <string name="st_replace_btn">Nahradit</string>
+    <string name="st_replace_wait_rescue">MG4Dash Rescue, záchranná síť, ještě není připraven. Počkejte minutu a zkuste to znovu.</string>
+    <string name="st_home_choice_wait_rescue">MG4Dash Rescue, záchranná síť, ještě není připraven: zůstává domovská obrazovka SAIC. Za minutu znovu zvolte MG4Dash jako domovskou obrazovku.</string>
     <string name="valet_banner_title">Režim údržby zapnut</string>
     <string name="valet_banner_sub">Domovskou obrazovkou je původní obrazovka SAIC.</string>
     <string name="valet_banner_go">Zpět na MG4Dash</string>
@@ -419,6 +421,7 @@
     <string name="upd_data_warning">Tato aktualizace stáhne %1$s MB dat: lépe přes Wi-Fi z hotspotu telefonu, nebo pokud možno přes USB.</string>
     <string name="rescue_stock">MG4Dash se nespustil: byla obnovena domovská obrazovka SAIC. Pro opětovné použití MG4Dash: Nastavení › Systém › Nahradit domovskou obrazovku SAIC.</string>
     <string name="rescue_recompiled">MG4Dash se nespustil a byl automaticky opraven.</string>
+    <string name="rescue_usb">Domovská obrazovka SAIC obnovena záchranným souborem na USB disku (mg4dash_rescue.txt). Pro opětovné použití MG4Dash: Nastavení › Systém › Nahradit domovskou obrazovku SAIC.</string>
     <string name="st_update_available">K dispozici verze %2$s (nainstalováno: %1$s)</string>
     <string name="st_update_install">Instalovat</string>
     <string name="st_update_confirm">Stáhnout a nainstalovat MG4Dash %1$s? Obrazovka se restartuje.</string>
@@ -1592,6 +1595,8 @@
     <string name="st_car_logs_desc">Systém vozu (ne MG4Dash) zapisuje asi 180 MB záznamů za hodinu. MG4Dash je omezí na 150 MB.</string>
     <string name="st_saic_log">Vypnout ladicí záznam SAIC</string>
     <string name="st_saic_log_desc">O 130 až 230 MB méně zápisů za hodinu do paměti vozu. Offline záznamy SAIC, užitečné při poruše, se už neuchovávají: pro jejich obnovení vypněte, například před návštěvou servisu.</string>
+    <string name="st_log_full">Úplný záznam MG4Dash</string>
+    <string name="st_log_full_desc">Zapisuje každý řádek záznamu do paměti vozu, aby šlo zopakovat problém k nahlášení. Vypnuto: jen chyby.</string>
     <string name="vh_locked">Zamčeno</string>
     <string name="vh_unlocked">Odemčeno</string>
     <string name="vh_doors">Dveře</string>
@@ -1786,6 +1791,10 @@
     <string name="cc_opt_hide_desc">Auto zaujme jejich místo, větší a uprostřed.</string>
     <string name="cc_opt_power">Výkon živě pod autem</string>
     <string name="cc_opt_power_desc">Odebíraný a rekuperovaný výkon, zobrazený jen v READY.</string>
+    <string name="cc_opt_motion">Animace (blinkry a kola)</string>
+    <string name="cc_opt_motion_desc">Blinkry blikají na autě, kola se točí podle rychlosti.</string>
+    <string name="cc_opt_temps">Teploty pneumatik</string>
+    <string name="cc_opt_temps_desc">Pod tlakem každé pneumatiky.</string>
     <string name="st_clim_start">Klimatizace při startu</string>
     <string name="st_clim_start_desc">Nastaví se, jakmile je vůz připraven. Startovací profil má přednost, pokud klimatizaci nastavuje.</string>
     <string name="st_clim_start_nothing">Nic nedělat</string>
@@ -1864,4 +1873,14 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostic</string>
     <string name="ph_hangup">Hang up</string>
+    <string name="home_confirm_title">Ponechat MG4Dash jako domovskou obrazovku?</string>
+    <string name="home_confirm_msg">Bez odpovědi do %d s se domovská obrazovka SAIC vrátí sama.</string>
+    <string name="home_confirm_yes">Ano, ponechat</string>
+    <string name="rescue_confirm">Domovská obrazovka SAIC obnovena: MG4Dash nebyl včas potvrzen jako domovská obrazovka. Pro nový pokus: Nastavení › Systém › Nahradit domovskou obrazovku SAIC.</string>
+    <string name="rescue_star">Domovská obrazovka SAIC obnovena: obě hvězdičková tlačítka na volantu byla držena 10 s. Pro opětovné použití MG4Dash: Nastavení › Systém › Nahradit domovskou obrazovku SAIC.</string>
+    <string name="st_rescue_install_error">Jeho instalace selhala: %s</string>
+    <string name="st_replace_no_rescue_title">Nahradit bez záchranné sítě?</string>
+    <string name="st_replace_no_rescue_msg">Bez MG4Dash Rescue nic samo neobnoví domovskou obrazovku SAIC, pokud MG4Dash zamrzne, a nefunguje ani soubor na USB disku, ani hvězdičky na volantu.</string>
+    <string name="st_replace_anyway">Přesto nahradit</string>
+    <string name="st_back_no_rescue">Bez něj nic samo neobnoví domovskou obrazovku SAIC, pokud MG4Dash zamrzne (žádný soubor na USB disku, žádné hvězdičky na volantu). Chcete-li se přesto vrátit, klepněte znovu do 30 s.</string>
 </resources>

@@ -5,26 +5,36 @@ import app.mg4dash.R
 /**
  * A paint of the car. The official MG4 colours (France, 2022–2024) first, named in English as MG does; then the fun
  * ones (step 5, 26/11), named with [nameRes]. [linear] is the base colour in linear light; [fx] computes the colour of
- * each point for the patterned ones; [swatch] gives the sample's colours (a sweep).
+ * each point for the patterned ones; [swatch] gives the sample's colours (a sweep). [veil] (linear light) is taken off
+ * the varnish's reflection where it is faint, so a solid paint stays pure in the shade; its bright reflections stay.
  */
 class CarPaint(
     val id: String, val name: String, val hex: Int, val finish: PaintShop.Finish, val xpowerOnly: Boolean = false,
     val fun_: Boolean = false, val nameRes: Int = 0, linear: FloatArray? = null, val fx: ((Shade.S) -> Unit)? = null,
-    val swatch: IntArray? = null,
+    val swatch: IntArray? = null, val veil: Float = 0f,
 ) {
     val linear = linear ?: floatArrayOf(PaintShop.LUT[(hex shr 16) and 0xFF], PaintShop.LUT[(hex shr 8) and 0xFF], PaintShop.LUT[hex and 0xFF])
 
     fun label(c: android.content.Context) = if (nameRes != 0) c.getString(nameRes) else name
 
     companion object {
+        /** The varnish's faint, even reflection taken off the solid orange and blue (linear light): its sharp ones stay. */
+        private const val VEIL = .011f
+
+        // Marc 08/12, with photos of real cars: Brighton Blue and Fizzy Orange are solid, glossy, not metallic at all, the
+        // orange a yellower, purer orange; Hunter Green metallic but matt. The orange's and the blue's [linear] is fitted so
+        // that the front door's median on the profile render matches the photos' (orange 215,88,2; blue 1,135,209): above 1
+        // where the render's light is dimmer than the sun's. Their varnish's faint reflection is taken off ([VEIL], about 30
+        // out of 255), else it kept 30 or so in the missing channel and made them pale. Hunter Green keeps its colour (Marc
+        // 14:09, the one fitted on the photos was too light): only its finish is more matt (see PaintShop.SATIN_MATTE).
         val OFFICIAL = listOf(
             CarPaint("white", "Dover White", 0xE9EBEA, PaintShop.Finish.SOLID),
             CarPaint("black", "Pebble Black", 0x101114, PaintShop.Finish.METAL),
             CarPaint("silver", "Medal Silver", 0xB9BDC2, PaintShop.Finish.METAL),
             CarPaint("grey", "Andes Grey", 0x5A6069, PaintShop.Finish.METAL),
-            CarPaint("blue", "Brighton Blue", 0x008CC8, PaintShop.Finish.SOLID),
+            CarPaint("blue", "Brighton Blue", 0x0096D8, PaintShop.Finish.SOLID, linear = floatArrayOf(0f, .751f, 1.892f), veil = VEIL),
             CarPaint("red", "Diamond Red", 0xB40C12, PaintShop.Finish.METAL),
-            CarPaint("orange", "Fizzy Orange", 0xF0641A, PaintShop.Finish.METAL),
+            CarPaint("orange", "Fizzy Orange", 0xF57C00, PaintShop.Finish.SOLID, linear = floatArrayOf(2.096f, .291f, 0f), veil = VEIL),
             CarPaint("green", "Hunter Green", 0x7C9277, PaintShop.Finish.SATIN, xpowerOnly = true),
         )
         val FUN = listOf(

@@ -1,0 +1,578 @@
+package app.mg4dash.showroom
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.graphics.Shader
+import android.os.SystemClock
+import android.view.View
+
+/**
+ * The car card's car alive (#182, Marc 07/12, an option on by default): the indicators blink on the drawn car (a short
+ * orange stroke with a little glow where Marc marked them: the black slot under the headlight, the mirror's seam and the
+ * rear indicator beside the lamp's red bar; 0.4 s on, 0.4 s off), and the wheels turn with the car's speed, backwards in R. Drawn over [CarImage] in its picture's pixels, as
+ * [HeadLights]: only this light layer is redrawn, at each blink's edge and, while the wheels turn, 30 times a second;
+ * nothing at all while the car stands with its indicators off.
+ *
+ * The cars are drawn from their left side, nose to the left: the left indicator lights all three places, the right one
+ * the far front indicator seen at the bumper's corner in three-quarter view, or a faint glow beyond the nose and the
+ * tail in profile.
+ */
+class CarMotion(context: Context) : View(context) {
+    enum class Signal { NONE, LEFT, RIGHT, HAZARD }
+
+    /** The car picture's frame in this view's pixels (the same as [CarImage.box]). */
+    val box = RectF()
+    var threeQuarter = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private var signal = Signal.NONE
+    /** The indicator shown now (tests). */
+    internal val shownSignal: Signal get() = signal
+    private var signalSince = 0L
+    /** The stop lights: lit, steady, while the brake pedal is pressed (Marc 22:13). */
+    private var brake = false
+    internal val shownBrake: Boolean get() = brake
+    /** The wheels' turning speed now, and the one it goes to (a new speed read changes the turning speed, never the angle). */
+    private var degPerSec = 0f
+    private var target = 0f
+    private var angle = 0f
+    private var lastFrame = 0L
+    /** The wheels' angle (tests): a running total, never set back. */
+    internal val wheelAngle: Float get() = angle
+    /** The wheels set turning (tests). */
+    internal val turning: Boolean get() = target != 0f
+
+    /** The car's picture as painted (for the wheels' discs), its config, and whether it is settled (no fade). */
+    var picture: (() -> Bitmap?)? = null
+    var settled: (() -> Boolean)? = null
+    var config: (() -> PaintShop.Config?)? = null
+    /** How much of the car is shown ([CarImage.appear]): nothing drawn before it, appearing with it (07/12). */
+    var appear: (() -> Float)? = null
+
+    fun setSignal(s: Signal) {
+        if (s == signal) return
+        signal = s
+        signalSince = SystemClock.uptimeMillis()
+        schedule()
+        invalidate()
+    }
+
+    /** The brake pedal pressed or not: the stop lights lit steady, off at once. */
+    fun setBrake(on: Boolean) {
+        if (on == brake) return
+        brake = on
+        invalidate()
+    }
+
+    /** The speed (km/h, null unknown) and R engaged: the wheels' turning speed. */
+    fun setMotion(speedKmh: Float?, reverse: Boolean) {
+        val d = degreesPerSecond(speedKmh, reverse)
+        if (d == target) return
+        target = d
+        if (d != 0f && lastFrame == 0L) lastFrame = SystemClock.uptimeMillis()
+        schedule()
+    }
+
+    /** The card hidden: everything stops at once. */
+    fun stop() {
+        signal = Signal.NONE; brake = false; degPerSec = 0f; target = 0f; lastFrame = 0L
+        removeCallbacks(frame)
+        invalidate()
+    }
+
+    /** Another picture of the car (view, paint, size): the wheels' discs are cut again from it. */
+    fun pictureChanged() { discs = null; discsOf = null; cuttingFor = null; invalidate() }
+
+    // ── Timing ──
+
+    private val frame = Runnable { invalidate(); schedule() }
+
+    private fun schedule() {
+        removeCallbacks(frame)
+        val now = SystemClock.uptimeMillis()
+        val next = when {
+            degPerSec != 0f || target != 0f -> FRAME_MS
+            signal != Signal.NONE -> BLINK_MS - (now - signalSince) % BLINK_MS
+            else -> { lastFrame = 0L; return }
+        }
+        postDelayed(frame, next)
+    }
+
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(frame) }
+
+    // ── Drawing ──
+
+    override fun onDraw(c: Canvas) {
+        if (box.width() <= 0f) return
+        val now = SystemClock.uptimeMillis()
+        advance(now)
+        val a = appear?.invoke() ?: 1f
+        if (a <= 0f) return
+        if (a < 1f) c.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (a * 255).toInt()) else c.save()
+        drawWheels(c)
+        // The stop lights under the indicators: an indicator on the same side stays orange over the red
+        if (brake) drawStrokes(c, brakeStrokes(threeQuarter), BRAKE, soft = true)
+        if (signal != Signal.NONE && blinkOn(now - signalSince)) drawHalos(c)
+        c.restore()
+    }
+
+    /**
+     * The wheels moved on to [now] (ms): the turning speed goes linearly towards the speed read (at most [ACCEL] °/s²),
+     * the angle adds speed × the real time since the last frame. A running total, linear, never set back: no jump at a
+     * turn, a spoke or a new speed read (Marc 19:23). Standing, the wheels stay where they are.
+     */
+    internal fun advance(now: Long) {
+        if (degPerSec == 0f && target == 0f) { lastFrame = 0L; return }
+        val dt = if (lastFrame == 0L) 0f else (now - lastFrame).coerceAtLeast(0L) / 1000f
+        lastFrame = now
+        val dv = ACCEL * dt
+        val before = degPerSec
+        degPerSec = if (target > degPerSec) minOf(target, degPerSec + dv) else maxOf(target, degPerSec - dv)
+        // The mean speed over the frame (exact while the speed is steady)
+        angle = (angle + (before + degPerSec) / 2f * dt) % 360f
+        if (degPerSec == 0f && target == 0f) lastFrame = 0L
+    }
+
+    // The wheels: each rim cut once from the car's picture as a round disc, then drawn turned over the still one.
+    // A rim is a circle seen at an angle: its lip an ellipse, its hub not at the ellipse's centre (the rim is dished and
+    // seen in perspective). The disc is put on it by a projective map that keeps the lip on the ellipse and the disc's
+    // centre on the hub, so the turning rim neither wobbles nor drifts (Marc 19:06, "not round" in three-quarter view).
+
+    /**
+     * A rim's round picture and [toRender]: the unit disc onto the rim in the render's pixels. For a rim open enough to
+     * show the brake (xp18, Marc 08/12 11:51), [still] is what lies behind the spokes (disc and caliper, the spokes taken
+     * out), drawn unturned, the picture keeps only the spokes, and a thin lip ([ring]) is drawn over them, still.
+     */
+    private class Disc(val bmp: Bitmap, val toRender: Matrix, val still: Bitmap? = null, val ring: Int = 0, lip: Float = 1f,
+        val logo: Logo? = null) {
+        val r = bmp.width / 2f
+        /** The pictures are round (nothing beyond the circle): drawn centred, smoothed, turned or not. */
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val layered get() = still != null
+        /** The ring on the lip's inner edge: from [lip] out, [RimLayers.RING] of the radius wide. */
+        val ringAt = (lip + RimLayers.RING / 2) * r
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ring; strokeWidth = RimLayers.RING * r }
+    }
+    /**
+     * A logo set deeper than the spokes (xp18 in three-quarter view): its own patch of the picture, [bmp] in the picture's
+     * pixels ([s] of the render's), turned about its own centre ([x], [y], render pixels) in its own ellipse ([a], [b]
+     * along [tilt]), so it spins on itself while the spokes turn about theirs.
+     */
+    private class Logo(val bmp: Bitmap, val s: Float, val x: Float, val y: Float, val a: Float, val b: Float, val tilt: Float)
+
+    private var discs: List<Disc>? = null
+    /** What [discs] were cut for, and what is being cut now (off the main thread). */
+    private var discsOf: Any? = null
+    private var cuttingFor: Any? = null
+    private var cutting: java.util.concurrent.Future<List<Disc>>? = null
+
+    /** What the discs depend on: the picture, the view and the wheels. */
+    private data class CutKey(val pic: Bitmap, val q34: Boolean, val wheel: String?)
+
+    /** The discs for [pic], when ready: cut once on a background thread, the view redrawn when they are. */
+    private fun discsFor(pic: Bitmap): List<Disc>? {
+        val key = CutKey(pic, threeQuarter, config?.invoke()?.wheel?.id)
+        if (discsOf == key) return discs
+        if (cuttingFor != key) {
+            cuttingFor = key
+            val view = if (key.q34) PaintShop.View.Q34 else PaintShop.View.SIDE
+            val w = PaintShop.meta(context).getValue(view).w
+            val rims = try { rims(view, key.wheel) } catch (e: Exception) { emptyList() }
+            cutting = CUTTER.submit<List<Disc>> {
+                val d = cut(pic, w, rims, key.wheel in BRAKE_WHEELS)
+                post { if (cuttingFor == key) { discs = d; discsOf = key; cutting = null; invalidate() } }
+                d
+            }
+        }
+        return null
+    }
+
+    /** The spokes drawn (tests: without them, what stays still must be the same at every angle). */
+    internal var drawSpokes = true
+
+    /** Each layered disc's ring, in its radius (tests). */
+    internal val ringRadii: List<Float> get() = discs.orEmpty().filter { it.layered }.map { it.ringAt / it.r }
+
+    /** The wheels' discs cut now, waiting for the background cut (tests). */
+    internal fun prepareWheels() {
+        val pic = picture?.invoke() ?: return
+        discsFor(pic)
+        val key = cuttingFor
+        val d = cutting?.get() ?: return
+        if (cuttingFor == key) { discs = d; discsOf = key; cutting = null }
+    }
+
+    private fun drawWheels(c: Canvas) {
+        if (settled?.invoke() != true) return
+        val pic = picture?.invoke() ?: return
+        // Never moved: the still picture is right as it is, unless the rim is layered (its lip drawn over it)
+        if (angle == 0f && config?.invoke()?.wheel?.id !in BRAKE_WHEELS) return
+        val list = discsFor(pic) ?: return
+        val view = if (threeQuarter) PaintShop.View.Q34 else PaintShop.View.SIDE
+        val k = box.width() / PaintShop.meta(context).getValue(view).w
+        for (d in list) {
+            c.save()
+            c.translate(box.left, box.top)
+            c.scale(k, k)
+            c.concat(d.toRender)
+            c.scale(1f / d.r, 1f / d.r)
+            // Behind the spokes, still; then the spokes turned; then the lip, still, over them
+            // A bitmap drawn smoothed (not a shader: Robolectric's renders would not smooth it, the car's GPU does both)
+            d.still?.let { c.drawBitmap(it, -d.r, -d.r, d.paint) }
+            if (drawSpokes || !d.layered) { c.save(); c.rotate(angle); c.drawBitmap(d.bmp, -d.r, -d.r, d.paint); c.restore() }
+            if (d.layered) c.drawCircle(0f, 0f, d.ringAt, d.ringPaint)
+            c.restore()
+            d.logo?.let { l ->
+                if (!drawSpokes) return@let
+                c.save()
+                c.translate(box.left, box.top)
+                c.scale(k, k)
+                // Turned in its own plane: onto its circle, turned, back onto its ellipse
+                c.translate(l.x, l.y); c.rotate(l.tilt); c.scale(l.a, l.b); c.rotate(angle); c.scale(1f / l.a, 1f / l.b); c.rotate(-l.tilt)
+                c.scale(1f / l.s, 1f / l.s)
+                c.drawBitmap(l.bmp, -l.bmp.width / 2f, -l.bmp.height / 2f, d.paint)
+                c.restore()
+            }
+        }
+    }
+
+    /** The rims for this view and these wheels: the lip's ellipse (centre, half axes, tilt) and the hub, render pixels. */
+    internal fun rims(view: PaintShop.View, wheel: String?): List<Rim> {
+        val an = PaintShop.meta(context).getValue(view).anchors
+        val ratio = an.getJSONObject("rims").optDouble(wheel ?: PaintShop.Wheel.AERO17.id, .73).toFloat()
+        fun hub(key: String) = an.getJSONObject(key).getJSONArray("c").let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() }
+        if (view == PaintShop.View.Q34) {
+            // Measured on the render's rim lip (aero17): tilted ellipses; other wheels scaled with their rim's size
+            val k = ratio / .73f * RIM_EDGE
+            val shift = Q34_HUB[wheel ?: PaintShop.Wheel.AERO17.id]
+            val logo = Q34_LOGO[wheel]
+            return Q34_RIMS.zip(listOf("front", "rear")).mapIndexed { i, (e, key) ->
+                val (hx, hy) = hub(key)
+                // The ellipse's centre moves towards the hub as the rim gets smaller; the turning centre is the spokes' own
+                val sx = shift?.get(2 * i) ?: 0f; val sy = shift?.get(2 * i + 1) ?: 0f
+                Rim(hx + (e[0] - hx) * k, hy + (e[1] - hy) * k, e[2] * k, e[3] * k, e[4], hx + sx, hy + sy,
+                    logo?.let { floatArrayOf(hx + it[2 * i], hy + it[2 * i + 1], LOGO_SIZE) })
+            }
+        }
+        return listOf("front", "rear").map { key ->
+            val r = an.getJSONObject(key).getDouble("ry").toFloat() * ratio * SIDE_EDGE
+            val (hx, hy) = hub(key)
+            Rim(hx, hy, r, r, 0f, hx, hy)
+        }
+    }
+
+    /** The two rims of [pic] (render [renderW] pixels wide), each made round through its [rimMatrix]; [layered]: split. */
+    private fun cut(pic: Bitmap, renderW: Int, rims: List<Rim>, layered: Boolean): List<Disc> = try {
+        val s = pic.width.toFloat() / renderW
+        rims.map { rim ->
+            val toRender = rimMatrix(rim)
+            val size = (2 * maxOf(rim.a, rim.b) * s).toInt().coerceAtLeast(2)
+            val r = size / 2f
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            // Disc pixel → unit disc → render → picture; the picture drawn into the disc with its inverse
+            val discToPic = Matrix().apply { setTranslate(-r, -r); postScale(1f / r, 1f / r); postConcat(toRender); postScale(s, s) }
+            val inv = Matrix().also { discToPic.invert(it) }
+            Canvas(out).drawBitmap(pic, inv, Paint(Paint.FILTER_BITMAP_FLAG))
+            val logo = rim.logo?.let { logoPatch(pic, s, rim, it) }
+            // The logo's place is left out of the turning spokes: it turns on its own, over them
+            val skip = logo?.let { l ->
+                val pts = FloatArray(2 * size * size)
+                for (y in 0 until size) for (x in 0 until size) { val i = 2 * (y * size + x); pts[i] = (x + .5f - r) / r; pts[i + 1] = (y + .5f - r) / r }
+                toRender.mapPoints(pts)
+                BooleanArray(size * size) { i -> inEllipse(pts[2 * i] - l.x, pts[2 * i + 1] - l.y, l) <= 1f }
+            }
+            if (layered) RimLayers.split(out, skip).let { Disc(RimLayers.round(it.spokes), toRender, RimLayers.round(it.still), it.ring, it.lip, logo) }
+            else Disc(RimLayers.round(out), toRender)
+        }
+    } catch (e: Exception) { app.mg4dash.system.Log.w("CarMotion", "wheels: ${e.message}"); emptyList() }
+
+    /** Where (dx, dy) from the logo's centre lies in its ellipse: under 1 inside. */
+    private fun inEllipse(dx: Float, dy: Float, l: Logo): Float {
+        val t = Math.toRadians(l.tilt.toDouble())
+        val u = (dx * Math.cos(t) + dy * Math.sin(t)).toFloat() / l.a; val v = (-dx * Math.sin(t) + dy * Math.cos(t)).toFloat() / l.b
+        return u * u + v * v
+    }
+
+    /** The logo's patch of [pic] ([s] of the render's pixels), its ellipse kept, a one-pixel soft edge. */
+    private fun logoPatch(pic: Bitmap, s: Float, rim: Rim, lg: FloatArray): Logo {
+        val shape = Logo(pic, s, lg[0], lg[1], rim.a * lg[2], rim.b * lg[2], rim.tilt)
+        val n = (2 * maxOf(shape.a, shape.b) * s).toInt() + 4
+        val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(pic, n / 2f - shape.x * s, n / 2f - shape.y * s, Paint(Paint.FILTER_BITMAP_FLAG))
+        val px = IntArray(n * n).also { out.getPixels(it, 0, n, 0, 0, n, n) }
+        val edge = 1f / (minOf(shape.a, shape.b) * s)
+        for (y in 0 until n) for (x in 0 until n) {
+            val q = Math.sqrt(inEllipse((x + .5f - n / 2f) / s, (y + .5f - n / 2f) / s, shape).toDouble()).toFloat()
+            val k = ((1f - q) / edge + .5f).coerceIn(0f, 1f)
+            val i = y * n + x
+            px[i] = (((px[i] ushr 24) * k).toInt() shl 24) or (px[i] and 0xFFFFFF)
+        }
+        return Logo(Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888), s, shape.x, shape.y, shape.a, shape.b, shape.tilt)
+    }
+
+    // The indicators: on the visible (left) side a short stroke with a little glow, on the far side a faint halo
+
+    /** A stroke from ([x1], [y1]) to ([x2], [y2]), [w] wide, render pixels. */
+    private class Stroke(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val w: Float)
+
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = STROKE
+    }
+
+    private class Halo(val x: Float, val y: Float, val rx: Float, val ry: Float, val rot: Float, val strength: Float)
+
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val gradient = RadialGradient(0f, 0f, 1f, intArrayOf(AMBER, AMBER and 0x88FFFFFF.toInt(), AMBER and 0x00FFFFFF),
+        floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+    private val core = RadialGradient(0f, 0f, 1f, intArrayOf(0xFFFFC870.toInt(), AMBER, AMBER and 0x00FFFFFF),
+        floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
+
+    private fun scale(): Float {
+        val view = if (threeQuarter) PaintShop.View.Q34 else PaintShop.View.SIDE
+        return box.width() / PaintShop.meta(context).getValue(view).w
+    }
+
+    /**
+     * [list] in [color]: a short glow (two wider, faint passes) then the stroke itself, no blur (drawn by the GPU). [soft]
+     * (all the lamps): many passes fading out from a lighter heart, so the light seems to come out of the lamp.
+     */
+    private fun drawStrokes(c: Canvas, list: List<Stroke>, color: Int, soft: Boolean = false) {
+        val k = scale()
+        val passes = if (!soft) GLOW_PASSES + (1f to STROKE_ALPHA) else if (color == BRAKE) SOFT_PASSES else INDICATOR_PASSES
+        for (st in list) {
+            strokePaint.color = color
+            for ((wide, a) in passes) {
+                strokePaint.strokeWidth = st.w * k * wide; strokePaint.alpha = (a * 255).toInt()
+                c.drawLine(box.left + st.x1 * k, box.top + st.y1 * k, box.left + st.x2 * k, box.top + st.y2 * k, strokePaint)
+            }
+            if (soft) {
+                strokePaint.color = if (color == BRAKE) BRAKE_HEART else SOFT_HEART; strokePaint.strokeWidth = st.w * k * SOFT_HEART_W; strokePaint.alpha = ((if (color == BRAKE) SOFT_HEART_A else INDICATOR_HEART_A) * 255).toInt()
+                c.drawLine(box.left + st.x1 * k, box.top + st.y1 * k, box.left + st.x2 * k, box.top + st.y2 * k, strokePaint)
+            }
+        }
+    }
+
+    private fun drawHalos(c: Canvas) {
+        val k = scale()
+        drawStrokes(c, strokes(threeQuarter, signal), STROKE, soft = true)
+        haloPaint.shader = gradient; corePaint.shader = core
+        for (h in halos(threeQuarter, signal)) {
+            c.save()
+            c.translate(box.left + h.x * k, box.top + h.y * k)
+            c.rotate(h.rot)
+            // A soft glow, not a big halo (Marc 19:06): a narrow light, a faint spread around it
+            haloPaint.alpha = (h.strength * GLOW * 255).toInt()
+            c.save(); c.scale(h.rx * k * 1.8f, h.ry * k * 1.3f); c.drawCircle(0f, 0f, 1f, haloPaint); c.restore()
+            corePaint.alpha = (h.strength * CORE * 255).toInt()
+            c.scale(h.rx * k, h.ry * k); c.drawCircle(0f, 0f, 1f, corePaint)
+            c.restore()
+        }
+    }
+
+    companion object {
+        /** Half a blink: on, then off. */
+        const val BLINK_MS = 400L
+        const val FRAME_MS = 33L
+        /** The wheels' turn per km/h, in degrees a second, up to [MAX_DEG_S] (from 50 km/h). */
+        const val DEG_PER_KMH = 10.8f
+        /** At most 1.5 turns a second: 18° a frame, well under a spoke's gap, so the wheels never seem to turn back. */
+        const val MAX_DEG_S = 540f
+        /** Under this the car stands: the wheels stop at once. */
+        const val STILL_KMH = .5f
+        const val AMBER = 0xFFFFA21F.toInt()
+        /** The far side's faint halos: the spread and the light itself, both well under full (Marc 19:06: not too intense). */
+        private const val GLOW = .45f
+        private const val CORE = .75f
+        /**
+         * The near side's strokes, "the middle ground" (Marc 19:21): a clear orange at 85 %, a short glow around it. Marc
+         * 22:14, "a little more halo, but not too much": the glow 1.5 times wider and about 45 % (35 % before).
+         */
+        const val STROKE = 0xFFFF9F1C.toInt()
+        const val STROKE_ALPHA = .85f
+        internal val GLOW_PASSES = listOf(5.1f to .22f, 3.3f to .27f)
+        /**
+         * Marc 08/12 15:19, "more diffuse, less sharp, as if it really came out of the lamps": the indicators' light in
+         * fourteen passes, from 6 times the stroke's width and faint to its own width and denser (about 88 % in the
+         * middle), so its edge fades out with no step, and a thin lighter heart. The stop lights alike, with their own heart.
+         */
+        internal val SOFT_PASSES = List(14) { i -> 6f * Math.pow(.87, i.toDouble()).toFloat() to .03f + .017f * i }
+        /**
+         * Marc 08/12 18:46, "more of a halo than a sharp bar, a little more than today, and a little more discreet": the
+         * indicators' passes start wider (7.5 times the stroke) and stay a little fainter, their heart dimmer. The stop
+         * lights keep [SOFT_PASSES].
+         */
+        internal val INDICATOR_PASSES = List(14) { i -> 7.5f * Math.pow(.85, i.toDouble()).toFloat() to .026f + .0145f * i }
+        const val INDICATOR_HEART_A = .3f
+        const val SOFT_HEART = 0xFFFFC870.toInt()
+        const val SOFT_HEART_W = .55f
+        const val SOFT_HEART_A = .45f
+        const val BRAKE_HEART = 0xFFFF7A60.toInt()
+        /** The stop lights (Marc 22:13): a clear red, not pinkish, drawn as the indicators (same stroke, same glow). */
+        const val BRAKE = 0xFFFF1A0E.toInt()
+        /** The brake pedal's pressure (0x2140159d, seen 4425 to 4500 pressed, 0 released): pressed above, released under. */
+        const val BRAKE_ON = 300
+        const val BRAKE_OFF = 100
+
+        /** The stop lights from the pedal's pressure, with [was] their state before: between the two thresholds, unchanged. */
+        fun brakeOf(pressure: Int?, was: Boolean): Boolean = when {
+            pressure == null -> false
+            pressure > BRAKE_ON -> true
+            pressure < BRAKE_OFF -> false
+            else -> was
+        }
+        /** How fast the wheels' turning speed follows a new speed read, °/s² (0 → 30 km/h in about half a second). */
+        const val ACCEL = 720f
+        /** The disc on the rim's lip: the whole rim turns, never the tyre nor the arch around it. */
+        private const val RIM_EDGE = .99f
+        /** In profile, car.json's circle just inside the lip (checked on the renders: no wobble). */
+        private const val SIDE_EDGE = .97f
+        /** The rims split in three layers (spokes turning between the still brake and the still lip): the open ones. */
+        internal val BRAKE_WHEELS = setOf(PaintShop.Wheel.XP18.id)
+        /** One thread for all cars' wheels: cut once per picture, never on the main thread. */
+        private val CUTTER = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "wheels").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+        /**
+         * The three-quarter view's rim lips (aero17), fitted on the render (07/12): centre x, y, half axes along the tilt
+         * and across it, tilt in degrees. Its car.json circles (rx, ry, no tilt) left the lip wobbling when turned.
+         * The front one fitted again on 08/12 (Marc 10:04, a still piece at the top of the rim): placed so that the rim
+         * turned by one spoke's gap (72°) matches the still render, its size the lip's inner edge.
+         */
+        /**
+         * Three-quarter view, the turning centre on each wheel's own render (08/12, Marc 13:29: the logo must turn on
+         * itself): car.json's hub moved by this (front x, y, rear x, y; render pixels) onto the badge's centre, measured on
+         * the render as the point its ring is symmetric about. The 18-inch rims, more dished, have it further off.
+         * The xp18's spokes turn about their own centre (fitted by one gap, 72°), its logo apart ([Q34_LOGO]).
+         */
+        private val Q34_HUB = mapOf(
+            PaintShop.Wheel.XP18.id to floatArrayOf(-.9f, -1.1f, -1f, -1f),
+            PaintShop.Wheel.LUX18.id to floatArrayOf(-2.95f, -.9f, -3.5f, -.6f),
+            PaintShop.Wheel.AERO17.id to floatArrayOf(.35f, .1f, .3f, 0f),
+            PaintShop.Wheel.STEEL16.id to floatArrayOf(.25f, .1f, .4f, .1f),
+        )
+        /**
+         * The xp18's logo sits deep in its hub, behind the spokes' plane: in three-quarter view its centre (measured on the
+         * render, from car.json's hub) is 3 px off the spokes' turning centre, so it turns as a patch of its own.
+         */
+        private val Q34_LOGO = mapOf(PaintShop.Wheel.XP18.id to floatArrayOf(-3.9f, -1.4f, -4.6f, -1.2f))
+        /** The logo's patch: this much of the lip's half axes (the logo's octagon with a little of the hub around it). */
+        private const val LOGO_SIZE = .1f
+
+        private val Q34_RIMS = listOf(
+            floatArrayOf(632.55f, 529.59f, 70.47f, 84.07f, 17.91f),
+            floatArrayOf(1336.6f, 438.82f, 49.94f, 70.61f, 11.08f),
+        )
+
+        /** A rim: its lip's ellipse (centre [ex], [ey], half axes [a] along [tilt] degrees and [b]) and its hub. */
+        internal class Rim(val ex: Float, val ey: Float, val a: Float, val b: Float, val tilt: Float, val hx: Float, val hy: Float,
+            /** A logo turning on its own: its centre and its size in the lip's (render pixels, fraction of the lip). */
+            val logo: FloatArray? = null)
+
+        /**
+         * The unit disc onto [rim], in the render's pixels: the unit circle onto the lip's ellipse, the disc's centre onto
+         * the hub. Affine from the circle to the ellipse (A = R(tilt) S(a, b)), after a projective map of the unit disc
+         * onto itself that moves its centre to A⁻¹(hub) (the Klein model's translation: it keeps the circle).
+         */
+        internal fun rimMatrix(rim: Rim): Matrix {
+            val t0 = Math.toRadians(rim.tilt.toDouble())
+            val dx0 = rim.hx - rim.ex; val dy0 = rim.hy - rim.ey
+            // The hub in the unit disc's coordinates
+            val ux = ((dx0 * Math.cos(t0) + dy0 * Math.sin(t0)) / rim.a).toFloat()
+            val uy = ((-dx0 * Math.sin(t0) + dy0 * Math.cos(t0)) / rim.b).toFloat()
+            val t = Math.hypot(ux.toDouble(), uy.toDouble()).toFloat().coerceAtMost(.5f)
+            val beta = Math.toDegrees(Math.atan2(uy.toDouble(), ux.toDouble())).toFloat()
+            val boost = Matrix().apply { setValues(floatArrayOf(1f, 0f, t, 0f, Math.sqrt(1.0 - t * t).toFloat(), 0f, t, 0f, 1f)) }
+            return Matrix().apply {
+                setRotate(-beta)
+                postConcat(boost)
+                postRotate(beta)
+                postScale(rim.a, rim.b)
+                postRotate(rim.tilt)
+                postTranslate(rim.ex, rim.ey)
+            }
+        }
+
+        /**
+         * 0x21409326 as read: 1 left, 2 right. Its 3 (hazard lights) is kept for a firmware that gives it: on the MG4's
+         * (07/12) the hazard lights are in no property at all.
+         */
+        fun signalOf(turn: Int?): Signal = when {
+            turn == 3 -> Signal.HAZARD
+            turn == 1 -> Signal.LEFT
+            turn == 2 -> Signal.RIGHT
+            else -> Signal.NONE
+        }
+
+        /** The halo lit [sinceMs] after the indicator started: on first, 0.4 s on, 0.4 s off. */
+        fun blinkOn(sinceMs: Long) = sinceMs >= 0 && (sinceMs / BLINK_MS) % 2 == 0L
+
+        /**
+         * The wheels' turn in degrees a second (the canvas's: positive clockwise). The car drawn nose to the left goes
+         * forward with its wheels turning anticlockwise (negative), clockwise in R; 0 standing or unknown.
+         */
+        fun degreesPerSecond(speedKmh: Float?, reverse: Boolean): Float {
+            val v = speedKmh?.takeIf { !it.isNaN() }?.let { Math.abs(it) } ?: return 0f
+            if (v < STILL_KMH) return 0f
+            val d = minOf(v * DEG_PER_KMH, MAX_DEG_S)
+            return if (reverse) d else -d
+        }
+
+        // Where Marc marked them on a card's capture (19:21), carried onto the renders by the wheels' centres (s0 1840 × 680,
+        // q0 1600 × 720): the black vertical slot under the headlight, the light seam under the mirror's shell; the rear one
+        // (Marc 08/12 14:27) along the lamp's red bar, on its slats in profile and down the tail's edge in three-quarter
+        // Marc 08/12 18:46, on the renders: in profile the rear one lights the lamp's first four slats under its corner, each
+        // along its slat, the lower ones dark; in three-quarter a shorter bar just on the body's edge; the front one along
+        // the thin light seam between the two black parts, from under the bend nearly to the tip. One list per lamp.
+        private val SIDE_LEFT_LAMPS = listOf(
+            listOf(Stroke(144f, 409f, 186f, 499f, 5.5f)),
+            listOf(Stroke(668.8f, 203.7f, 745.3f, 203.7f, 6.5f)),
+            listOf(
+                Stroke(1736f, 227f, 1747f, 223.5f, 4f),
+                Stroke(1729f, 237.5f, 1742f, 233.5f, 4f),
+                Stroke(1721f, 248f, 1736f, 244f, 4f),
+                Stroke(1716f, 258f, 1731f, 254.5f, 4f),
+            ),
+        )
+        private val Q34_LEFT_LAMPS = listOf(
+            listOf(Stroke(401f, 462f, 446.5f, 540f, 5.5f)),
+            listOf(Stroke(825.3f, 249f, 909.6f, 249f, 6f)),
+            listOf(Stroke(1429f, 239f, 1431.5f, 208f, 6f)),
+        )
+        // The stop lights: the red of the near rear lamp, measured on the renders (07/12): in profile its diagonal bar and its
+        // upper bar to the tip, in three-quarter its vertical bar and its top. The third stop light does not show on them.
+        private val SIDE_BRAKE = listOf(
+            Stroke(1668f, 295f, 1711f, 223f, 10f),
+            Stroke(1702f, 212f, 1775f, 201f, 7f),
+        )
+        private val Q34_BRAKE = listOf(
+            Stroke(1416f, 274f, 1428f, 211f, 8f),
+            Stroke(1405f, 215f, 1427f, 209f, 6f),
+        )
+        private fun brakeStrokes(q: Boolean) = if (q) Q34_BRAKE else SIDE_BRAKE
+        internal fun brakeCount(q: Boolean) = brakeStrokes(q).size
+
+        // The far side, unchanged since 19:06: x, y, radii, rotation, strength
+        private val SIDE_RIGHT = listOf(
+            Halo(58f, 430f, 6f, 30f, 0f, .4f),        // beyond the nose
+            Halo(1768f, 212f, 20f, 24f, 0f, .4f),     // beyond the tail
+        )
+        private val Q34_RIGHT = listOf(
+            Halo(163f, 468f, 5f, 26f, -8f, .7f),      // the far one, at the bumper's corner beside the plate
+        )
+
+        private fun lamps(q: Boolean, s: Signal): List<List<Stroke>> =
+            if (s == Signal.LEFT || s == Signal.HAZARD) (if (q) Q34_LEFT_LAMPS else SIDE_LEFT_LAMPS) else emptyList()
+
+        private fun strokes(q: Boolean, s: Signal): List<Stroke> = lamps(q, s).flatten()
+
+        private fun halos(q: Boolean, s: Signal): List<Halo> =
+            if (s == Signal.RIGHT || s == Signal.HAZARD) (if (q) Q34_RIGHT else SIDE_RIGHT) else emptyList()
+
+        /** How many lights [s] shows in the view (tests). */
+        internal fun haloCount(q: Boolean, s: Signal) = lamps(q, s).size + halos(q, s).size
+    }
+}

@@ -74,11 +74,13 @@ object HomeSwitcher {
 
     /** MG4Dash becomes home: preference set, then SAIC home disabled. */
     fun replaceStock(context: Context): Boolean {
+        ownHomesBack(context)
         Prefs(context).valetMode = false
         Prefs(context).valetAuto = false
-        // Out of maintenance mode, whatever the way: Radio Dash back if it was switched off for it
-        RadioDashGuard.maintenanceOff(context)
-        StockRadioSwitch.apply(context, "maintenance left")
+        // Out of maintenance mode, whatever the way: Radio Dash back if it was switched off for it (#193 review: the
+        // package changes off the main thread, the button's own)
+        radiosBack(context)
+        FogOverlay.maintenanceLeft(context, "maintenance left, MG4Dash home")
         // Off the main thread: setprop waits for its process (06/12 review)
         SaicLog.maintenanceAsync(context, false)
         setPreferred(context, ours(context))
@@ -96,15 +98,64 @@ object HomeSwitcher {
         }
     }
 
+    /** MG4Dash's activities that declare HOME (MG4Dash Rescue's last resort disables them, #196). */
+    internal val OWN_HOMES = listOf("app.mg4dash.MainActivity", "app.mg4dash.ui.BootSplashActivity")
+
+    /**
+     * #196: MG4Dash's home screens enabled again, as the driver brings MG4Dash back. MG4Dash Rescue disables them only
+     * when, after putting SAIC home back, HOME still opened MG4Dash.
+     */
+    internal fun ownHomesBack(context: Context) {
+        val pm = context.packageManager
+        for (cls in OWN_HOMES) try {
+            val c = ComponentName(context.packageName, cls)
+            if (pm.getComponentEnabledSetting(c) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                pm.setComponentEnabledSetting(c, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+                Log.i(TAG, "${c.shortClassName} enabled again (disabled by the rescue)")
+            }
+        } catch (e: Exception) { Log.w(TAG, "enabling $cls: ${e.message}") }
+    }
+
+    /** Radio Dash and the stock radio as outside maintenance mode: package changes only, on their own thread. */
+    private fun radiosBack(context: Context) {
+        val app = context.applicationContext
+        radios.execute {
+            // #193 review: maintenance entered again meanwhile: its own radio steps come after this, nothing undone here
+            if (Prefs(app).valetMode) { Log.i(TAG, "radios: maintenance again, Radio Dash left off"); return@execute }
+            try { RadioDashGuard.maintenanceOff(app) } catch (e: Exception) { Log.w(TAG, "Radio Dash back: ${e.message}") }
+            if (Prefs(app).valetMode) { Log.i(TAG, "radios: maintenance again, the stock radio left as it is"); return@execute }
+            try { StockRadioSwitch.apply(app, "maintenance left") } catch (e: Exception) { Log.w(TAG, "stock radio: ${e.message}") }
+        }
+    }
+
+    /**
+     * #193 review: the radios' package changes, leaving and entering maintenance mode, one after the other in the
+     * order asked (a quick back-and-forth never leaves Radio Dash on in maintenance mode).
+     */
+    internal val radios: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "radios").apply { isDaemon = true }
+    }
+
+    /** Waits until every radio change asked so far is done, [maxMs] at most (before the process is stopped). */
+    fun awaitRadios(maxMs: Long): Boolean = try {
+        radios.submit { }.get(maxMs, java.util.concurrent.TimeUnit.MILLISECONDS); true
+    } catch (e: Exception) { Log.w(TAG, "radios not done in $maxMs ms: ${e.javaClass.simpleName}"); false }
+
+    /** [step] after every radio change asked before it, off the caller's thread (never a wait on the main thread). */
+    private fun inRadioOrder(step: () -> Unit) {
+        radios.execute { try { step() } catch (e: Throwable) { Log.w(TAG, "radios: ${e.message}") } }
+    }
+
     /**
      * Out of maintenance mode with the SAIC home kept as the home (Discussion #111: MG4Dash used as an app, opened from
      * MG4Swipe): nothing disabled, Radio Dash back if it was switched off for maintenance, the rescue told.
      */
     fun leaveMaintenanceKeepStock(context: Context) {
+        ownHomesBack(context)
         Prefs(context).valetMode = false
         Prefs(context).valetAuto = false
-        RadioDashGuard.maintenanceOff(context)
-        StockRadioSwitch.apply(context, "maintenance left")
+        radiosBack(context)
+        FogOverlay.maintenanceLeft(context, "maintenance left, SAIC home kept")
         // Off the main thread: setprop waits for its process (06/12 review)
         SaicLog.maintenanceAsync(context, false)
         noteHome(context)
@@ -164,11 +215,13 @@ object HomeSwitcher {
         if (currentHome(context) != ours(context)) return
         p.valetMode = false; p.valetAuto = false
         Log.i(TAG, "service mode left: MG4Dash is the home again after its repair")
+        FogOverlay.maintenanceLeft(context, "service mode left after the rescue")
         tellRescue(context, "1")
     }
 
     private fun tellRescue(context: Context, word: String?) {
         if (word == null || app.mg4dash.BuildConfig.MOCK) return
+        RescueLink.sync(context, word)
         try {
             if (android.provider.Settings.Global.getString(context.contentResolver, KEY_HOME) != word) {
                 android.provider.Settings.Global.putString(context.contentResolver, KEY_HOME, word)
@@ -225,9 +278,9 @@ object HomeSwitcher {
         "wheel stars" to { WheelSide.values().forEach { WheelNative.sync(context, it) } },
         "lyrics" to { Maintenance.hideLyricsOverlay() },
         // The driver's maintenance mode: Radio Dash off where the car has its own radio (not for the crash guard's)
-        "radio dash" to { if (!auto) RadioDashGuard.maintenanceOn(context) },
+        "radio dash" to { if (!auto) inRadioOrder { RadioDashGuard.maintenanceOn(context) } },
         // The car keeps its own radio in maintenance mode (the trial's switch undone, MG4Radio #6)
-        "stock radio" to { StockRadioSwitch.apply(context, "maintenance") },
+        "stock radio" to { inRadioOrder { StockRadioSwitch.apply(context, "maintenance") } },
         // SAIC's debug log is SAIC's again while in maintenance mode (for a visit to the dealer, #111)
         "saic log" to { SaicLog.maintenanceAsync(context, true) },
         // The car's own climate popup, bars and brightness back (06/12, Marc: in maintenance MG4Dash acts on nothing)
@@ -250,6 +303,15 @@ object HomeSwitcher {
         setPreferred(context, STOCK)
         (currentHome(context) == STOCK).also { Log.i(TAG, "SAIC home back before the uninstall → $it") }
     } catch (e: Exception) { Log.e(TAG, "SAIC home back: ${e.message}"); false }
+
+    /**
+     * #193 review: MG4Dash chosen as the home in Android's settings while maintenance cannot be left yet (the rescue not
+     * ready): that choice undone, SAIC home the preferred HOME again, so Android does not open MG4Dash over and over.
+     */
+    fun undoHomeChoice(context: Context): Boolean = try {
+        setPreferred(context, STOCK)
+        (currentHome(context) == STOCK).also { Log.i(TAG, "MG4Dash's choice as the home undone, SAIC home back → $it") }
+    } catch (e: Exception) { Log.w(TAG, "undo home choice: ${e.message}"); false }
 
     @Suppress("DEPRECATION")
     private fun setPreferred(context: Context, target: ComponentName) {

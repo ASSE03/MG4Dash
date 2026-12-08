@@ -53,7 +53,11 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     // A faded outline in both themes so the car does not look stuck on the card; in the dark theme a light on the floor
     // in the paint's colour, in the light theme only the wheels' contact shadows (Marc, 05/12, #178)
     private val car = CarImage(context).apply { reflection = false }
-    private val lights = HeadLights(context).apply { dark = !light }
+    private val lights = HeadLights(context).apply { dark = !light; car = this@CarCard.car }
+    /** #182: the indicators blinking on the car, its wheels turning with its speed. */
+    private val motion = app.mg4dash.showroom.CarMotion(context).apply {
+        picture = { car.picture }; settled = { car.settled }; config = { car.shown }; appear = { car.appear() }; car.followers.add(this)
+    }
     private val plug by lazy { PlugLayer(context) }
     private val timeline by lazy { PlugData.get(context).let { PlugTimeline(it.rest, it.dock, it.frameTimes) } }
     private val live = CardScope()
@@ -66,8 +70,16 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     /** The gear engaged (P R N D, the parking telltale in P), hidden when unreadable, or plugged in (the line is the charge's). */
     private val gear = app.mg4dash.showroom.GearView(context, app.mg4dash.ui.Kit(context)).apply { visibility = View.GONE }
     private val tyres = List(4) { tv(R.color.text_value, value = true) }
-    private val frontPair = pair(tyres[0], tyres[1])
-    private val rearPair = pair(tyres[2], tyres[3])
+    /** Each tyre's temperature under its pressure (Marc 19:17), "28°"; an option, on by default. */
+    private val temps = List(4) { tv(R.color.text_sub, value = true).apply { visibility = View.GONE } }
+    private val cells = List(4) { i ->
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(tyres[i]); addView(temps[i])
+        }
+    }
+    private val frontPair = pair(cells[0], cells[1])
+    private val rearPair = pair(cells[2], cells[3])
     private val percent = tv(R.color.text_value, value = true)
     private val plugText = tv(R.color.text_value).apply { alpha = 0f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
     private val range = tv(R.color.text_sub)
@@ -92,6 +104,10 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     private var hideOpenings = opts.bool(HIDE_OPENINGS, false)
     /** The live power bar under the car (in READY only). */
     private var livePower = opts.bool(LIVE_POWER, false)
+    /** The tyres' temperatures under their pressures (Marc 19:17: an option, on by default). */
+    private var tyreTemps = opts.bool(TYRE_TEMPS, true)
+    /** #182: the indicators and the wheels animated (an option, on by default since Marc 19:59). */
+    private var animations = opts.bool(ANIMATIONS, true)
     /** The power bar shown now: the option on, READY, and no charge or V2L. */
     private var powerShown = false
     private val bar by lazy {
@@ -105,6 +121,12 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     }
     private val barKw by lazy { tv(R.color.text_value, value = true).apply { visibility = View.GONE } }
 
+    /** The animations' option as read for the current profile (tests). */
+    internal val animated: Boolean get() = animations
+    /** The indicator the car shows now (tests). */
+    internal val motionSignal get() = motion.shownSignal
+    internal val motionBrake get() = motion.shownBrake
+
     override fun options(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup = popup
         .toggle(context.getString(R.string.cc_opt_hide), context.getString(R.string.cc_opt_hide_desc), { hideOpenings }) {
             opts.setBool(HIDE_OPENINGS, it); readOptions()
@@ -112,11 +134,22 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         .toggle(context.getString(R.string.cc_opt_power), context.getString(R.string.cc_opt_power_desc), { livePower }) {
             opts.setBool(LIVE_POWER, it); readOptions(); if (it) readLiveSoon()
         }
+        .toggle(context.getString(R.string.cc_opt_temps), context.getString(R.string.cc_opt_temps_desc), { tyreTemps }) {
+            opts.setBool(TYRE_TEMPS, it); readOptions(); if (it) readTyresSoon()
+        }
+        .toggle(context.getString(R.string.cc_opt_motion), context.getString(R.string.cc_opt_motion_desc), { animations }) {
+            opts.setBool(ANIMATIONS, it); readOptions()
+        }
 
     /** The options as stored for the current profile (read again when the card is shown: a profile may have changed). */
     private fun readOptions() {
         hideOpenings = opts.bool(HIDE_OPENINGS, false)
         livePower = opts.bool(LIVE_POWER, false)
+        animations = opts.bool(ANIMATIONS, true)
+        val tempsWere = tyreTemps
+        tyreTemps = opts.bool(TYRE_TEMPS, true)
+        if (!tyreTemps) showTemps(listOf(null, null, null, null)) else if (!tempsWere) showTemps(tempsNow)
+        if (!animations) motion.stop()
         col?.visibility = if (hideOpenings) View.GONE else View.VISIBLE
         if (!livePower) showLivePower(false, null)
         requestLayout()
@@ -153,7 +186,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         showLivePower(ready == true && mode == null, kw)
     }
 
-    private fun pair(a: TextView, b: TextView) = LinearLayout(context).apply {
+    private fun pair(a: View, b: View) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         addView(a); addView(b)
     }
@@ -162,6 +195,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         clipChildren = true
         addView(car, LayoutParams(-1, -1))
         addView(lights, LayoutParams(-1, -1))
+        addView(motion, LayoutParams(-1, -1))
         addView(frontPair, LayoutParams(-2, -2)); addView(rearPair, LayoutParams(-2, -2))
         addView(battery, LayoutParams(-2, -2))
         addView(gear, LayoutParams(-2, -2))
@@ -173,7 +207,10 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
             context.startActivity(Intent(context, page).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
         car.overlay = { canvas, bmp, cfg -> mode?.let { m -> plug.draw(canvas, car.box, bmp, cfg.view, cfg.paint, m, timeline.phase(now())) } }
-        car.onPainted = { car.invalidate() }
+        car.onPainted = { car.invalidate(); motion.pictureChanged() }
+        // The tyre pressures with the car, never before it (07/12)
+        car.onAppear = { a -> frontPair.alpha = a; rearPair.alpha = a }
+        frontPair.alpha = 0f; rearPair.alpha = 0f
         tyres.forEach { it.text = "—" }
     }
 
@@ -234,7 +271,8 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
             column(u)
             fun px(v: TextView, size: Float) = v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u)
             tyres.forEach { px(it, 20f) }   // 6 % smaller, with the car
-            tyres[1].setPadding((12 * u).toInt(), 0, 0, 0); tyres[3].setPadding((12 * u).toInt(), 0, 0, 0)
+            temps.forEach { px(it, 20f) }   // 20 at least, as the pressures
+            cells[1].setPadding((12 * u).toInt(), 0, 0, 0); cells[3].setPadding((12 * u).toInt(), 0, 0, 0)
             px(percent, 46f); px(plugText, 20f); px(range, 20f); px(barKw, 26f)
             plugText.setPadding((14 * u).toInt(), 0, 0, 0)
             (range.layoutParams as? LinearLayout.LayoutParams)?.topMargin = (4 * u).toInt()
@@ -297,9 +335,19 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         val gap = 6f * u
         // The car at its size (CAR_W units wide), smaller only when the free room is too short or too narrow; the
         // car and its pressures centred in it; the plug's film may go on behind the column (drawn over it)
-        val kWide = minOf((if (hideOpenings) CAR_W_ALONE else CAR_W) * u, freeR - freeL) / (right - left)
-        val kTall = (freeB - freeT - gap - labelH).coerceAtLeast(1f) / (maxOf(gF, gR) - top)
-        val k = minOf(kWide, kTall)
+        fun scaleOf(three: Boolean): Float {
+            val v = if (three) PaintShop.View.Q34 else PaintShop.View.SIDE
+            val a = PaintShop.meta(context).getValue(v).anchors
+            fun g(key: String) = a.getJSONObject(key).getJSONArray("ground").getDouble(1).toFloat()
+            val (l, t, r) = if (three) Triple(166f, 79f, 1442f) else Triple(61f, 31f, 1782f)
+            val kWide = minOf((if (hideOpenings) CAR_W_ALONE else CAR_W) * u, freeR - freeL) / (r - l)
+            val kTall = (freeB - freeT - gap - labelH).coerceAtLeast(1f) / (maxOf(g("front"), g("rear")) - t)
+            return minOf(kWide, kTall)
+        }
+        val k = scaleOf(q)
+        // The other view painted ahead, so switching between three-quarter and profile is immediate (07/12)
+        val other = if (q) PaintShop.View.SIDE else PaintShop.View.Q34
+        car.preload(look.config(other), (PaintShop.meta(context).getValue(other).w * scaleOf(!q)).toInt())
         val group = (maxOf(gF, gR) - top) * k + gap + labelH
         val y0 = freeT + ((freeB - freeT - group) / 2f).coerceAtLeast(0f)
         val bx = (freeL + freeR) / 2f - (left + right) / 2f * k
@@ -309,6 +357,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         // The mirror on the floor in profile, as on the Vehicle page (05/12)
         car.reflection = !q
         lights.box.set(car.box); lights.threeQuarter = q; lights.invalidate()
+        motion.box.set(car.box); motion.threeQuarter = q; motion.invalidate()
         car.show(look.config(view), (m.w * k).toInt())
         fun under(p: LinearLayout, wheel: String, ground: Float) {
             // Under its wheel, never under the column (the rear pair in three-quarter view)
@@ -323,7 +372,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     // ── Life ──
 
     override fun shown(on: Boolean) {
-        if (!on) { live.set(false) {}; stopTicking(); return }
+        if (!on) { live.set(false) {}; stopTicking(); motion.stop(); return }
         readOptions()
         timeline.reset()
         live.set(true) {
@@ -332,6 +381,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
             launch { while (true) { readTyres(); delay(5_000) } }
             launch { while (true) { if (mode != null) readPower(); delay(3_000) } }
             launch { while (true) { if (livePower) readLive(); delay(1_000) } }
+            launch { while (true) { if (animations) readMotion(); delay(MOTION_MS) } }
         }
         requestLayout()
     }
@@ -434,12 +484,59 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
 
     private var lastLook: PaintShop.Config? = null
 
-    /** Pressure (kPa) and sensor state: FL, FR, RL, RR. */
+    private var turnSeen: Int? = null
+    private var braking = false
+
+    /**
+     * #182, with its option on and while the card is shown, never in maintenance: the indicators (0x21409326: 1 left, 2 right)
+     * the brake pedal's pressure (the stop lights) and the speed, four times a second; the gear (R) comes with the openings, once a second. The hazard lights cannot be
+     * shown on the MG4 (07/12): no property of its firmware follows them (0x11400e03 is not declared, 0x21209324/25 are the
+     * turn lamps' validity flags), so nothing else is read.
+     */
+    private suspend fun readMotion() {
+        if (app.mg4dash.system.Maintenance.on(context)) { motion.setSignal(app.mg4dash.showroom.CarMotion.Signal.NONE); motion.setBrake(false); braking = false; motion.setMotion(0f, false); return }
+        val (turn, speed, pedal) = readMotionNow()
+        braking = app.mg4dash.showroom.CarMotion.brakeOf(pedal, braking)
+        motion.setBrake(braking)
+        // The raw value logged at each change
+        if (turnSeen != turn) {
+            turnSeen = turn
+            app.mg4dash.system.Log.i("CarCard", "indicators: 0x21409326 = $turn")
+        }
+        motion.setSignal(app.mg4dash.showroom.CarMotion.signalOf(turn))
+        motion.setMotion(speed, gearNow == GEAR_R)
+    }
+
+    private fun readTyresSoon() { if (live.running) kotlinx.coroutines.MainScope().launch { readTyres() } }
+
+    /** The temperatures last read (°C, null unknown): FL, FR, RL, RR. */
+    private var tempsNow: List<Int?> = listOf(null, null, null, null)
+
+    /**
+     * The temperatures under the pressures, "28°" (Marc 19:17): none with the option off or none known; one unknown
+     * leaves its place empty so the others stay under their pressures.
+     */
+    private fun showTemps(t: List<Int?>) {
+        val any = tyreTemps && t.any { it != null }
+        temps.forEachIndexed { i, v ->
+            val c = t.getOrNull(i)
+            v.text = c?.let { tempText(it) } ?: ""
+            v.visibility = when { !any -> View.GONE; c == null -> View.INVISIBLE; else -> View.VISIBLE }
+        }
+        frontPair.requestLayout(); rearPair.requestLayout(); requestLayout()
+    }
+
+    /** The tyres' temperatures as shown (tests): "" when hidden. */
+    internal val tempTexts: List<String> get() = temps.map { if (it.visibility == View.VISIBLE) it.text.toString() else "" }
+
+    /** Pressure (kPa), temperature (°C) and sensor state: FL, FR, RL, RR. */
     private suspend fun readTyres() {
         val data = withContext(Dispatchers.IO) {
-            (0..3).map { i -> CarProps.getInt(0x21401553 + i) to CarProps.getInt(0x21401557 + i) }
+            (0..3).map { i -> Triple(CarProps.getInt(0x21401553 + i), CarProps.getInt(0x21401557 + i), if (tyreTemps) CarProps.getInt(0x2140155b + i) else null) }
         }
-        data.forEachIndexed { i, (kpa, state) ->
+        tempsNow = data.map { (_, _, t) -> t?.takeIf { it in -40..150 } }
+        showTemps(tempsNow)
+        data.forEachIndexed { i, (kpa, state, _) ->
             val p = kpa?.takeIf { it in 50..600 }
             tyres[i].text = pressure(p)
             tyres[i].setTextColor(TyreStatus.color(TyreStatus.from(p, state), light, Themes.color(context, R.color.text_value), Themes.color(context, R.color.accent_danger)))
@@ -484,11 +581,39 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         const val BAR_H = 22f
         const val HIDE_OPENINGS = "hide_openings"
         const val LIVE_POWER = "live_power"
+        /** #182's option: the indicators and wheels animated; on by default (Marc 19:59). */
+        const val ANIMATIONS = "animations"
+        /** The tyres' temperatures under their pressures; on by default. */
+        const val TYRE_TEMPS = "tyre_temps"
+
+        /** A tyre's temperature as the card shows it, as its pressure: the number alone, "28°". */
+        fun tempText(c: Int) = "$c°"
         /** Mock builds (screens, tests): the live power shown. */
         @JvmField var debugLiveKw: Float? = 0f
         /** The gear block's width in the mock-up (its telltale, its gap and four letters). */
         const val GEAR_W = 224f
         const val TEXT_FADE_MS = 350f
+        /** #182: the indicators' and the speed's reading period while the card is shown. */
+        const val MOTION_MS = 250L
+        const val TURN = 0x21409326
+        /** SENSOR_BRAKE_PEDAL_DRIVER_APPLIED_PRESSURE (its validity flag 0x214015a3 stays 0 pressed or not, 07/12: not used). */
+        const val BRAKE_PRESSURE = 0x2140159d
+        /** GearView's R. */
+        const val GEAR_R = 2
+        /**
+         * The indicators, the speed and the brake pedal's pressure, read off the main thread: the car card's and the
+         * Vehicle page's car (07/12). The brake pedal's pressure (Marc 22:13: the stop lights); a property the car does
+         * not list is dropped at its first failed read.
+         */
+        suspend fun readMotionNow(): Triple<Int?, Float?, Int?> = withContext(Dispatchers.IO) {
+            val pedal = try { CarProps.getInt(BRAKE_PRESSURE) } catch (_: Exception) { null }
+            if (BuildConfig.MOCK) Triple(debugTurn, debugSpeed ?: CarBridge.state.value.speedKmh, pedal)
+            else try { Triple(CarProps.getInt(TURN), CarBridge.readSpeed(), pedal) } catch (_: Exception) { Triple(null, null, pedal) }
+        }
+
+        /** Mock builds (screens, tests): the indicators and the speed. */
+        @JvmField var debugTurn: Int? = null
+        @JvmField var debugSpeed: Float? = null
         /** Debug builds: `am broadcast -a app.mg4dash.debug.PLUG --es mode charge|v2l|off --ef kw 11`. */
         const val DEBUG_PLUG = "app.mg4dash.debug.PLUG"
         @JvmField var debugMode: PlugMode? = null

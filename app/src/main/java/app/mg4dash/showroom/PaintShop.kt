@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -42,7 +43,8 @@ object PaintShop {
 
     private const val DIR = "showroom/"
     private const val WREF = .8f
-    private const val SATIN_MATTE = .4f   // satin = 40 % matte, 60 % metallic
+    /** Satin: 75 % matte, 25 % metallic (Marc 08/12, Hunter Green on photos: metallic but matt, no sharp reflection; was 40 %). */
+    internal var SATIN_MATTE = .75f
 
     /** sRGB byte → linear. */
     internal val LUT = FloatArray(256) { i -> val c = i / 255f; if (c <= .04045f) c / 12.92f else ((c + .055f) / 1.055f).pow(2.4f) }
@@ -93,7 +95,10 @@ object PaintShop {
     }
     private val lock = Mutex()
 
-    private fun key(c: Config, scale: Float) = listOf(c.view, scale, c.body, c.paint.id, c.livery.id, if (c.roof) 1 else 0, c.wheel?.id ?: "", if (c.trim) 1 else 0).joinToString("|")
+    /** Everything painted or mixed forgotten (tests comparing finishes). */
+    internal fun forget() { packs.clear(); cache.evictAll() }
+
+    private fun key(c: Config, scale: Float) = listOf(c.view, scale, c.body, c.paint.id, c.paint.hex, c.paint.finish, c.paint.veil, c.paint.linear.joinToString(","), c.livery.id, if (c.roof) 1 else 0, c.wheel?.id ?: "", if (c.trim) 1 else 0).joinToString("|")
 
     /** Already painted: at once, else null. */
     fun cached(c: Config, scale: Float): Bitmap? = cache.get(key(c, scale))
@@ -314,7 +319,7 @@ object PaintShop {
         val KS = if (roofOn) needFinish(ctx, p, cfg.view, cfg.body, Finish.SOLID).second else null
         val out = IntArray(p.w * p.h)
         val cr = cfg.paint.linear[0]; val cg = cfg.paint.linear[1]; val cb = cfg.paint.linear[2]
-        val pfx = cfg.paint.fx; val lfx = cfg.livery.fx
+        val pfx = cfg.paint.fx; val lfx = cfg.livery.fx; val veil = cfg.paint.veil
         if (pfx != null || lfx != null) {
             needPos(ctx, p, cfg.view, cfg.body); needDecals(ctx, cfg.livery.decals)
             shaded(p, m, cfg, scale, a, W, K, R, KS, out)
@@ -325,6 +330,7 @@ object PaintShop {
             var r = channel((k shr 16) and 0xFF, (w shr 16) and 0xFF, cr)
             var g = channel((k shr 8) and 0xFF, (w shr 8) and 0xFF, cg)
             var b = channel(k and 0xFF, w and 0xFF, cb)
+            if (veil > 0f) { r -= min(LUT[(k shr 16) and 0xFF], veil); g -= min(LUT[(k shr 8) and 0xFF], veil); b -= min(LUT[k and 0xFF], veil) }
             if (R != null && KS != null) {
                 val t = (R[i].toInt() and 0xFF) / 255f
                 if (t > 0f) {

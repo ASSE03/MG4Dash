@@ -73,7 +73,7 @@ class LauncherApp : Application() {
 
     private fun maintenanceStep(step: String) { when (step) {
         "home" -> { app.mg4dash.system.HomeSwitcher.init(this); app.mg4dash.system.HomeSwitcher.ensureHome(this, "start, maintenance") }
-        "fog overlay off" -> app.mg4dash.system.FogOverlay.start(this)
+        "fog overlay off" -> app.mg4dash.system.FogOverlay.start(this, "start, maintenance")
         "gesture" -> { app.mg4dash.ui.ShortcutsPanel.init(this); app.mg4dash.ui.ShortcutsPanel.GlobalStrip.update(this) }
         "rescue" -> { app.mg4dash.system.Rescue.start(this); app.mg4dash.system.Rescue.alive(this) }
         // Radio Dash kept off for the whole maintenance (the car switched off halfway included)
@@ -95,6 +95,9 @@ class LauncherApp : Application() {
     private fun crashTest() {
         val mode = BuildConfig.CRASH_TEST
         if (mode.isEmpty()) return
+        // #193 trials: "native" a native crash at each start (SIGSEGV); "freeze" and "freezestart" are home's (MainActivity)
+        if (mode == "native") { Log.e("CrashTest", "native crash"); android.os.Process.sendSignal(android.os.Process.myPid(), 11) }
+        if (mode == "freeze" || mode == "freezestart" || mode == "freezeboot") return
         if (mode == "once") {
             val updated = try { packageManager.getPackageInfo(packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }
             val done = try { android.provider.Settings.Global.getString(contentResolver, "mg4dash_rescue_recompiled") } catch (_: Exception) { null }
@@ -115,6 +118,8 @@ class LauncherApp : Application() {
     private fun startAll() {
         if (started) return
         started = true
+        // The log's setting, readable once unlocked: official releases write errors only unless it is on (06/12)
+        Log.diskErrorsOnly = !app.mg4dash.system.Prefs(this).logFull
         // MG4Dash's own language when one is chosen (29/11): services, toasts and cards drawn with this context
         app.mg4dash.system.AppLanguage.applyToApp(this)
         installCrashGuard()
@@ -150,6 +155,8 @@ class LauncherApp : Application() {
         app.mg4dash.system.FogOverlay.start(this)
         // The steering wheel's climate popup on black, its bottom line about the centre button (30/11)
         app.mg4dash.system.HvacPopupOverlay.start(this)
+        // MG4Link told while the driver is away under Keep climate on (MG4Link #98)
+        app.mg4dash.climate.ClimateHold.publish(this)
         app.mg4dash.ui.ShortcutsPanel.init(this)
         app.mg4dash.ui.ShortcutsPanel.GlobalStrip.update(this)
         // Brightness (automatic and its shift) put back as it was: the car resets it at each start (15/11)
@@ -176,6 +183,13 @@ class LauncherApp : Application() {
         Thread { Log.i("Bars", "over other apps: ${app.mg4dash.ui.Fullscreen.overlayApps(this)}") }.start()
         // Separate safety net (MG4Dash Rescue): sign of life, and its installation if needed
         app.mg4dash.system.Rescue.start(this)
+        // A blocked main thread writes its stack once (#193 review: the next freeze tells its cause)
+        app.mg4dash.system.MainWatch.start(this)
+        // 08/12: the rescue holds a token of this process while MG4Dash is the home (its death checked at once)
+        Thread {
+            val word = try { android.provider.Settings.Global.getString(contentResolver, app.mg4dash.system.HomeSwitcher.KEY_HOME) } catch (_: Exception) { null }
+            app.mg4dash.system.RescueLink.sync(this, word)
+        }.start()
         // Consumption map removed (1/11): file and accelerometer settings deleted
         java.io.File(filesDir, "consumption_map.json").takeIf { it.exists() }?.let { it.delete(); Log.i("App", "old consumption map deleted") }
         java.io.File(applicationInfo.dataDir, "shared_prefs/accel_cal.xml").takeIf { it.exists() }?.delete()
@@ -228,9 +242,9 @@ class LauncherApp : Application() {
         app.mg4dash.ui.Themes.publish(this)
         app.mg4dash.system.DataUsage.publishWifiOnly(this)
         startThemeWatch()
-        // MG4Dash Rescue's sign of life: everything started, its code loads (home's first frame gives it too, for a
-        // start hidden behind another app it is this one)
-        app.mg4dash.system.Rescue.alive(this)
+        // MG4Dash Rescue's sign of life: home's first frame gives it; a start hidden behind another app gives it a little
+        // later (#193: given here, at the end of the start, a home that never showed or froze looked fine to the rescue)
+        app.mg4dash.system.Rescue.aliveIfHidden(this)
     }
 
     /**
@@ -298,7 +312,7 @@ class LauncherApp : Application() {
                 val prefs = Prefs(app)
                 if (fallsBack(recent.size, prefs.valetMode, prefs.valetAuto) && !BuildConfig.MOCK) {   // Fork ASSE03 : jamais dans l'émulateur
                     sp.edit().putString("times", "").putBoolean("fell_back", true).commit()
-                    HomeSwitcher.switchToStock(app, auto = true)
+                    fallBack(app)
                 }
             } catch (_: Throwable) {
                 // Never hide the original crash.
@@ -308,6 +322,15 @@ class LauncherApp : Application() {
     }
 
     companion object {
+        /**
+         * The crash guard's way out: SAIC home, then the radio changes it asked done before the process dies of its
+         * crash (#193 review: 5 s at most).
+         */
+        internal fun fallBack(app: android.content.Context) {
+            HomeSwitcher.switchToStock(app, auto = true)
+            HomeSwitcher.awaitRadios(5_000)
+        }
+
         /**
          * All a start in maintenance mode runs (06/12, Marc: MG4Dash acts on nothing and records nothing there): the way
          * out (SAIC home known, the three-finger gesture), the rescue app, and what takes back MG4Dash's own changes.

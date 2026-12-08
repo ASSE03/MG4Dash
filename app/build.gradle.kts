@@ -1,6 +1,5 @@
 ﻿plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -13,10 +12,15 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 33906
-        versionName = "1.9.0-fork.6"
+        versionCode = 34101
+        versionName = "1.9.1-beta2-fork.1"
+        // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
+        // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
+        if (System.getenv("CI") == null) versionNameSuffix = "-dev"
         // Safety net trials only (never published): -PcrashTest=once|always builds a MG4Dash whose code "does not load"
-        // at start (once: until MG4Dash Rescue has recompiled this install; always: every time). Empty otherwise.
+        // at start (once: until MG4Dash Rescue has recompiled this install; always: every time); native: a native crash
+        // at each start; freezestart: home's main thread blocked before its first frame (freezeboot: only within 5 min of boot); freeze: blocked a minute after
+        // it (#193). Empty otherwise.
         buildConfigField("String", "CRASH_TEST", "\"${project.findProperty("crashTest") ?: ""}\"")
     }
 
@@ -57,9 +61,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -67,7 +68,7 @@ android {
         unitTests.all {
             it.maxHeapSize = "2g"
             // The suite keeps memory from test to test: 2 GB filled up around the S/T classes and the GC thrashed (29/11)
-            it.setForkEvery(80)
+            it.forkEvery = 80L
             // Screens rendered to images (category Screenshot): apart, slow (-Pscreenshots: them only; -PallTests: everything)
             it.useJUnit {
                 when {
@@ -86,7 +87,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
@@ -96,7 +97,7 @@ dependencies {
     implementation("org.conscrypt:conscrypt-android:2.10.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.6.1")
 }
 
@@ -108,3 +109,9 @@ tasks.configureEach {
 }
 
 apply(from = rootProject.file("gradle/robolectric-offline.gradle.kts"))
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}

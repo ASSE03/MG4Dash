@@ -14,4 +14,6 @@ object Fork {
      * depuis le fork, le téléphone perdait son appairage avec la voiture, et le portage SWI68 ne le faisait pas.
      */
     const val BT_MUSIC_AFTER_PROJECTION = false
+    /** Au démarrage, la radio passe en DAB si la voiture la relance en FM ou AM (radiopage.DabAtStart). */
+    const val DAB_AT_START = true
 }

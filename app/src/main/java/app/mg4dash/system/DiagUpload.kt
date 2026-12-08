@@ -25,7 +25,7 @@ object DiagUpload {
             .append(android.os.Build.DISPLAY).append('\n')
         sb.append("firmware = ${Firmware.version} (${Firmware.gen.name})\n")
         sb.append("MG4Link = ${ver("com.allgo.app.androidauto")}\n")
-        sb.append("touche retour = ${Prefs(context).backKeyMode} · Wi-Fi auto = ${Prefs(context).wifiAuto}\n")
+        sb.append("touche retour = ${Prefs(context).backKeyMode} · Wi-Fi auto = ${Prefs(context).wifiAuto} · DAB au démarrage = ${app.mg4dash.radiopage.DabAtStart.status}\n")
         try {
             val logs = Log.folder(context)
             val crash = Log.crashFolder(logs).listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }

@@ -709,6 +709,8 @@ object MediaHub {
                 }
             }
             if (s.done) Log.i(TAG, "startup sequence over: ${s.endedBy} (source ${s.target})")
+            // Fork ASSE03 : la radio démarre en DAB plutôt qu'en FM
+            if (s.done) appContext?.let { app.mg4dash.radiopage.DabAtStart.startupOver(it, s.target) }
         } finally { stepping = false }
     }
 

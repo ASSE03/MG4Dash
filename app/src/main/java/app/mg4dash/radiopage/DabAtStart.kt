@@ -18,21 +18,29 @@ object DabAtStart {
     @Volatile private var done = false
     @Volatile var status = "—"; private set
 
-    fun startupOver(context: Context, source: String?) {
+    /** [early] : appelé dès que la séquence de démarrage passe sur la radio (fork.6 : FM entendue 7 s sinon). */
+    fun startupOver(context: Context, source: String?, early: Boolean = false) {
         if (done || !Fork.DAB_AT_START || BuildConfig.MOCK) return
+        if (early && source != Saic68Media.KEY_RADIO) return
         done = true
         if (source != Saic68Media.KEY_RADIO) { status = "démarrage sur $source : rien à faire"; return }
         val ctx = context.applicationContext
         Thread {
-            try { run(ctx) } catch (e: Throwable) { status = "erreur ${e.javaClass.simpleName}: ${e.message}"; Log.w(TAG, status) }
+            try { run(ctx, early) } catch (e: Throwable) { status = "erreur ${e.javaClass.simpleName}: ${e.message}"; Log.w(TAG, status) }
         }.start()
     }
 
-    private fun run(ctx: Context) {
+    private fun run(ctx: Context, early: Boolean) {
         Saic68Media.start(ctx)
         var tries = 0
         while (Saic68Media.radioBinder() == null && tries++ < 20) Thread.sleep(1_000)
         if (Saic68Media.radioBinder() == null) { status = "service radio non connecté"; Log.w(TAG, status); return }
+        if (early) {
+            // La voiture d'abord sur la radio (elle y reprend sa dernière station), puis la station DAB par-dessus
+            tries = 0
+            while (MediaHub.currentSource()?.startsWith(Saic68Media.KEY_RADIO) != true && tries++ < 30) Thread.sleep(200)
+            Thread.sleep(500)
+        }
         Saic68Media.read(Saic68Media.KEY_RADIO)   // met à jour la station en cours
         val cur = Saic68Media.currentStation()
         if (cur?.first == SaicRadio.DAB) { status = "la radio démarre déjà en DAB"; Log.i(TAG, status); return }
@@ -45,6 +53,15 @@ object DabAtStart {
         val ok = SaicRadio.tune(st)
         status = "radio en ${if (cur?.first == SaicRadio.FM) "FM" else "bande ${cur?.first}"} → DAB (${st.label}) : ${if (ok) "réglée" else "refusé"}"
         Log.i(TAG, status)
-        if (ok) android.os.Handler(android.os.Looper.getMainLooper()).post { MediaHub.select(Saic68Media.KEY_RADIO) }
+        if (!ok) return
+        if (!early) { android.os.Handler(android.os.Looper.getMainLooper()).post { MediaHub.select(Saic68Media.KEY_RADIO) }; return }
+        // Tôt : la voiture peut encore remettre sa station FM juste après ; vérifié une fois 2 s plus tard
+        Thread.sleep(2_000)
+        Saic68Media.read(Saic68Media.KEY_RADIO)
+        if (Saic68Media.currentStation()?.first != SaicRadio.DAB) {
+            val again = SaicRadio.tune(st)
+            status += " · repassée en DAB : ${if (again) "oui" else "refusé"}"
+            Log.i(TAG, status)
+        }
     }
 }

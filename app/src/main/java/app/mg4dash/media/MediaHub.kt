@@ -693,6 +693,8 @@ object MediaHub {
                         silence = PauseSilence(up, app.mg4dash.sound.SoundTrigger.SILENCE_MAX_MS)
                     }
                     seqSwitch(a.pkg)
+                    // Fork ASSE03 : la radio passée en DAB dès qu'elle est choisie, pas à la fin de la séquence
+                    if (a.pkg == RADIO) appContext?.let { app.mg4dash.radiopage.DabAtStart.startupOver(it, RADIO, early = true) }
                 }
                 StartupSequence.Action.Play -> setPlaying(true, "startup")
                 StartupSequence.Action.Pause -> {

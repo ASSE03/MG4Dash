@@ -447,7 +447,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // The contract's cards: their place, in one common shape
         homeCards.forEach { (c, h) -> frameOf(c)?.slot?.size?.let { h.place(app.mg4dash.cards.CardPlace(it)) } }
         // The alerter works while its card is in a place, shown or not (its alerts go over Android Auto)
-        if (frameOf(Card.RADAR) != null) app.mg4dash.radar.RadarRepo.start(this) else app.mg4dash.radar.RadarRepo.stop()
+        // Fork ASSE03 (09/12) : la limitation du module de l'écran conducteur vient de l'avertisseur : lancé pour lui
+        // aussi sans la carte, mais alors sans ses alertes
+        val radarCard = frameOf(Card.RADAR) != null
+        val forCluster = !BuildConfig.MOCK && prefs.clusterModule
+        if (radarCard || forCluster) app.mg4dash.radar.RadarRepo.start(this, alerts = radarCard) else app.mg4dash.radar.RadarRepo.stop()
         applyMapButtons()
         placeMapInfo()
         applyFog()

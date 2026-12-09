@@ -175,8 +175,9 @@ object RadarRepo {
     val running: Boolean get() = job != null
 
     /** Starts following the car (the card placed); no effect when already running. */
-    fun start(context: Context) {
-        if (job != null) return
+    fun start(context: Context, alerts: Boolean = true) {
+        // Fork ASSE03 : lancé aussi pour la seule limitation du module de l'écran conducteur, sans les alertes
+        if (job != null) { if (alerts) RadarAlert.start(context.applicationContext) else RadarAlert.stop(); return }
         ctx = context.applicationContext
         Log.i(TAG, "alerter on")
         cacheSize(ctx!!)   // counted once in the background, ready for its window
@@ -193,7 +194,7 @@ object RadarRepo {
             movedAt = android.os.SystemClock.elapsedRealtime()
             speedWorker.removeCallbacks(speedTick); speedWorker.post(speedTick)
         }
-        RadarAlert.start(context.applicationContext)
+        if (alerts) RadarAlert.start(context.applicationContext)
     }
 
     fun stop() {

@@ -167,7 +167,7 @@ object Saic68Media {
     }
 
     /** État de la source donnée (lecture binder synchrone : à appeler hors du fil principal). */
-    fun read(key: String): Snapshot? = when (key) {
+    @Synchronized fun read(key: String): Snapshot? = when (key) {
         KEY_USB -> b("usb")?.let { u ->
             val a = safe("usb.morceau") { call(u, USB, USB_CURRENT) { readAudio(it) } }
             val playing = safe("usb.lecture") { call(u, USB, USB_IS_PLAYING) { it.readInt() != 0 } } ?: false

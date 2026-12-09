@@ -1,7 +1,7 @@
 # MG4Dash — fork ASSE03
 
 MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash) (qui gère SWI68), avec les réglages repris du portage
-SWI68 d'ASSE03. Version actuelle : **1.9.1-beta2-fork.2** (basée sur MG4Dash 1.9.1-beta2).
+SWI68 d'ASSE03. Version actuelle : **1.9.1-beta2-fork.3** (basée sur MG4Dash 1.9.1-beta2).
 
 ## Installer
 
@@ -45,6 +45,7 @@ le fork). Version : celle de Skittle suivie de `-fork.N`. Seules les 5 dernière
 - **Recherche de contact** : le clavier se referme avec « Rechercher » / OK, en touchant un contact ou en faisant défiler la liste.
 - **Bluetooth** : MG4Dash ne redemande plus la musique Bluetooth au téléphone à la fin d'Android Auto (essai : appairage perdu).
 - **Radio DAB au démarrage** : avec la source de démarrage « Radio », MG4Dash prend la radio même si la voiture reprend Android Auto, et passe en DAB (dernière station de la page Radio, sinon 1er favori DAB).
+- **Radio sur l'accueil** : nom, texte et logo de la station dans la carte média (et le module de l'écran conducteur), lus comme la page Radio.
 - **Journal** (page Énergie › JOURNAL) : recharges (kWh, coût, lieux) et trajets.
 - **Menu de raccourcis** (glisser depuis le haut) : petites tuiles Bluetooth et Wi-Fi (téléphone ou réseau connecté) et
   Diagnostic (envoi immédiat).

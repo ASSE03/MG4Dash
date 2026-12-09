@@ -1682,7 +1682,10 @@ object MediaHub {
             radioText = if (analog) rdsText else "",
             androidAuto = androidAutoAvailable(),
             androidAutoSpeaking = androidAutoSpeaking,
-        )
+        ).let { n ->
+            // Fork ASSE03 : nom et logo de la station pour la radio (session SAIC réduite à « RADIO DAB »)
+            if (c.packageName == RADIO && !BuildConfig.MOCK) app.mg4dash.radiopage.RadioNow.apply(appContext, n, analog) { main.post { publish() } } else n
+        }
         _now.value = np
         // CarPlay (#94): what its session really gives, to tell a car limit from a reading problem
         if (carPlay && isAndroidAuto(c.packageName)) {

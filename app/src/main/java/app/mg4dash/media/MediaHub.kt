@@ -1834,7 +1834,10 @@ object MediaHub {
             playing = st?.playing == true,
             androidAuto = androidAutoAvailable(),
             androidAutoSpeaking = androidAutoSpeaking,
-        )
+        ).let { n ->
+            // Fork ASSE03 : nom et logo de la station (le service radio SAIC ne donne pas le nom DAB)
+            if (BuildConfig.MOCK) n else app.mg4dash.radiopage.RadioNow.apply(appContext, n, st?.band != SaicRadio.BAND_DAB) { main.post { if (radioShown) publishRadio() } }
+        }
     }
 
     /** USB of old SDK firmwares (#80). */

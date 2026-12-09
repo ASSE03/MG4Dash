@@ -31,7 +31,7 @@ object RadioNow {
                 } finally { readAt = SystemClock.uptimeMillis(); busy = false }
             }.start()
         }
-        val s = snap?.takeIf { now - readAt < 20_000 } ?: return np
+        val s = snap ?: return np
         val named = s.title.isNotBlank() && s.title != "Radio"
         return np.copy(
             // FM / AM : le nom RDS de la session est gardé s'il y en a un ; DAB : le nom lu au service radio

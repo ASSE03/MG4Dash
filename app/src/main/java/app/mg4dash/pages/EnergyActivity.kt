@@ -222,14 +222,20 @@ class EnergyActivity : PageActivity() {
             lHead.addView(limitNote)
             lim.addView(lHead, kit.lp(-1, -2))
             val limits = listOf(50, 60, 70, 80, 90, 100)
-            val (lRow, lSet) = kit.segmented(limits.map { "$it\u00A0%" }) { i ->   // Fork ASSE03 : « 100 % » sur une ligne
+            val (lRow, lSet) = kit.segmented(limits.map { if (it == 100) "100%" else "$it\u00A0%" }) { i ->   // Fork ASSE03 : « 100 % » sur une ligne
                 ChargeGuard.setLimit(this, limits[i]); refreshProps()
             }
             setLimit = lSet
             fitChips(lRow)
             // Fork ASSE03 (08/12) : « 100 % » passait encore sur deux lignes (bouton trop étroit) : une seule ligne,
             // le texte rétrécit plutôt que de se couper
-            lRow.children().forEach { v -> (v as TextView).setPadding(kit.dp(6), kit.dp(3), kit.dp(6), kit.dp(3)); app.mg4dash.ui.FitText.apply(v, 20f, 12f, lines = 1) }
+            // 09/12 : le plancher de taille de la page l'empêchait de rétrécir (« 100… ») : le bouton 100 est un peu plus
+            // large que les autres et « 100% » sans espace
+            lRow.children().forEachIndexed { i, v ->
+                (v as TextView).setPadding(kit.dp(2), kit.dp(3), kit.dp(2), kit.dp(3))
+                app.mg4dash.ui.FitText.apply(v, 20f, 12f, lines = 1)
+                if (i == limits.lastIndex) (v.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { it.weight = 1.35f; v.layoutParams = it }
+            }
             lim.addView(lRow, kit.lp(-1, -2, t = 6))
             chips.addView(lim, kit.lp(0, -2, 1.25f, r = 18))
         }

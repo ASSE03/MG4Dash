@@ -1,6 +1,5 @@
 package app.mg4dash.brightness
 
-import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.log10
@@ -92,5 +91,4 @@ object LightEstimator {
     /** The light on the curves' scale: log10 of the lux, 0 (1 lux) to 5 (100 000 lux). */
     fun level(lux: Double): Double = log10(lux.coerceIn(1.0, 100_000.0))
 
-    @Suppress("unused") private const val TAU = 2 * PI
 }

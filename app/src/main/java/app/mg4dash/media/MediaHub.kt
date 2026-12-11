@@ -149,8 +149,26 @@ object MediaHub {
     /** The car's source before it went to USB: shown instead while the startup sound plays with no stick (#36). */
     @Volatile private var sourceBeforeUsb: String? = null
 
-    /** Source chosen by hand on the card (RADIO / USB-BT chips), until the car changes source. */
-    @Volatile private var pinnedPkg: String? = null
+    /**
+     * Source chosen by hand on the card (RADIO / USB-BT chips, a wheel key's app), until the car changes source; on a
+     * car that tells its source changes, at most [PIN_CONFIRM_MS] without the car confirming it (C3: a choice the car
+     * refused or never answered no longer shows a source that is not playing).
+     */
+    private var pinnedPkg: String?
+        get() = pin?.let { (pkg, at) -> pinShown(pkg, at, sourcePkg, android.os.SystemClock.uptimeMillis(), sourceTold) }
+        set(v) {
+            pin = v?.let { it to android.os.SystemClock.uptimeMillis() }
+            // The card shows the car's source again once the window is over without its answer
+            if (v != null && sourceTold) main.postDelayed({ reevaluate() }, PIN_CONFIRM_MS + 50)
+        }
+    @Volatile private var pin: Pair<String, Long>? = null
+    /** The car tells its source changes (registerAudioSourceChange): without it the pin is all the card has. */
+    @Volatile private var sourceTold = false
+    internal const val PIN_CONFIRM_MS = 6_000L
+
+    /** The pin [pkg] made at [at], shown at [now]: until the car confirms it or the window ends (then its [source] counts). */
+    internal fun pinShown(pkg: String, at: Long, source: String?, now: Long, sourceTold: Boolean): String? =
+        pkg.takeIf { !sourceTold || source == pkg || now - at < PIN_CONFIRM_MS }
 
     /**
      * The car also announces Android Auto as the source when only GPS guidance speaks over
@@ -180,6 +198,7 @@ object MediaHub {
         userAction("source $pkg picked")
         remember(pkg); autoTarget = null
         pinnedPkg = pkg
+        fixedLost(null, null)
         main.post { reevaluate() }
     }
 
@@ -280,8 +299,22 @@ object MediaHub {
             // voiture vide et la voiture la relançait d'elle-même à son réveil suivant (chauffage à distance)
             val leaving = isAndroidAuto(cur) && (try { app.mg4dash.car.ReadyState.ready() == false || app.mg4dash.car.ReadyState.inPark() == true } catch (_: Exception) { false })
             if (leaving) Log.i(TAG, "$cur gone while leaving the car (out of READY or in P): replaced without playing")
-            replacement(order, cur, avail, carPlay)?.let { autoSwitch(it, "$cur gone", play = playingState() && !leaving) }
+            replacement(order, cur, avail, carPlay)?.let {
+                // The fixed source lost (#199): it comes back when it is there again
+                if (mode >= 2 && cur == order.first()) fixedLost(cur, it)
+                autoSwitch(it, "$cur gone", play = playingState() && !leaving)
+            }
             return
+        }
+        // The fixed source lost, or late at startup, and replaced without the driver: back to it once there again (#199)
+        val shown = pinnedPkg ?: cur
+        if (fixedLost != null && shown != fixedReplacedBy) fixedLost(null, null)
+        val lost = fixedLost
+        if (lost != null && fixedSourceBack(mode, order.first(), lost, fixedReplacedBy, shown, stable(lost),
+                btBackAllowed(projecting, now, projectionSeenAt))) {
+            Log.i(TAG, "$lost back: the fixed source, replaced by $shown without the driver")
+            fixedLost(null, null)
+            autoSwitch(lost, "$lost back, the fixed source", play = playingState()); return
         }
         // As the car, or a fixed source: chosen once at startup (the sequence), then only replaced when lost
         if (mode >= 1) return
@@ -293,6 +326,26 @@ object MediaHub {
         // A better-ranked source back (the phone over Bluetooth…): it takes over in the current state, paused stays paused
         betterSource(order, cur) { stable(it) && !(it == BT && !btBackAllowed(projecting, now, projectionSeenAt)) }?.let { autoSwitch(it, "$it back", play = playingState()) }
     }
+
+    /** The fixed source replaced without the driver (#199), and its replacement; null: none, or the driver chose since. */
+    @Volatile private var fixedLost: String? = null
+    @Volatile private var fixedReplacedBy: String? = null
+    private fun fixedLost(lost: String?, by: String?) {
+        if (lost != null) Log.i(TAG, "fixed source $lost replaced by $by: it comes back when it is there again")
+        fixedLost = lost; fixedReplacedBy = by
+    }
+
+    /**
+     * #199: a fixed source ([mode] 2 and above) lost, or not there in time at startup, comes back once there again for
+     * 5 s ([lostStable]), while the card still shows the source that replaced it. A source the driver picked since
+     * clears [lost] (Android Auto reconnecting after the car was left: the card stayed on the radio). A fixed Bluetooth
+     * source waits while the phone projects, or projected a short while ago ([btAllowed], [btBackAllowed]: its media app
+     * then paused Android Auto's music, 26/11).
+     */
+    internal fun fixedSourceBack(mode: Int, target: String, lost: String?, replacedBy: String?, shown: String?, lostStable: Boolean,
+                                 btAllowed: Boolean = true): Boolean =
+        mode >= 2 && lost != null && lost == target && replacedBy != null && shown == replacedBy && lostStable &&
+            !(lost == BT && !btAllowed)
 
     /** How long a source must be gone before it is replaced: 1 s, Android Auto 15 s (it reconnects by itself). */
     internal fun goneAfter(pkg: String, androidAuto: Boolean): Long = if (androidAuto) AA_GONE_MS else 1_000L
@@ -374,9 +427,13 @@ object MediaHub {
         null
     }
 
-    /** The source replacing [cur], lost: the first of [order] there, never CarPlay. */
+    /**
+     * The source replacing [cur], lost: the first of [order] there that MG4Dash can make the car's source (radio,
+     * Bluetooth, USB, wired Android Auto by its play key), never CarPlay. An app of the history cannot: the wheel's
+     * buttons would stay on a dead source.
+     */
     internal fun replacement(order: List<String>, cur: String, avail: List<String>, carPlay: Boolean): String? =
-        order.firstOrNull { it != cur && it in avail && !(it == AA_MBS && carPlay) }
+        order.firstOrNull { it != cur && it in avail && (it in CAR_SOURCES || it == AA_MBS && !carPlay) }
 
     /**
      * Automatic: a source ranked better than [cur] in [order] and [ready] (there for 5 s) takes over. A current
@@ -455,10 +512,12 @@ object MediaHub {
     } catch (e: Throwable) { Log.w(TAG, "$pkg players unreadable: ${(e.cause ?: e).message}"); true }
 
     /** Replacement sources according to the setting: automatic = history of choices, then the radio. */
-    private fun fallbackOrder(mode: Int, p: app.mg4dash.system.Prefs) = when (mode) {
-        0 -> (p.sourceHistory + RADIO).distinct()
-        1 -> listOf(RADIO)
-        else -> listOf(listOf(RADIO, "com.android.bluetooth", "com.saicmotor.media", AA_MBS)[mode - 2], RADIO).distinct()
+    private fun fallbackOrder(mode: Int, p: app.mg4dash.system.Prefs) = when (StartSource.of(mode)) {
+        StartSource.AUTO -> (p.sourceHistory + RADIO).distinct()
+        StartSource.CAR, StartSource.RADIO -> listOf(RADIO)
+        StartSource.BT -> listOf("com.android.bluetooth", RADIO)
+        StartSource.USB -> listOf("com.saicmotor.media", RADIO)
+        StartSource.PROJECTION -> listOf(AA_MBS, RADIO)
     }
 
     private const val BT = "com.android.bluetooth"
@@ -525,8 +584,10 @@ object MediaHub {
         userAction("Android Auto button")
         val p = prefs() ?: return@post
         if (sourcePkg != pkg && current?.packageName != pkg) return@post
+        // The driver cut it: not a fixed source to bring back (#199)
+        fixedLost(null, null)
         val avail = availableSources()
-        fallbackOrder(p.startSource, p).firstOrNull { it != pkg && it in avail && !(it == AA_MBS && carPlay) }
+        replacement(fallbackOrder(p.startSource, p), pkg, avail, carPlay)
             ?.let { autoSwitch(it, "$pkg cut", play = playingState()) }
     }
 
@@ -635,6 +696,8 @@ object MediaHub {
             1 -> StartupSequence.Mode.Car
             else -> StartupSequence.Mode.Fixed(fallbackOrder(p.startSource, p).first())
         }
+        // A new start: nothing of the driver's yet (an action of an earlier start would end this one at once)
+        userAt = null
         seq = StartupSequence(mode, want, RADIO)
         // Read here: MG4Dash starts before its home screen triggers the sound, which would not be "expected" yet
         soundConfigured = appContext?.let { app.mg4dash.sound.SoundTrigger.bootSoundConfigured(it) } == true
@@ -684,7 +747,8 @@ object MediaHub {
                 carSource = effectiveSource(),
                 projectionLast = projectionLastAtStart,
                 playing = _now.value.available && realPlaying() && !phoneDecides(shown) && !phoneDecides(sourcePkg),
-                userAt = userAt?.let { it - seqT0 },
+                // Before the arming (READY first, the driver's action waiting on the main thread): at its start
+                userAt = userAt?.let { maxOf(0L, it - seqT0) },
                 phoneDecides = { phoneDecides(it) || handlesWheelKeys(sourcePkg) },
             )
             for (a in s.step(input)) when (a) {
@@ -697,6 +761,8 @@ object MediaHub {
                     seqSwitch(a.pkg)
                     // Fork ASSE03 : la radio passée en DAB dès qu'elle est choisie, pas à la fin de la séquence
                     if (a.pkg == RADIO) appContext?.let { app.mg4dash.radiopage.DabAtStart.startupOver(it, RADIO, early = true) }
+                    // The fixed source not there in time (a wireless phone slow to connect): it comes back later (#199)
+                    s.fixedTarget?.takeIf { it != a.pkg && a.pkg in CAR_SOURCES }?.let { fixedLost(it, a.pkg) }
                 }
                 StartupSequence.Action.Play -> setPlaying(true, "startup")
                 StartupSequence.Action.Pause -> {
@@ -881,8 +947,6 @@ object MediaHub {
         return st != PlaybackState.STATE_NONE || c.metadata != null || sourcePkg == AA_MBS
     }
 
-    fun selectAndroidAuto() = select(AA_MBS)
-
     /**
      * Player of another app shown (DiAuto…): the car has no source for it, and the
      * steering wheel buttons go to AllGo's Android Auto; MG4Dash passes them on to it.
@@ -901,17 +965,12 @@ object MediaHub {
     // and acts on the last car source (often the radio), which takes the sound back: left / right make it
     // change station, up / down (volume) restart it if paused. The app is noted at the
     // press to put it back at once (see watchAudioSource).
-    @Volatile private var wheelFrom: String? = null
-    @Volatile private var wheelAt = 0L
-    /** true / false: next / previous (station to restore); null: volume (nothing to restore). */
-    @Volatile private var wheelForward: Boolean? = null
-    /** The wheel's play / pause (#36): the app given back its source is toggled, not just resumed. */
-    @Volatile private var wheelPlayPause = false
+    // forward: next / previous (station to restore), null for volume; playPause (#36): the app given back its source
+    // is toggled, not just resumed; playing (#98): given back its source, it plays again
+    private val wheel = WheelLatch()
 
     /** App given back its source after a wheel button, and when: a second press soon after, while the radio still had it, went to the radio (#98). */
     @Volatile private var wheelBack: String? = null
-    /** The app was playing at the press: given back its source, it plays again (#98). */
-    @Volatile private var wheelPlaying = false
     @Volatile private var wheelBackAt = 0L
     private fun recentBack() = wheelBack?.takeIf { android.os.SystemClock.uptimeMillis() - wheelBackAt < 3_000 }
 
@@ -946,33 +1005,34 @@ object MediaHub {
         val app = current?.packageName?.takeIf { otherAppShown() } ?: recentBack() ?: return
         // DiAuto reads play / pause itself: passed on, it would pause and restart at once
         if (playPause && handlesWheelKeys(app)) return
-        wheelPlayPause = playPause
-        wheelFrom = app
-        if (current?.packageName == app) wheelPlaying = current?.let { isPlaying(it) } == true
+        // The app's state at the press; a press on another app keeps what the last one read
+        var playing = if (current?.packageName == app) current?.let { isPlaying(it) } == true else lastWheelPlaying
         // Paused by the wheel and not played since: its player may still say "playing" for a moment,
         // which made the next press pause it again instead of playing (#36, two presses to resume)
         // A "playing" seen long after that pause is real (played again from the page itself)
         val sincePause = android.os.SystemClock.uptimeMillis() - wheelPausedAt
-        if (wheelPlaying && sincePause > WHEEL_PAUSE_STICKS_MS) wheelPausedPkg = null
-        wheelPlaying = wheelPlayingAtPress(wheelPlaying, playPause, wheelPausedPkg == app, sincePause)
-        wheelAt = android.os.SystemClock.uptimeMillis()
-        wheelForward = forward
+        if (playing && sincePause > WHEEL_PAUSE_STICKS_MS) wheelPausedPkg = null
+        playing = wheelPlayingAtPress(playing, playPause, wheelPausedPkg == app, sincePause)
+        lastWheelPlaying = playing
+        // Published whole: the source callback (binder thread) reads one press, never parts of two (C4)
+        val press = WheelLatch.Press(app, android.os.SystemClock.uptimeMillis(), forward, playPause, playing)
+        wheel.press(press)
         // The card stays on the app during the brief passage through the radio
-        pinnedPkg = wheelFrom
+        pinnedPkg = app
         if (playPause) {
             // The radio does not always take the source at this key (paused by us, it may only toggle):
-            // nothing to give back then, so the app is toggled directly
-            val at = wheelAt; val wasPlaying = wheelPlaying
+            // nothing to give back then, so the app is toggled directly; never as well as given back
             main.postDelayed({
-                if (wheelFrom != app || wheelAt != at) return@postDelayed
-                wheelFrom = null
+                if (!wheel.takeFallback(press)) return@postDelayed
                 Log.i(TAG, "wheel play / pause: the radio did not take the source, $app toggled directly")
-                if (wasPlaying) pauseApp(app) else playApp(app)
+                if (press.playing) pauseApp(app) else playApp(app)
             }, WHEEL_PLAY_PAUSE_FALLBACK_MS)
         }
     }
 
     private const val WHEEL_PLAY_PAUSE_FALLBACK_MS = 800L
+    /** What the last press read of its app (a press on an app not shown keeps it). */
+    @Volatile private var lastWheelPlaying = false
     /** App paused by the wheel's play / pause, until it plays again (#36). */
     @Volatile private var wheelPausedPkg: String? = null
     @Volatile private var wheelPausedAt = 0L
@@ -989,7 +1049,7 @@ object MediaHub {
      * between). DiAuto only reads the wheel's play / pause, not left / right. false = no other app.
      */
     fun wheelReleased(forward: Boolean): Boolean {
-        val pkg = wheelFrom?.takeIf { android.os.SystemClock.uptimeMillis() - wheelAt < 2_000 }
+        val pkg = wheel.recent(android.os.SystemClock.uptimeMillis(), WheelLatch.BACK_MS)
             ?: current?.packageName?.takeIf { otherAppShown() } ?: recentBack() ?: return false
         val c = browserControllers[pkg] ?: lastCandidates.firstOrNull { it.packageName == pkg } ?: return true
         if (forward) c.transportControls.skipToNext() else c.transportControls.skipToPrevious()
@@ -1165,7 +1225,8 @@ object MediaHub {
     private fun switchSource(next: String, play: Boolean, request: Long) {
         Log.i(TAG, "source picked: $next")
         userPick = next; userPickAt = android.os.SystemClock.uptimeMillis(); userPickRetried = false
-        wheelFrom = null; wheelBack = null // user's choice: no automatic return to the app
+        fixedLost(null, null)
+        wheel.clear(); wheelBack = null // user's choice: no automatic return to the app
         promptFrom = null
         // Leaving another app's player (DiAuto, SimpMusic…): the car has no source to take from it
         // and some apps carry on despite the loss of focus, hence two musics at once
@@ -1205,10 +1266,6 @@ object MediaHub {
         }, if (carSource) 1500 else 0)
     }
 
-    fun selectUsbBt() {
-        val bt = "com.android.bluetooth"; val usb = "com.saicmotor.media"
-        select(if (current?.packageName == bt) usb else bt)
-    }
     private const val AA_MBS = "com.allgo.remoteui.mediabrowserservice"
 
     /**
@@ -1296,16 +1353,16 @@ object MediaHub {
                         }
                         // Radio taken back by the stock launcher right after wheel left / right: back to
                         // the app. Handled here, without waiting for the main thread (often busy at that moment)
-                        val back = wheelFrom?.takeIf { src == RADIO && android.os.SystemClock.uptimeMillis() - wheelAt < 2_000 }
-                        if (back != null) {
-                            wheelFrom = null
+                        val press = wheel.takeBack(src == RADIO, android.os.SystemClock.uptimeMillis())
+                        if (press != null) {
+                            val back = press.app
                             wheelBack = back; wheelBackAt = android.os.SystemClock.uptimeMillis()
                             Log.i(TAG, "steering wheel key sent to the radio by the stock launcher: back to $back")
                             sourcePkg = src
-                            val fwd = wheelForward
-                            val toggle = wheelPlayPause
+                            val fwd = press.forward
+                            val toggle = press.playPause
                             // Play / pause (#36): the app plays if it was paused, stays paused if it played
-                            val replay = wheelReplay(toggle, wheelPlaying)
+                            val replay = wheelReplay(toggle, press.playing)
                             // switchTo forgets the wheel's app (a user's choice): kept here, for a second press and the card
                             // Every wheel key (volume, next / previous, play / pause): silent at once, before the radio is heard (#98, #36)
                             startWheelSilence()
@@ -1383,6 +1440,7 @@ object MediaHub {
             }
             val extra = reg.parameterTypes.drop(1).map { null }
             reg.invoke(am, cb, *extra.toTypedArray())
+            sourceTold = true
             Log.i(TAG, "audio source tracking on")
         } catch (e: Throwable) { Log.w(TAG, "registerAudioSourceChange unavailable: ${e.message}") }
     }
@@ -1502,7 +1560,7 @@ object MediaHub {
         // Wheel button on an app's player (#98): the stock launcher sends it to the radio for a moment, the
         // card stays on the app meanwhile (1 s)
         val nowUp = android.os.SystemClock.uptimeMillis()
-        val held = (wheelFrom?.takeIf { nowUp - wheelAt < 1_000 } ?: wheelBack?.takeIf { nowUp - wheelBackAt < 1_000 })
+        val held = (wheel.recent(nowUp, 1_000) ?: wheelBack?.takeIf { nowUp - wheelBackAt < 1_000 })
             ?.takeIf { pkg -> candidates.any { it.packageName == pkg } || browserControllers[pkg] != null }
         // Old SDK radio: no controller, it is shown from the car's source, the
         // choice on the card, or because it plays while no other player does.

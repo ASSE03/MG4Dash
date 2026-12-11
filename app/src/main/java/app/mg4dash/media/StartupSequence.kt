@@ -33,6 +33,9 @@ internal class StartupSequence(
         data object Car : Mode()
     }
 
+    /** The fixed source of [Mode.Fixed]; null in the other modes. */
+    val fixedTarget: String? get() = (mode as? Mode.Fixed)?.pkg
+
     sealed class Action {
         /** Make [pkg] the car's source, without playing. */
         data class Switch(val pkg: String) : Action()
@@ -85,8 +88,9 @@ internal class StartupSequence(
     fun step(i: Input): List<Action> {
         if (done) return emptyList()
         val start = startedAt ?: i.now.also { startedAt = it }
-        // Anything the driver did after the start stops the sequence: the driver's choice is kept
-        if (i.userAt != null && i.userAt >= start) return end("driver's action")
+        // Anything the driver did since this start stops the sequence: the driver's choice is kept. [Input.userAt]
+        // counts from the arming (0 when before it), not from this first step, which comes a moment later
+        if (i.userAt != null) return end("driver's action")
         if (i.now - start > MAX_MS) return end("time limit")
         val out = mutableListOf<Action>()
         when (phase) {

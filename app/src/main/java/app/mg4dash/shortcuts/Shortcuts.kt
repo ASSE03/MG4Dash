@@ -13,18 +13,15 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import app.mg4dash.R
 import app.mg4dash.system.Log
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.Kit
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
@@ -35,8 +32,6 @@ import kotlin.concurrent.thread
  */
 object Shortcuts {
     const val COLS = 4
-    const val ROWS = 2
-    const val PAGES = 1
     private const val TAG = "Shortcuts"
     private val main = Handler(Looper.getMainLooper())
 

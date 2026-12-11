@@ -2,10 +2,13 @@ package app.mg4dash
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.os.SystemClock
 import android.view.View
 import app.mg4dash.showroom.CarMotion
 import app.mg4dash.showroom.CarPaint
 import app.mg4dash.showroom.PaintShop
+import app.mg4dash.showroom.RimLayers
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,23 +16,23 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
-/**
- * 08/12 (Marc 11:51): on the xp18 rims, which show the brake through their spokes, the caliper and the disc stay still
- * while the spokes turn, and the rim's lip is drawn round them, still, so the spokes no longer seem to run into the tyre.
- */
+/** The XPower's five silver spokes turn past the fixed brake. Black gaps separate their tips. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [28], qualifiers = "w1920dp-h720dp-land-mdpi")
 class WheelRimLayersTest {
     private val ctx get() = RuntimeEnvironment.getApplication()
 
-    private class Shot(val car: Bitmap, val frames: List<Bitmap>, val rims: List<CarMotion.Companion.Rim>, val rings: List<Float>)
+    private class Shot(val car: Bitmap, val frames: List<Bitmap>, val rims: List<CarMotion.Companion.Rim>)
 
     /** The car with its wheels turned to each of [angles] (degrees, forward). */
-    private fun shoot(view: PaintShop.View, wheel: PaintShop.Wheel, angles: List<Float>, spokes: Boolean = true): Shot {
+    private fun shoot(view: PaintShop.View, wheel: PaintShop.Wheel, angles: List<Float>, spokes: Boolean = true,
+        speedKmh: Float = 30f, scale: Float = 1f): Shot {
         val cfg = PaintShop.Config(view, 0, CarPaint.byId("red"), false, wheel, true)
-        val car = kotlinx.coroutines.runBlocking { PaintShop.render(ctx, cfg, 1f) }
+        val car = kotlinx.coroutines.runBlocking { PaintShop.render(ctx, cfg, scale) }
         val m = CarMotion(ctx)
         m.threeQuarter = view == PaintShop.View.Q34
         m.picture = { car }; m.settled = { true }; m.config = { cfg }
@@ -38,38 +41,40 @@ class WheelRimLayersTest {
         m.box.set(0f, 0f, car.width.toFloat(), car.height.toFloat())
         m.prepareWheels()
         m.drawSpokes = spokes
-        m.setMotion(30f, false)
-        val w = CarMotion.degreesPerSecond(30f, false)
-        var t = 1_000_000L
-        m.advance(t)
-        repeat(60) { t += 33; m.advance(t) }
+        m.setMotion(speedKmh, false)
+        val w = CarMotion.degreesPerSecond(speedKmh, false)
+        fun advance(ms: Long) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
+            m.advance(SystemClock.uptimeMillis())
+        }
+        repeat(30) { advance(33) }
         val frames = angles.map { target ->
             // Forward the angle only goes down: the next time it reaches target (mod 360)
             var left = ((target - m.wheelAngle) % 360f + 360f) % 360f - 360f
             if (left == -360f) left = 0f
-            t += Math.round(left / w * 1000.0); m.advance(t)
+            if (w != 0f) advance(Math.round(left / w * 1000.0))
             Bitmap.createBitmap(car.width, car.height, Bitmap.Config.ARGB_8888).also { b ->
                 val c = Canvas(b); c.drawBitmap(car, 0f, 0f, null); m.draw(c)
             }
         }
         m.stop()
-        return Shot(car, frames, m.rims(view, wheel.id), m.ringRadii)
+        return Shot(car, frames, m.rims(view, wheel.id))
     }
 
     private fun orange(p: Int): Boolean {
         val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
-        return r > 120 && r > g + 45 && r > b + 70
+        return r > 40 && r - b > 20 && r > g * 1.4f && r > b * 1.65f
     }
 
     /** The pixels inside [rim]'s lip, render pixels. */
-    private fun inside(rim: CarMotion.Companion.Rim, car: Bitmap): List<Pair<Int, Int>> {
+    private fun inside(rim: CarMotion.Companion.Rim, car: Bitmap, scale: Float = 1f): List<Pair<Int, Int>> {
         val inv = android.graphics.Matrix().also { CarMotion.rimMatrix(rim).invert(it) }
         val out = ArrayList<Pair<Int, Int>>()
         val p = FloatArray(2)
         val e = maxOf(rim.a, rim.b).toInt() + 2
-        for (y in (rim.ey - e).toInt()..(rim.ey + e).toInt()) for (x in (rim.ex - e).toInt()..(rim.ex + e).toInt()) {
+        for (y in ((rim.ey - e) * scale).toInt()..((rim.ey + e) * scale).toInt()) for (x in ((rim.ex - e) * scale).toInt()..((rim.ex + e) * scale).toInt()) {
             if (x !in 0 until car.width || y !in 0 until car.height) continue
-            p[0] = x + .5f; p[1] = y + .5f; inv.mapPoints(p)
+            p[0] = (x + .5f) / scale; p[1] = (y + .5f) / scale; inv.mapPoints(p)
             if (Math.hypot(p[0].toDouble(), p[1].toDouble()) < .9) out += x to y
         }
         return out
@@ -100,35 +105,66 @@ class WheelRimLayersTest {
                 val l0 = px.count { (x, y) -> light(s.car.getPixel(x, y)) }
                 val l1 = px.count { (x, y) -> light(f.getPixel(x, y)) }
                 println("LAYERS ${view.key} rim $i still layer: caliper $o0 -> $o1 px, light grey $l0 -> $l1 px")
-                assertTrue("${view.key} rim $i: caliper $o0 -> $o1", o1 >= o0 * .97)
+                assertTrue("${view.key} rim $i: caliper $o0 -> $o1", o0 > 25 && o1 >= o0 * .97)
                 assertTrue("${view.key} rim $i: spokes left $l1 of $l0", l1 < l0 * .08)
             }
         }
     }
 
-    @Test fun theLipIsDrawnStill() {
+    /** Sample the outer ends of the spokes in the plane of the wheel, including the perspective view. */
+    private fun edgeProfile(image: Bitmap, rim: CarMotion.Companion.Rim, radius: Float): IntArray {
+        val points = FloatArray(360 * 2)
+        for (degree in 0 until 360) {
+            val angle = Math.toRadians(degree.toDouble())
+            points[2 * degree] = radius * Math.cos(angle).toFloat()
+            points[2 * degree + 1] = radius * Math.sin(angle).toFloat()
+        }
+        CarMotion.rimMatrix(rim).mapPoints(points)
+        return IntArray(360) { i -> Color.green(image.getPixel(points[2 * i].toInt(), points[2 * i + 1].toInt())) }
+    }
+
+    @Test fun theSilverTipsTurnThroughTheBlackGaps() {
         for (view in listOf(PaintShop.View.Q34, PaintShop.View.SIDE)) {
-            val s = shoot(view, PaintShop.Wheel.XP18, angles)
-            for ((i, rim) in s.rims.withIndex()) {
-                val m = CarMotion.rimMatrix(rim)
-                val p = FloatArray(2)
-                var light = 0; var same = 0; val n = 90
-                for (k in 0 until n) {
-                    val th = 2 * Math.PI * k / n
-                    p[0] = (s.rings[i] * Math.cos(th)).toFloat(); p[1] = (s.rings[i] * Math.sin(th)).toFloat()
-                    m.mapPoints(p)
-                    val x = p[0].toInt(); val y = p[1].toInt()
-                    // The lip is thin where the rim is seen edge-on: the point or one next to it
-                    val near = (-1..1).flatMap { dy -> (-1..1).map { dx -> x + dx to y + dy } }
-                    fun lip(p: Int): Boolean { val hsv = FloatArray(3); android.graphics.Color.colorToHSV(p, hsv); return hsv[2] > .45f && hsv[1] < .25f }
-                    if (near.any { (xx, yy) -> lip(s.frames[0].getPixel(xx, yy)) }) light++
-                    if (near.any { (xx, yy) -> lip(s.frames[0].getPixel(xx, yy)) && s.frames.all { Math.abs((it.getPixel(xx, yy) shr 8 and 255) - (s.frames[0].getPixel(xx, yy) shr 8 and 255)) < 8 } }) same++
+            val s = shoot(view, PaintShop.Wheel.XP18, listOf(-36f), speedKmh = 20f)
+            for ((index, rim) in s.rims.withIndex()) {
+                fun peaks(b: Bitmap): IntArray {
+                    val band = listOf(.975f, .99f, 1f, 1.02f, 1.035f).map { edgeProfile(b, rim, it) }
+                    return IntArray(360) { i -> band.maxOf { it[i] } }
                 }
-                // On the rim's own lip (found on the picture), not inside it: one lip only
-                assertTrue("${view.key} rim $i: ring at ${s.rings[i]}", s.rings[i] in .93f..1.02f)
-                println("LAYERS ${view.key} rim $i ring at ${s.rings[i]} lip: light $light/$n, unchanged $same/$n")
-                assertTrue("${view.key} rim $i: lip light at $light/$n points", light >= n * .9)
-                assertTrue("${view.key} rim $i: lip still at $same/$n points", same >= n * .9)
+                val parked = peaks(s.car)
+                val turned = peaks(s.frames.single())
+                val tyre = edgeProfile(s.car, rim, 1.14f)
+                assertTrue("${view.key} rim $index: tyre moved", tyre.contentEquals(edgeProfile(s.frames.single(), rim, 1.14f)))
+                // Half a spoke apart, a dark opening replaces a silver end and vice versa.
+                for (direction in listOf(1, -1)) {
+                    var samples = 0
+                    var matches = 0
+                    for (i in parked.indices) {
+                        val before = parked[i]
+                        val contrast = minOf(direction * (parked[(i + 36) % 360] - before),
+                            direction * (parked[(i + 324) % 360] - before))
+                        if (contrast < 65) continue
+                        samples++
+                        if (direction * (turned[i] - before) > contrast / 2) matches++
+                    }
+                    assertTrue("${view.key} rim $index direction $direction: $matches/$samples ends moved",
+                        samples > 20 && matches >= samples * .8)
+                }
+            }
+        }
+    }
+
+    @Test fun fullSpeedAddsNoBrightOutline() {
+        for (view in listOf(PaintShop.View.Q34, PaintShop.View.SIDE)) {
+            val s = shoot(view, PaintShop.Wheel.XP18, listOf(-36f), speedKmh = 65f)
+            for ((index, rim) in s.rims.withIndex()) for (radius in listOf(.97f, .98f, .99f, 1f, 1.01f, 1.02f)) {
+                val art = edgeProfile(s.car, rim, radius).average()
+                val fast = s.frames.single()
+                val blurred = edgeProfile(fast, rim, radius).average()
+                assertTrue("${view.key} rim $index at $radius: original $art, blurred $blurred", blurred <= art + 20)
+                // A bright narrow line around the tyre would also stand out from the reflection on either side.
+                val nearby = (edgeProfile(fast, rim, radius - .04f).average() + edgeProfile(fast, rim, radius + .04f).average()) / 2
+                assertTrue("${view.key} rim $index at $radius: outline $blurred, neighbours $nearby", blurred <= nearby + 18)
             }
         }
     }
@@ -150,5 +186,202 @@ class WheelRimLayersTest {
 
     @Test fun otherWheelsAreNotSplit() {
         for (wheel in PaintShop.Wheel.entries) assertTrue((wheel == PaintShop.Wheel.XP18) == (wheel.id in CarMotion.BRAKE_WHEELS))
+    }
+
+    @Test fun both18InchRimsTurnAtLowSpeedAndLoseTheStrobeAtSpeed() {
+        val angles = listOf(-7f, -43f) // Half a gap between the five spokes
+        for (view in listOf(PaintShop.View.Q34, PaintShop.View.SIDE))
+            for (wheel in listOf(PaintShop.Wheel.LUX18, PaintShop.Wheel.XP18))
+                for (scale in listOf(1f, .32f)) {
+                    fun differences(speed: Float): List<Double> {
+                        val shot = shoot(view, wheel, angles, speedKmh = speed, scale = scale)
+                        return shot.rims.map { rim ->
+                            inside(rim, shot.car, scale).map { (x, y) ->
+                                val a = android.graphics.Color.green(shot.frames[0].getPixel(x, y))
+                                val b = android.graphics.Color.green(shot.frames[1].getPixel(x, y))
+                                kotlin.math.abs(a - b)
+                            }.average()
+                        }
+                    }
+                    val slow = differences(20f)
+                    val medium = differences(40f)
+                    val fast = differences(70f)
+                    for (i in slow.indices) {
+                        val description = "${view.key} ${wheel.id} rim $i at $scale: ${slow[i]}, ${medium[i]}, ${fast[i]}"
+                        assertTrue(description, slow[i] > 15)
+                        assertTrue(description, medium[i] in slow[i] * .25..slow[i] * .75)
+                        assertTrue(description, fast[i] < 1)
+                    }
+                }
+    }
+
+    /** Compare the silver faces on the lit side (lower right) and under the arch (upper left).
+     * A 72° sector includes a complete spoke pitch wherever the wheel is in its turn. */
+    private fun luxuryLightContrast(image: Bitmap, rim: CarMotion.Companion.Rim, scale: Float): Double {
+        val map = CarMotion.rimMatrix(rim).apply { postScale(scale, scale) }
+        fun silver(direction: Int): Int {
+            val samples = ArrayList<Int>()
+            val point = FloatArray(2)
+            for (degrees in direction - 36 until direction + 36 step 2) {
+                val angle = Math.toRadians(degrees.toDouble())
+                for (radius in 30..85 step 3) {
+                    point[0] = (radius * .01 * Math.cos(angle)).toFloat()
+                    point[1] = (radius * .01 * Math.sin(angle)).toFloat()
+                    map.mapPoints(point)
+                    samples += Color.green(image.getPixel(point[0].toInt(), point[1].toInt()))
+                }
+            }
+            samples.sort()
+            return samples[samples.size * 95 / 100]
+        }
+        val lit = silver(45)
+        val shade = silver(225)
+        return (lit - shade).toDouble() / (lit + shade)
+    }
+
+    @Test fun luxuryThreeQuarterLightingStaysWithTheCar() {
+        val phases = listOf(-36f, -108f, -180f, -252f)
+        val failures = mutableListOf<String>()
+        for (scale in listOf(1f, .32f)) for (speed in listOf(20f, 40f, 65f)) {
+            val s = shoot(PaintShop.View.Q34, PaintShop.Wheel.LUX18, phases, speedKmh = speed, scale = scale)
+            for ((axle, rim) in s.rims.withIndex()) {
+                val parked = luxuryLightContrast(s.car, rim, scale)
+                val turning = s.frames.map { luxuryLightContrast(it, rim, scale) }
+                if (parked < .035 || turning.any { it < parked * .45 })
+                    failures += "axle $axle, scale $scale, $speed km/h: parked $parked, turning $turning"
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test @org.junit.experimental.categories.Category(Screenshot::class)
+    fun luxuryLightingFrames() {
+        val folder = java.io.File("build/screenshots/luxury-light/frames").apply { mkdirs() }
+        val scale = .75f
+        val shot = shoot(PaintShop.View.Q34, PaintShop.Wheel.LUX18, (0 until 48).map { -7.5f * it }, speedKmh = 20f, scale = scale)
+        for ((i, frame) in shot.frames.withIndex()) for ((axle, rim) in shot.rims.withIndex()) {
+            val r = (maxOf(rim.a, rim.b) * scale * 1.65f).toInt()
+            val crop = Bitmap.createBitmap(frame, (rim.ex * scale).toInt() - r, (rim.ey * scale).toInt() - r, 2 * r, 2 * r)
+            java.io.File(folder, "${axle}_$i.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun theShadowedRearSpokesLeaveTheBrakeWhenTheyTurn() {
+        val s = shoot(PaintShop.View.Q34, PaintShop.Wheel.XP18, listOf(-36f), spokes = false)
+        val p = FloatArray(2)
+        val map = CarMotion.rimMatrix(s.rims.last())
+        // Mid-grey faces in the shadow of the rear arch. With the spokes removed, only the dark backing is here.
+        for ((u, v) in listOf(-.525f to -.595f, .505f to -.715f, .865f to .055f)) {
+            p[0] = u; p[1] = v; map.mapPoints(p)
+            val x = p[0].toInt(); val y = p[1].toInt()
+            val original = android.graphics.Color.green(s.car.getPixel(x, y))
+            val fixed = android.graphics.Color.green(s.frames[0].getPixel(x, y))
+            assertTrue("rear spoke ($u,$v): $original on the artwork, $fixed on the brake", original - fixed > 40)
+        }
+    }
+
+    /** Check the brake alone and as it appears through the spinning spokes in the side view. */
+    private fun forEachProfileBrake(check: (Bitmap, CarMotion.Companion.Rim, Float, Int) -> Unit) {
+        for (scale in listOf(1f, .5f)) for (spokes in listOf(false, true)) {
+            val shot = shoot(PaintShop.View.SIDE, PaintShop.Wheel.XP18, listOf(-36f),
+                spokes = spokes, speedKmh = 65f, scale = scale)
+            for ((axle, rim) in shot.rims.withIndex()) check(shot.frames.single(), rim, scale, axle)
+        }
+    }
+
+    @Test fun noParkedSpokeShadowAcrossTheProfileCaliper() = forEachProfileBrake { frame, rim, scale, axle ->
+        val side = if (axle == 0) 1 else -1
+        val upper = mutableListOf<Int>()
+        val lower = mutableListOf<Int>()
+        for (u in listOf(.54f, .58f, .62f, .66f)) for (v in listOf(.10f, .16f, .22f, .28f)) {
+            val x = ((rim.hx + side * u * rim.a) * scale).toInt()
+            upper += Color.red(frame.getPixel(x, ((rim.hy - v * rim.b) * scale).toInt()))
+            lower += Color.red(frame.getPixel(x, ((rim.hy + v * rim.b) * scale).toInt()))
+        }
+        val top = upper.average()
+        val bottom = lower.average()
+        assertTrue("Caliper face on axle $axle at $scale: above $top, below $bottom",
+            top > 115 && kotlin.math.abs(top - bottom) < 25)
+    }
+
+    @Test fun noSpokeFragmentsOnOrBelowTheProfileBrakeDisc() = forEachProfileBrake { frame, rim, scale, axle ->
+        val r = rim.a * scale
+        val cx = rim.hx * scale
+        val cy = rim.hy * scale
+        // The rotor face and the dark opening just beyond its edge are both exposed at twelve o'clock.
+        for (band in listOf(0.42f..0.64f, 0.72f..0.80f)) {
+            var samples = 0
+            var fragments = 0
+            for (x in (cx - .20f * r).toInt()..(cx + .20f * r).toInt())
+                for (y in (cy + .36f * r).toInt()..(cy + .81f * r).toInt()) {
+                    val radius = kotlin.math.hypot(x + .5f - cx, y + .5f - cy)
+                    if (radius / r !in band) continue
+                    val top = frame.getPixel(cx.toInt(), (cy - radius).toInt())
+                    val bottom = frame.getPixel(x, y)
+                    if (maxOf(kotlin.math.abs(Color.red(top) - Color.red(bottom)),
+                            kotlin.math.abs(Color.green(top) - Color.green(bottom)),
+                            kotlin.math.abs(Color.blue(top) - Color.blue(bottom))) > 35) fragments++
+                    samples++
+                }
+            assertTrue("Rotor on axle $axle at $scale in $band: $fragments fragments among $samples pixels",
+                samples > 20 && fragments <= samples * .02)
+        }
+    }
+
+    @Test fun noOrangeTabBeyondTheLowerEndOfEitherProfileCaliper() {
+        for (scale in listOf(1f, .5f)) for (speed in listOf(0f, 20f, 65f)) {
+            val phases = if (speed == 20f) listOf(-7f, -36f, -60f) else listOf(0f)
+            val shot = shoot(PaintShop.View.SIDE, PaintShop.Wheel.XP18, phases, speedKmh = speed, scale = scale)
+            for ((axle, rim) in shot.rims.withIndex()) for ((frameIndex, frame) in shot.frames.withIndex()) {
+                val side = if (axle == 0) 1 else -1
+                var orangePixels = 0
+                for (u in listOf(.42f, .44f, .46f, .48f)) for (v in listOf(.49f, .51f, .53f)) {
+                    val x = ((rim.hx + side * u * rim.a) * scale).toInt()
+                    val y = ((rim.hy + v * rim.b) * scale).toInt()
+                    if (orange(frame.getPixel(x, y))) orangePixels++
+                }
+                assertTrue("Orange tab on axle $axle at $speed km/h, ${phases[frameIndex]}°, scale $scale: $orangePixels",
+                    orangePixels <= 1)
+            }
+        }
+    }
+
+    @Test fun theOrangeCaliperStaysVisibleInPlaceThroughTheBlur() {
+        for (view in listOf(PaintShop.View.Q34, PaintShop.View.SIDE)) {
+            val backing = shoot(view, PaintShop.Wheel.XP18, listOf(-25f), spokes = false).frames.single()
+            val shot = shoot(view, PaintShop.Wheel.XP18, listOf(-25f), speedKmh = 65f)
+            for (rim in shot.rims) {
+                val px = inside(rim, shot.car)
+                val original = px.count { (x, y) -> orange(shot.car.getPixel(x, y)) }
+                val visible = px.filter { (x, y) -> orange(shot.frames.single().getPixel(x, y)) }
+                val onBrake = visible.count { (x, y) -> orange(backing.getPixel(x, y)) }
+                assertTrue("Caliper in ${view.key} at ${rim.ex}: ${visible.size} visible of $original", original > 25 && visible.size > original * .3)
+                assertTrue("Caliper moved in ${view.key}", onBrake >= visible.size * .98)
+            }
+        }
+    }
+
+    @Test fun theOriginal18InchArtworkIsShownWhenParked() {
+        for (view in listOf(PaintShop.View.Q34, PaintShop.View.SIDE))
+            for (wheel in listOf(PaintShop.Wheel.LUX18, PaintShop.Wheel.XP18)) {
+                val s = shoot(view, wheel, listOf(0f), speedKmh = 0f)
+                assertTrue("${view.key} ${wheel.id} when parked", s.car.sameAs(s.frames.single()))
+            }
+    }
+
+    @Test fun rotationalBlurPreservesSpokeCoverageAndBrakeColour() {
+        val face = Bitmap.createBitmap(41, 41, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 41) for (x in 0 until 20) face.setPixel(x, y, Color.WHITE)
+        val average = RimLayers.motionBlur(face, null)
+        val alpha = Color.alpha(average.getPixel(11, 20))
+        assertTrue("half of each ring is a spoke", alpha in 115..135)
+        assertTrue(average.getPixel(11, 20) == average.getPixel(29, 20))
+        val backing = Bitmap.createBitmap(41, 41, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLACK)
+            setPixel(11, 20, Color.rgb(255, 96, 0))
+        }
+        val fast = RimLayers.motionBlur(face, backing)
+        assertTrue(Color.red(fast.getPixel(11, 20)) == 255)
+        assertTrue(Color.red(fast.getPixel(29, 20)) in 115..135)
     }
 }

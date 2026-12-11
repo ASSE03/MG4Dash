@@ -413,10 +413,13 @@ class ClimateActivity : PageActivity() {
         fadeStage.let { it.tall = tall; it.rect.set(ox, maxOf(0f, imgTop), ox + iw, minOf(h, imgTop + imgH)); it.invalidate() }
         // Heat, the wheel's touch and the seats' pills (their centres in picture pixels)
         size(heat, ox, imgTop, iw, imgH); size(wheelTouch, ox, imgTop, iw, imgH)
-        heat.visibility = if (tall) View.VISIBLE else View.GONE; wheelTouch.visibility = heat.visibility
+        heat.visibility = if (tall) View.VISIBLE else View.GONE
+        // Only what the car has: the wheel's touch, the seats' pills
+        wheelTouch.visibility = if (tall && CarBridge.wheelShown(this)) View.VISIBLE else View.GONE
+        val seatPills = if (tall && CarBridge.seatsShown(this)) View.VISIBLE else View.GONE
         listOf(app.mg4dash.showroom.CabinHeat.PILL_L, app.mg4dash.showroom.CabinHeat.PILL_R).forEachIndexed { i, (px, py) ->
             val pill = pills[i]
-            pill.visibility = heat.visibility
+            pill.visibility = seatPills
             pill.translationX = ox + px * K * s - kit.dp(PILL_W) / 2f
             pill.translationY = minOf(imgTop + py * K * s, h - kit.dp(PILL_H) / 2f - kit.dp(8)) - kit.dp(PILL_H) / 2f
         }
@@ -476,7 +479,7 @@ class ClimateActivity : PageActivity() {
         val key = cabinKey(side)
         val o = android.graphics.BitmapFactory.Options().apply { inMutable = true; inScaled = false }
         // The tall picture: the same rows 0 to 899, then the front seats (29/11)
-        val pic = assets.open("showroom/cabin_$key${if (high) "_tall" else ""}.webp").use { android.graphics.BitmapFactory.decodeStream(it, null, o) }!!
+        val pic = app.mg4dash.showroom.Patched.decode(this, "cabin_$key${if (high) "_tall" else ""}.webp", o)!!
         try {
             val patches = org.json.JSONObject(assets.open("showroom/cabin.json").bufferedReader().use { it.readText() })
                 .getJSONObject("paint").optJSONArray(key) ?: return pic
@@ -489,7 +492,7 @@ class ClimateActivity : PageActivity() {
                 val p = patches.getJSONObject(k)
                 val m = assets.open("showroom/" + p.getString("file")).use { android.graphics.BitmapFactory.decodeStream(it) } ?: continue
                 // The patch seen in the rear-view mirror, in the day: darker, as a reflection (26/11)
-                paint.colorFilter = android.graphics.PorterDuffColorFilter(if (key.endsWith("_day") && p.getString("file").endsWith("_b.png")) dim(colour, .78f) else colour, android.graphics.PorterDuff.Mode.SRC_IN)
+                paint.colorFilter = android.graphics.PorterDuffColorFilter(if (key.endsWith("_day") && cabinMirrorPatch(p.getString("file"))) dim(colour, .78f) else colour, android.graphics.PorterDuff.Mode.SRC_IN)
                 c.drawBitmap(m, p.getDouble("x").toFloat(), p.getDouble("y").toFloat(), paint)
                 m.recycle()
             }
@@ -500,8 +503,7 @@ class ClimateActivity : PageActivity() {
     /** The picture's name: side, and the day picture in the light theme ("l", "l_day", "r", "r_day"). */
     private fun cabinKey(side: Boolean): String {
         val s = if (side) "r" else "l"
-        val names = assets.list("showroom")?.toSet().orEmpty()
-        return if (day && "cabin_${s}_day.webp" in names) "${s}_day" else s
+        return if (day && app.mg4dash.showroom.Patched.exists(this, "cabin_${s}_day.webp")) "${s}_day" else s
     }
 
     /** The heat layers of this side and theme, read once. */
@@ -529,33 +531,10 @@ class ClimateActivity : PageActivity() {
         d = app.mg4dash.ui.Windows.show(this, getString(R.string.cl_side_title), row, widthDp = 560)
     }
 
-    // Air direction: table decoded by MG4Control (this is not a bit mask).
-    private fun partsOf(d: Int?): BooleanArray? = when (d) {
-        0 -> booleanArrayOf(true, false, false)
-        1 -> booleanArrayOf(true, true, false)
-        2 -> booleanArrayOf(false, true, false)
-        3 -> booleanArrayOf(false, true, true)
-        4 -> booleanArrayOf(false, false, true)
-        5 -> booleanArrayOf(true, true, true)
-        6 -> booleanArrayOf(true, false, true)
-        else -> null
-    }
-
-    private fun directionFor(p: BooleanArray): Int? = when {
-        p[0] && p[1] && p[2] -> 5
-        p[0] && p[2] -> 6
-        p[0] && p[1] -> 1
-        p[1] && p[2] -> 3
-        p[0] -> 0
-        p[1] -> 2
-        p[2] -> 4
-        else -> null
-    }
-
     private fun toggleFlow(index: Int) {
-        val parts = partsOf(CarBridge.state.value.fanDirection)?.copyOf() ?: booleanArrayOf(false, false, false)
+        val parts = app.mg4dash.car.VehicleState.flowParts(CarBridge.state.value.fanDirection)?.copyOf() ?: booleanArrayOf(false, false, false)
         parts[index] = !parts[index]
-        directionFor(parts)?.let { CarBridge.setFanDirection(it) }   // at least one outlet stays active
+        app.mg4dash.car.VehicleState.flowDirection(parts)?.let { CarBridge.setFanDirection(it) }   // at least one outlet stays active
     }
 
     private var lastKnownAt = 0L
@@ -594,7 +573,7 @@ class ClimateActivity : PageActivity() {
         fanGauge.value = if (on && !autoOn) realFan ?: 0 else 0
         // In AUTO the car gives direction 7 (its own choice), fan 15, no real speed (seen on the car 26/11): shown as
         // face and feet at a medium speed
-        val parts = partsOf(s.fanDirection) ?: if (s.fanDirection != null && (on || s.autoOn == true)) booleanArrayOf(true, true, false) else null
+        val parts = app.mg4dash.car.VehicleState.flowParts(s.fanDirection) ?: if (s.fanDirection != null && (on || s.autoOn == true)) booleanArrayOf(true, true, false) else null
         // Orange heats (set point above the outside), blue cools, neutral when they are close or with nothing to cool (#34)
         airTone = app.mg4dash.climate.AirTone.of(app.mg4dash.climate.AirTone.setPoint(t), s.outsideTemp, s.acOn, airTone)
         // The card's option: the colours always neutral (04/12)
@@ -669,3 +648,6 @@ class ClimateActivity : PageActivity() {
         handler.removeCallbacksAndMessages(null)
     }
 }
+
+/** The cabin's paint patch seen in the rear-view mirror (cabin.json's "_b" file, whatever its format). */
+internal fun cabinMirrorPatch(file: String) = file.substringBeforeLast('.').endsWith("_b")

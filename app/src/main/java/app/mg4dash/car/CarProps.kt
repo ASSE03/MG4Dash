@@ -27,6 +27,8 @@ object CarProps {
     const val V2X = 557904944                    // V2L discharge running: 1
     const val DRVNG_PTC_HEAT = 557904937         // battery heating: write 1 = on, 2 = off; read 0 = on, 1 = off (found on the car on 2026-10-15)
     const val BMS_CHRG_SP_RSN = 557904917        // charge stop reason: 1 fault, 2 overheating, 3 socket, 4 voltage, 5 other
+    const val PLUG_AC = 0x2140f43e              // AC connector: 0 unplugged, 2 plugged
+    const val PLUG_DC = 0x2140f43f              // DC connector, same values
     const val SPR_CHRG = 557904916               // "SPR_CHRG": unknown role, hidden test in the settings
     const val ONBD_CHRG_AC_CRNT = 560002108      // on-board charger: AC input current (A)
     const val ONBD_CHRG_AC_VOL = 560002109       // on-board charger: AC input voltage (V)
@@ -34,6 +36,8 @@ object CarProps {
     const val BMS_PACK_VOL = 560002054           // battery pack voltage (V, float)
     const val BAT_VOL = 291518514                // 12 V battery voltage (V, float), stock Vehicle status page
     const val BMS_PACK_CRNT = 560002055          // battery pack current (A, float)
+    const val ENERGY_FLOW = 0x2140a15a          // AAD_ELECVEHSYSMD, global INT32 (stock Energy screen)
+    const val TRANSFER_CASE = 0x21704235        // CAL_TRANSFERCASE, first byte describes the fitted drivetrain
     /** Steering wheel button function (0x21407b14): 0 = central screen, 1 = driver's display, 2 = climate (quick climate window open). */
     const val SWC_FUNCTION = 557873940
     const val ELEC_CSUMP_PERKM = 560002077       // recent consumption (kWh/100 km, float)
@@ -263,18 +267,6 @@ object CarProps {
         }
     }
 
-    /** Boolean property on [area] (e.g. DIPD_BEAM_LGHT on 0x1000000, as the car publishes the lights), null if unreadable. */
-    fun getBool(id: Int, area: Int = 0): Boolean? {
-        if (!declares(id)) return null
-        if (BuildConfig.MOCK) return mock[id]?.let { it.toInt() != 0 }
-        val m = cpm ?: return null
-        return bounded(id) {
-            try {
-                m.javaClass.getMethod("getBooleanProperty", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(m, id, area) as? Boolean
-            } catch (_: Throwable) { null }
-        }
-    }
-
     fun getFloat(id: Int): Float? {
         if (!declares(id)) return null
         if (BuildConfig.MOCK) return mock[id]?.toFloat()
@@ -324,7 +316,20 @@ object CarProps {
 
     private val areaCache =java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
-    /** Byte property (type 0x0070…), or null; areas tried: global then 0x1000000. */
+    /** The whole byte array of [id] in [area] only (the compatibility report shows each area apart). */
+    fun readBytesArea(id: Int, area: Int): ByteArray? {
+        if (!declares(id) || BuildConfig.MOCK) return null
+        val m = cpm ?: return null
+        return bounded(id) {
+            try {
+                val pv = m.javaClass.getMethod("getProperty", Class::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                    .invoke(m, ByteArray::class.java, id, area)
+                pv?.javaClass?.getMethod("getValue")?.invoke(pv) as? ByteArray
+            } catch (_: Throwable) { null }
+        }
+    }
+
+    /** Byte property (type 0x0070…), or null; areas tried: 0 then the global area 0x1000000. */
     fun readBytes(id: Int): ByteArray? {
         if (!declares(id)) return null
         if (BuildConfig.MOCK) return null
@@ -428,6 +433,7 @@ object CarProps {
     }
 
     private fun seedMock() {
+        mock[ENERGY_FLOW] = 14
         mock[CHRG_TRGT_SOC] = 7; mock[RESER_CTRL] = 2; mock[RESER_ST_HOUR] = 22; mock[RESER_ST_MIN] = 30
         mock[RESER_SP_HOUR] = 6; mock[RESER_SP_MIN] = 0; mock[ALTNG_CHRG_CRNT] = 4; mock[V2X_SP_SOC] = 3; mock[V2X] = 0; mock[DRVNG_PTC_HEAT] = 0
         mock[557880115] = 0   // MASTER_LIGHT_REAR_FOG: off (shortcuts menu screenshots)
@@ -443,5 +449,4 @@ object CarProps {
     fun targetSocCode(percent: Int): Int = ((percent - 30) / 10).coerceIn(1, 7)
     fun v2lPercent(code: Int?): Int? = code?.takeIf { it in 1..7 }?.let { 10 + it * 10 }
     fun v2lCode(percent: Int): Int = ((percent - 10) / 10).coerceIn(1, 7)
-    fun currentLabel(code: Int?): String = when (code) { 1 -> "6 A"; 2 -> "8 A"; 3 -> "16 A"; 4 -> "Max"; else -> "—" }
 }

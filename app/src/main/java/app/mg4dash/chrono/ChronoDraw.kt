@@ -13,7 +13,6 @@ import app.mg4dash.ui.Themes
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -383,6 +382,5 @@ class ChronoDraw(val c: Context) {
     fun scaleFor(big: Boolean) = if (big) 1.3f else 1f
 
     companion object {
-        fun min3(a: Float, b: Float, c: Float) = min(a, min(b, c))
     }
 }

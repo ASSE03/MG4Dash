@@ -20,9 +20,6 @@ import android.os.SystemClock
 import android.view.View
 import app.mg4dash.R
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -88,11 +85,9 @@ class PowerFx(private val context: Context) : Drawable() {
     private val d = context.resources.displayMetrics.density
     private val sp = context.resources.displayMetrics.scaledDensity
     private fun col(res: Int) = Themes.color(context, res)
-    private val cAction = col(R.color.accent_action)
     private val cCold = col(R.color.accent_cold)
     private val cHeat = col(R.color.accent_heat)
     private val cDanger = col(R.color.accent_danger)
-    private val cSub = col(R.color.text_sub)
     private val cPanel = col(R.color.button_idle)
     private val cText = col(R.color.text_value)
 
@@ -615,23 +610,11 @@ class PowerFx(private val context: Context) : Drawable() {
         val bx = badgeArea.centerX() - bw / 2f; val by = badgeArea.centerY()
         drawBadge(c, bx, by, bw, bh, cCold, text, bx + bh * 0.45f + icon)
         // Small shooting star in front of the text
-        val ix = bx + bh * 0.45f; val s = icon
-        stroke.color = cCold; stroke.strokeWidth = 2f * d
-        for (j in 0..2) {
-            stroke.alpha = 255 - j * 70
-            val yy = by + (j - 1) * s * 0.22f
-            c.drawLine(ix + s * (0.05f + j * 0.12f), yy, ix + s * 0.62f, yy, stroke)
-        }
-        val px = ix + s * 0.72f; val r4 = s * 0.2f
-        path.reset()
-        path.moveTo(px, by - r4 * 1.6f); path.lineTo(px + r4 * 0.4f, by - r4 * 0.4f); path.lineTo(px + r4 * 1.6f, by)
-        path.lineTo(px + r4 * 0.4f, by + r4 * 0.4f); path.lineTo(px, by + r4 * 1.6f); path.lineTo(px - r4 * 0.4f, by + r4 * 0.4f)
-        path.lineTo(px - r4 * 1.6f, by); path.lineTo(px - r4 * 0.4f, by - r4 * 0.4f); path.close()
-        paint.shader = null; paint.color = 0xFFFFFFFF.toInt(); paint.alpha = 255; c.drawPath(path, paint)
+        iconStar(c, bx + bh * 0.45f, by, icon, cCold, strokeW = 2f * d, fill = 0xFFFFFFFF.toInt())
     }
 
-    private fun iconStar(c: Canvas, ix: Float, by: Float, s: Float, color: Int) {
-        stroke.shader = null; stroke.color = color; stroke.strokeWidth = s * 0.09f
+    private fun iconStar(c: Canvas, ix: Float, by: Float, s: Float, color: Int, strokeW: Float = s * 0.09f, fill: Int = color) {
+        stroke.shader = null; stroke.color = color; stroke.strokeWidth = strokeW
         for (j in 0..2) {
             stroke.alpha = 255 - j * 70
             val yy = by + (j - 1) * s * 0.22f
@@ -642,7 +625,7 @@ class PowerFx(private val context: Context) : Drawable() {
         path.moveTo(px, by - r4 * 1.6f); path.lineTo(px + r4 * 0.4f, by - r4 * 0.4f); path.lineTo(px + r4 * 1.6f, by)
         path.lineTo(px + r4 * 0.4f, by + r4 * 0.4f); path.lineTo(px, by + r4 * 1.6f); path.lineTo(px - r4 * 0.4f, by + r4 * 0.4f)
         path.lineTo(px - r4 * 1.6f, by); path.lineTo(px - r4 * 0.4f, by - r4 * 0.4f); path.close()
-        paint.shader = null; paint.color = color; paint.alpha = 255; c.drawPath(path, paint)
+        paint.shader = null; paint.color = fill; paint.alpha = 255; c.drawPath(path, paint)
     }
 
     private fun drawHyperRest(c: Canvas, now: Long, dt: Float, b: Rect, w: Float, h: Float, cx: Float, cy: Float, aspect: Float, sinceStart: Long) {
@@ -718,71 +701,4 @@ class PowerFx(private val context: Context) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) {}
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
-}
-
-/**
- * Preview of the full power animation in the settings: a mini live Power card
- * simulating hard acceleration (rise to 86 %, new record at 95 %, then release).
- */
-class PowerFxPreview(context: Context) : android.widget.LinearLayout(context) {
-    private val d = resources.displayMetrics.density
-    val bar = PowerBar(context)
-    private val value = android.widget.TextView(context).apply {
-        setTextColor(Themes.color(context, R.color.text_value)); textSize = 34f; gravity = android.view.Gravity.CENTER
-        fontFeatureSettings = "tnum"
-    }
-    private val under = android.widget.TextView(context).apply {
-        setTextColor(Themes.color(context, R.color.text_sub)); textSize = 20f; gravity = android.view.Gravity.CENTER
-    }
-    val fx = PowerFx(context).apply { sound = false; topBadge = false }
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var start = 0L
-
-    init {
-        orientation = VERTICAL
-        setBackgroundResource(R.drawable.bg_aa_tile_idle)
-        setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (10 * d).toInt())
-        addView(bar, LayoutParams(-1, (40 * d).toInt()))
-        addView(value, LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() })
-        addView(under, LayoutParams(-1, (56 * d).toInt()))
-        overlay.add(fx)
-        fx.attach(this, bar, under)
-        fx.onBadge = { on -> under.animate().alpha(if (on) 0f else 1f).setDuration(250).start() }
-        show(12f)
-    }
-
-    private fun show(kw: Float) {
-        bar.kw = kw
-        value.text = String.format(java.util.Locale.getDefault(), "%.1f kW", kw)
-        under.text = String.format(java.util.Locale.getDefault(), "%.0f V   ·   %.1f A", 352f - kw * 0.15f, kw * 1000f / 350f)
-    }
-
-    private val step = object : Runnable {
-        override fun run() {
-            val t = (android.os.SystemClock.uptimeMillis() - start) / 1000f
-            val pk = bar.peakKw
-            // Pedal to the floor, plateau, kick (record), then release
-            val kw = when {
-                t < 1.2f -> 12f + (pk * 0.86f - 12f) * (t / 1.2f)
-                t < 2.4f -> pk * 0.86f
-                t < 3.0f -> pk * 0.86f + (pk * 0.95f - pk * 0.86f) * ((t - 2.4f) / 0.6f)
-                t < 4.0f -> pk * 0.95f - (pk * 0.95f - 30f) * ((t - 3.0f) / 1.0f)
-                else -> 30f
-            }
-            show(kw)
-            fx.update(kw, pk * 0.8f, pk)
-            if (t < 4.5f) handler.postDelayed(this, 100)
-        }
-    }
-
-    /** Plays the demonstration with the chosen style. */
-    fun play(style: Int) {
-        handler.removeCallbacks(step)
-        fx.stop()
-        fx.style = style
-        start = android.os.SystemClock.uptimeMillis()
-        step.run()
-    }
-
-    override fun onDetachedFromWindow() { handler.removeCallbacks(step); fx.stop(); super.onDetachedFromWindow() }
 }

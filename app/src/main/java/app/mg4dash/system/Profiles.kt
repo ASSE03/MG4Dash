@@ -38,7 +38,7 @@ object Profiles {
         "start_source", "start_playback", "pause_out_of_ready", "radio_dash_bands", "radio_dash_am",
         // Map and web
         "map_app", "map_apps_recent", "map_zoom", "map_heading_up", "map_theme", "map_auto_hide", "map_float", "map_float_rect",
-        "map_floating", "map_offline_switch", "web_url", "web_urls", "web_float", "web_float_rect", "web_floating", "web_wake_s",
+        "map_floating", "map_offline_switch", "map_radar", "map_guidance", "map_zoom_before_radar", "web_url", "web_urls", "web_float", "web_float_rect", "web_floating", "web_wake_s",
         // Services: Home Assistant, the weather's town and model
         "ha_url", "ha_token", "ha_confirm", "weather_city", "weather_lat", "weather_lon", "weather_model",
         // Units, 12 h clock, consumption period
@@ -61,8 +61,8 @@ object Profiles {
     val SHARED = setOf(
         // The car
         "storage_clean_at", "clean_car_logs", "version", "paint", "roof", "wheel", "three_quarter", "rhd", "livery", "last_official",   // its look on the pages (CarLook, own file)
-        "stock_radio_off", "battery_kwh", "battery_model", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower",
-        "rhd_cached", "force_rhd", "popup_frame", "heat_seen", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
+        "stock_radio_off", "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower",
+        "rhd_cached", "force_rhd", "popup_frame", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
         "cap_samples", "soh_drop", "soh_km", "soh_kwh", "last_soc", "ref_km", "ref_low", "ref_soc", "power_cons_source", "power_scale_kw",
         // The shortcuts menu itself (MG's fog button), its aids memory
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode",
@@ -305,18 +305,6 @@ object Profiles {
         if (store(c).getString("start_profile", null) == id) setStartChoice(c, START_LAST)
         after()
         return null
-    }
-
-    /** The keys starting with [prefix] taken off every profile's stored settings (the smart brightness's "reset all"). */
-    fun forgetEverywhere(c: Context, prefix: String) {
-        val s = store(c)
-        val e = s.edit()
-        list(c).forEach { p ->
-            val data = try { JSONObject(s.getString("data_${p.id}", null) ?: return@forEach) } catch (_: Exception) { return@forEach }
-            data.keys().asSequence().toList().filter { it.startsWith(prefix) }.forEach { data.remove(it) }
-            e.putString("data_${p.id}", data.toString())
-        }
-        e.commit()
     }
 
     // ── The switch ──

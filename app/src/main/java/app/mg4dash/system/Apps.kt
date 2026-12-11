@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 
 /** Shortcuts to SAIC apps (components found on the car on 2026-10-13). */
 object Apps {
@@ -48,8 +47,6 @@ object Apps {
             fallback(context, component.packageName, label)
         }
     }
-
-    fun openPackage(context: Context, pkg: String, label: String = pkg): Boolean = fallback(context, pkg, label)
 
     /** The app exists on this firmware (known activity, package launcher or similar name): otherwise its button is hidden. */
     /** The first of [components] installed on this car (A9 or old SDK names, #116), else the first one. */

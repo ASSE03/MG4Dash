@@ -12,7 +12,6 @@ import app.mg4dash.map.LocationRepo
 import app.mg4dash.map.MapCard
 import app.mg4dash.pages.ClimateActivity
 import app.mg4dash.pages.PhoneActivity
-import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.ui.Fullscreen
 import app.mg4dash.ui.Dock
 import app.mg4dash.ui.SimpleHome
@@ -32,7 +31,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.mg4dash.ui.put
 import app.mg4dash.ui.putImage
 import app.mg4dash.ui.putTint
-import app.mg4dash.apps.AppsActivity
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.VehicleState
 import app.mg4dash.databinding.ActivityMainBinding
@@ -66,6 +64,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.mg4dash.system.StartTimes.mark("app start to home")
         if (!BuildConfig.MOCK && app.mg4dash.system.Maintenance.closeIfOn(this)) { closedForMaintenance = true; return }
         // #193 trials (-PcrashTest, never published): home's main thread blocked before its first frame, or a minute after it
         // "freezeboot": the same, only within 5 minutes of the car's start (so it can be made the home first)
@@ -89,7 +88,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // to show their buttons, instead of waiting for a return to the home screen (#19).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CarBridge.state.collect { if (!builtHeating && CarBridge.heatingShown(this@MainActivity)) recreate() }
+                CarBridge.state.collect { if (CarBridge.heatingKey(this@MainActivity) != builtHeating) recreate() }
             }
         }
         if (prefs.homeStyle == 1) {
@@ -99,7 +98,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             builtRight = Dock.rightSide(this)
             builtShortcuts = prefs.shortcutsMenu
             builtHideTitles = prefs.hideTitles
-            builtHeating = CarBridge.heatingShown(this)
+            builtHeating = CarBridge.heatingKey(this)
             builtConnections = prefs.connectionIcons
             val sh = SimpleHome(this)
             simple = sh
@@ -115,9 +114,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             return
         }
         registerReceiver(callChanged, android.content.IntentFilter("android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"))
+        app.mg4dash.system.StartTimes.mark("home: before its layout")
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet
+        app.mg4dash.system.StartTimes.mark("home: layout inflated")
         homePicture(b.root)
         b.fanGauge.segments = VehicleState.FAN_MAX
         // Touched or slid along: that fan level, sent once when lifted
@@ -324,7 +325,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 Card.MAP -> host(card, b.mapCard, false, { on ->
                     if (!on) setMapFullscreen(false)
                     applyMapApp(on)
-                    navBanner?.show(app.mg4dash.map.NavRepo.nav.value?.takeIf { on })
+                    navBanner?.show(app.mg4dash.ui.NavBanner.shown(app.mg4dash.map.NavRepo.nav.value, on, prefs.mapGuidance))
                     if (on) renderLocation(LocationRepo.location.value, CarBridge.state.value)
                 })
                 Card.SHORTCUTS -> host(card, shortcutsHolder, true, { if (it) renderShortcuts() }, ::shortcutsOptions)
@@ -945,7 +946,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             else s.substringBeforeLast("-v").split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
         fun tokenState() = getString(if (prefs.mapboxToken.isBlank()) R.string.st_mapbox_no_token else R.string.st_mapbox_token_set)
         app.mg4dash.ui.OptionsPopup(this, getString(R.string.st_style_map), R.drawable.ic_map)
-            .choice(getString(R.string.st_map_zoom), null, listOf("14", "15", "16", "17", "18"), { prefs.mapZoom - 14 }) { prefs.mapZoom = 14 + it }
+            .stepper(getString(R.string.st_map_zoom), null, app.mg4dash.ui.Stepper(this, prefs.MAP_ZOOMS.first, prefs.MAP_ZOOMS.last,
+                label = { "$it" }, typedTitle = getString(R.string.st_map_zoom), valueMinDp = 72,
+                get = { prefs.mapZoom }, set = { prefs.mapZoom = it }))
             .choice(getString(R.string.st_map_theme), null, listOf(R.string.st_mode_auto, R.string.st_mode_light, R.string.st_mode_dark).map { getString(it) }, { prefs.mapTheme }) { prefs.mapTheme = it }
             .toggle(getString(R.string.st_map_radars), getString(R.string.st_map_radars_desc), { prefs.mapRadars }) { prefs.mapRadars = it }
             .choice(getString(R.string.st_map_source), null, listOf("OpenStreetMap", "Mapbox"), { prefs.mapSource }) { prefs.mapSource = it }
@@ -973,6 +976,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 }
             }
             .toggle(getString(R.string.st_map_offline_switch).trimEnd(' ', ':', ' ', ' '), getString(R.string.st_map_offline_switch_desc), { prefs.mapOfflineSwitch }) { prefs.mapOfflineSwitch = it }
+            .toggle(getString(R.string.st_map_radar), getString(R.string.st_map_radar_desc), { prefs.mapRadar }) { prefs.switchRadar(it); mapCard.applyRadar() }
+            .toggle(getString(R.string.st_map_guidance), getString(R.string.st_map_guidance_desc), { prefs.mapGuidance }) {
+                prefs.mapGuidance = it
+                navBanner?.show(app.mg4dash.ui.NavBanner.shown(app.mg4dash.map.NavRepo.nav.value, isShown(Card.MAP), it))
+            }
             .show {
                 val changed = app.mg4dash.map.MapTiles.signature(this, false) + prefs.mapRadars != tiles
                 if (prefs.mapZoom != zoom || prefs.mapTheme != theme || changed) app.mg4dash.ui.Themes.recreateSmooth(this) else refreshCards()
@@ -1064,7 +1072,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         app.mg4dash.system.HomeConfirm.show(this)
         // Home layout changed in the settings: rebuild the screen
         if ((prefs.homeStyle == 1) != simpleMode || (!simpleMode && HomeSlots.layoutOf(prefs) != slotLayout) || Dock.vertical(this) != builtVertical || (builtVertical && Dock.rightSide(this) != builtRight) || prefs.shortcutsMenu != builtShortcuts || prefs.hideTitles != builtHideTitles ||
-            CarBridge.heatingShown(this) != builtHeating || (!simpleMode && cardPower != builtCardPower) || (!simpleMode && prefs.cardsOff != builtCardsOff) ||
+            CarBridge.heatingKey(this) != builtHeating || (!simpleMode && cardPower != builtCardPower) || (!simpleMode && prefs.cardsOff != builtCardsOff) ||
             prefs.connectionIcons != builtConnections ||
             app.mg4dash.ui.Themes.signature(this) != themeSig) { app.mg4dash.ui.Themes.recreateSmooth(this); return }
         // Map app uninstalled in the meantime (#54): back to the OpenStreetMap map
@@ -1179,7 +1187,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         builtRight = Dock.rightSide(this)
         builtShortcuts = prefs.shortcutsMenu
         builtHideTitles = prefs.hideTitles
-        builtHeating = CarBridge.heatingShown(this)
+        builtHeating = CarBridge.heatingKey(this)
     }
 
     private var builtVertical = false
@@ -1187,7 +1195,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private var builtRight = false
     private var builtShortcuts = true
     private var builtHideTitles = false
-    private var builtHeating = false
+    private var builtHeating = 0
 
 
     // ── Clim ─────────────────────────────────────────────────────────────────
@@ -1220,10 +1228,12 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             }, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (8 * d).toInt() })
             setOnClickListener { onClick() }
         }
-        heatSeatL = chip(R.drawable.ic_seat_heat_0, false) { CarBridge.stepSeatHeat(true) }
-        heatWheel = chip(R.drawable.ic_wheel_heat, false) { CarBridge.toggleWheelHeat() }
-        heatSeatR = chip(R.drawable.ic_seat_heat_0, true) { CarBridge.stepSeatHeat(false) }
-        listOf(heatSeatL, heatWheel, heatSeatR).forEachIndexed { i, v ->
+        // Only what the car has (a wheel without seats, seats without a wheel)
+        val seats = CarBridge.seatsShown(this); val wheel = CarBridge.wheelShown(this)
+        heatSeatL = if (seats) chip(R.drawable.ic_seat_heat_0, false) { CarBridge.stepSeatHeat(true) } else null
+        heatWheel = if (wheel) chip(R.drawable.ic_wheel_heat, false) { CarBridge.toggleWheelHeat() } else null
+        heatSeatR = if (seats) chip(R.drawable.ic_seat_heat_0, true) { CarBridge.stepSeatHeat(false) } else null
+        listOfNotNull(heatSeatL, heatWheel, heatSeatR).forEachIndexed { i, v ->
             header.addView(v, LinearLayout.LayoutParams((96 * d).toInt(), (40 * d).toInt()).apply { if (i > 0) leftMargin = (10 * d).toInt() })
         }
     }
@@ -2921,7 +2931,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 launch { MediaHub.now.collect { renderMedia(it) } }
                 launch { LocationRepo.location.collect { renderLocation(it, CarBridge.state.value) } }
                 // DiAuto guidance: banner on the map (not on the shortcuts)
-                launch { app.mg4dash.map.NavRepo.nav.collect { n -> navBanner?.show(n?.takeIf { isShown(Card.MAP) }) } }
+                launch { app.mg4dash.map.NavRepo.nav.collect { n -> navBanner?.show(app.mg4dash.ui.NavBanner.shown(n, isShown(Card.MAP), prefs.mapGuidance)) } }
                 launch { while (true) { updatePower(); delay(1_000) } }
                 // Startup (#64): home is built with the last known theme; as soon as the car
                 // answers, the lights state is read and the theme changed at once, without waiting for the 5 s loop

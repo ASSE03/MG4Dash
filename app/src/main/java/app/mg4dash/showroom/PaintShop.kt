@@ -147,7 +147,7 @@ object PaintShop {
                 val tmp = java.io.File(dir, "${view.key}.tmp")
                 tmp.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }   // lossless
                 tmp.renameTo(java.io.File(dir, "${view.key}.png"))
-                java.io.File(dir, "${view.key}.key").writeText(diskKey(k))
+                app.mg4dash.system.FileWrites.write(java.io.File(dir, "${view.key}.key"), diskKey(k))
             } catch (e: Exception) { app.mg4dash.system.Log.w("Showroom", "car to disk: ${e.message}") }
         }, "car-paint-save").start()
     }
@@ -161,7 +161,7 @@ object PaintShop {
 
     private fun decode(ctx: Context, name: String, w: Int, h: Int): Bitmap {
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inPremultiplied = false; inScaled = false }
-        val full = ctx.assets.open(DIR + name).use { BitmapFactory.decodeStream(it, null, o) } ?: error("image $name")
+        val full = Patched.decode(ctx, name, o) ?: error("image $name")
         if (full.width == w && full.height == h) return full
         return Bitmap.createScaledBitmap(full, w, h, true).also { if (it !== full) full.recycle() }
     }
@@ -210,7 +210,7 @@ object PaintShop {
     /** The full-size picture, then one pixel out of N: never smoothed, a coordinate's two bytes are in different channels. */
     private fun nearest(ctx: Context, name: String, w: Int, h: Int): IntArray {
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inPremultiplied = false; inScaled = false }
-        val full = ctx.assets.open(DIR + name).use { BitmapFactory.decodeStream(it, null, o) } ?: error("image $name")
+        val full = Patched.decode(ctx, name, o) ?: error("image $name")
         val fw = full.width; val fh = full.height
         val src = pixels(full); full.recycle()
         if (fw == w && fh == h) return src
@@ -271,7 +271,7 @@ object PaintShop {
 
     private fun layer(ctx: Context, name: String): Bitmap {
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
-        return ctx.assets.open(DIR + name).use { BitmapFactory.decodeStream(it, null, o) } ?: error("image $name")
+        return Patched.decode(ctx, name, o) ?: error("image $name")
     }
 
     /** Fun paints and liveries: each pixel's colour from its 3D point and normal ([Shade]). */
@@ -349,6 +349,15 @@ object PaintShop {
             RectF(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale), paint)
         if (cfg.trim) m.trim?.let { box -> put(p.trim ?: layer(ctx, "${cfg.view.prefix}_trim.webp").also { p.trim = it }, box) }
         cfg.wheel?.let { wh -> m.wheels[wh.id]?.let { box -> put(p.wheels.getOrPut(wh) { layer(ctx, "${cfg.view.prefix}_wh_${wh.id}.webp") }, box) } }
+        if (cfg.view == View.SIDE && cfg.wheel == Wheel.XP18) {
+            val rimRatio = m.anchors.getJSONObject("rims").getDouble(Wheel.XP18.id).toFloat()
+            for ((axle, side) in listOf("front" to 1, "rear" to -1)) {
+                val wheel = m.anchors.getJSONObject(axle)
+                val hub = wheel.getJSONArray("c")
+                RimLayers.trimProfileCaliper(bmp, hub.getDouble(0).toFloat() * scale, hub.getDouble(1).toFloat() * scale,
+                    wheel.getDouble("ry").toFloat() * rimRatio * scale, side)
+            }
+        }
         return bmp
     }
 }

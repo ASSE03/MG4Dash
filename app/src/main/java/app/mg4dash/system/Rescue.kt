@@ -20,7 +20,7 @@ object Rescue {
     private const val TAG = "Rescue"
     const val PKG = "app.mg4dash.rescue"
     /** Version of the embedded rescue app (versionCode of rescue/build.gradle.kts). */
-    const val BUNDLED_VERSION = 19L
+    const val BUNDLED_VERSION = 20L
     /** The first rescue that takes over after MG4Dash's update (UPDATED). */
     const val HANDS_OVER_FROM = 4L
     private const val ASSET = "rescue.apk"
@@ -36,8 +36,12 @@ object Rescue {
         RescueLink.sync(context, word)
     }
 
+    /** Test seam: how many signs of life were asked in this process (counted before anything else). */
+    @Volatile internal var aliveAsked = 0
+
     /** MG4Dash's sign of life during this head unit boot: home's first frame drawn. */
     fun alive(context: Context) {
+        aliveAsked++
         if (BuildConfig.MOCK) return
         try {
             val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -58,6 +62,7 @@ object Rescue {
                 if (done) return
                 done = true
                 firstFrameDrawn = true
+                StartTimes.mark("home: first frame")
                 alive(activity.applicationContext)
                 // (removing a draw listener while drawing is refused: done after)
                 decor.post { try { decor.viewTreeObserver.removeOnDrawListener(this) } catch (_: Exception) {} }
@@ -235,22 +240,7 @@ object Rescue {
         try {
             val apk = File(context.cacheDir, ASSET)
             context.assets.open(ASSET).use { i -> apk.outputStream().use { o -> i.copyTo(o) } }
-            val pi = context.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setAppPackageName(PKG)
-                setInstallLocation(android.content.pm.PackageInfo.INSTALL_LOCATION_INTERNAL_ONLY)
-                try {
-                    val f = javaClass.getField("installFlags")
-                    f.setInt(this, f.getInt(this) or 0x00000010)   // INSTALL_INTERNAL, like "pm install -f"
-                } catch (e: Exception) { Log.w(TAG, "INSTALL_INTERNAL flag: ${e.message}") }
-            }
-            val id = pi.createSession(params)
-            pi.openSession(id).use { s ->
-                apk.inputStream().use { input -> s.openWrite("base.apk", 0, apk.length()).use { o -> input.copyTo(o); s.fsync(o) } }
-                val sender = android.app.PendingIntent.getBroadcast(context, id, Intent(context, Result::class.java),
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-                s.commit(sender.intentSender)
-            }
+            InstallSession.install(context, PKG, apk) { InstallSession.broadcast(context, it, Intent(context, Result::class.java)) }
             Log.i(TAG, "installing rescue app $BUNDLED_VERSION (installed: $installed)")
         } catch (e: Exception) {
             Log.w(TAG, "install failed: ${e.message}")
@@ -283,10 +273,14 @@ object Rescue {
      * is not yet (installed 30 s after the start): "Replace SAIC home" then waits for it.
      */
     fun ready(context: Context): Boolean {
+        testReady?.let { return it }
         if (BuildConfig.MOCK) return true
         val ok = try { Settings.Global.getString(context.contentResolver, KEY_OK) } catch (_: Exception) { null }
         return ready(installedVersion(context), ok, BUNDLED_VERSION)
     }
+
+    /** Tests: the rescue's readiness as given (the emulator build has none). */
+    @Volatile internal var testReady: Boolean? = null
 
     internal fun ready(installed: Long, ok: String?, bundled: Long): Boolean =
         installed >= bundled && (ok?.substringBefore(':')?.toLongOrNull() ?: -1L) >= bundled
@@ -325,6 +319,10 @@ object Rescue {
 
     /** Why the rescue's last install failed (Android's message), or null. */
     fun installError(context: Context): String? = try { Prefs(context).raw.getString(PREF_INSTALL_ERROR, null) } catch (_: Exception) { null }
+
+    private fun clearInstallError(context: Context) {
+        try { Prefs(context).raw.edit().remove(PREF_INSTALL_ERROR).apply() } catch (_: Exception) { }
+    }
 
     private fun noteInstallError(context: Context, why: String?) {
         try { Prefs(context).raw.edit().putString(PREF_INSTALL_ERROR, why?.take(200) ?: "?").apply() } catch (_: Exception) { }
@@ -377,6 +375,8 @@ object Rescue {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
             Log.i(TAG, "rescue install result: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
             if (status == PackageInstaller.STATUS_SUCCESS) {
+                // Installed: an earlier failure no longer explains anything (review 09/12)
+                clearInstallError(context)
                 val app = context.applicationContext
                 Thread { checkInstalled(app) }.start()
             } else if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {

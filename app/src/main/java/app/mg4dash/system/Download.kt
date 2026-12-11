@@ -38,7 +38,7 @@ object Download {
     class Failure(val reason: Reason, val done: Long = 0, val total: Long = 0, cause: Throwable? = null) :
         IOException("$reason at $done of $total bytes", cause)
 
-    enum class Reason { NO_ANSWER, STALLED, TOO_SLOW, NO_WIFI, HTTP, NETWORK_GONE }
+    enum class Reason { NO_ANSWER, STALLED, TOO_SLOW, NO_WIFI, HTTP, NETWORK_GONE, BUSY }
 
     /** The wait between two tries (shortened by the tests). */
     internal var sleep: (Long) -> Unit = { Thread.sleep(it) }
@@ -123,11 +123,19 @@ object Download {
 
     /** [url] into [out], what is missing of it only; [step] follows it. Network: off the main thread. */
     fun fetch(context: Context, url: String, out: File, sizeHint: Long, step: (Step) -> Unit) {
+        // One writer per file: a second caller (two dialogs, Settings opened again) is refused, not mixed in
+        Jobs.exclusive("download:" + out.absolutePath) { fetchAlone(context, url, out, sizeHint, step) } ?: throw Failure(Reason.BUSY)
+    }
+
+    private fun fetchAlone(context: Context, url: String, out: File, sizeHint: Long, step: (Step) -> Unit) {
         val part = File(out.parentFile, out.name + ".part")
         out.delete()
-        // What came of an earlier try of the same file resumes; another file's (an older version) starts over
-        val of = File(out.parentFile, out.name + ".url")
-        if (!part.exists() || (try { of.readText() } catch (_: Exception) { "" }) != url) { part.delete(); of.writeText(url) }
+        // What came of an earlier try of the same file resumes, only when the server's tag (ETag) of those bytes is
+        // known, sent back with If-Range: content replaced under the same URL then comes whole. Another file's (an
+        // older version), or bytes without a tag, start over.
+        val of = tagFile(part)
+        val earlier = try { of.readLines() } catch (_: Exception) { emptyList() }
+        if (!part.exists() || earlier.firstOrNull() != url || earlier.getOrNull(1).isNullOrEmpty()) { part.delete(); of.writeText(url) }
         val startedAt = android.os.SystemClock.elapsedRealtime()
         fun left() = TOTAL_MS - (android.os.SystemClock.elapsedRealtime() - startedAt)
         var picks = networks(context)
@@ -220,6 +228,8 @@ object Download {
                 return r
             } catch (e: Exception) {
                 Log.w(TAG, "$what on ${p.label}: ${e.message}")
+                // The server answered with a refusal that holds for every network (#201: GitHub's limit)
+                if (e is Final) throw e
                 last = e
             }
         }
@@ -227,6 +237,9 @@ object Download {
         if (!answered) throw NoInternet(what, last)
         throw last ?: IOException("$what: no network")
     }
+
+    /** A failure that another network would not change: [firstWorking] stops there. */
+    interface Final
 
     /** No network could resolve a name: the head unit has no internet (DNS) at all. */
     class NoInternet(what: String, cause: Throwable?) : IOException("$what: no network resolves names (no internet)", cause)
@@ -251,16 +264,25 @@ object Download {
     }
 
     /** One try: redirects followed (5 at most), the rest asked with Range, appended to [part]. */
+    /** The URL of [part]'s bytes and their tag, one per line (see [fetch]). */
+    private fun tagFile(part: File) = File(part.parentFile, part.name.removeSuffix(".part") + ".url")
+
     private fun once(net: Network?, start: URL, part: File, sizeHint: Long, startedAt: Long, step: (Step) -> Unit) {
-        val have = part.length()
+        val tags = tagFile(part)
+        var have = part.length()
+        val tag = if (have > 0) try { tags.readLines().getOrNull(1)?.takeIf { it.isNotEmpty() } } catch (_: Exception) { null } else null
         var url = start
         var hops = 0
         while (true) {
-            val r = request(net, url, have)
+            val r = request(net, url, have, if (have > 0) tag else null)
             if (r.code in 300..399 && hops < 5) {
                 val loc = r.headers["location"] ?: run { r.close(); throw Failure(Reason.HTTP) }
                 r.close(); url = URL(url, loc); hops++; continue
             }
+            // The range refused (the bytes kept are already the whole file, or the file changed): from the start
+            if (r.code == 416 && have > 0) { r.close(); part.delete(); have = 0; url = start; hops = 0; continue }
+            // The tag of the bytes about to be written, for a later resume (none: no resume)
+            if (r.code == 200 || r.code == 206) try { tags.writeText(start.toString() + "\n" + (r.headers["etag"]?.takeIf { !it.startsWith("W/") } ?: "")) } catch (_: Exception) {}
             r.use {
                 if (r.code != 200 && r.code != 206) throw Failure(Reason.HTTP, have, sizeHint, IOException("HTTP ${r.code}"))
                 val append = r.code == 206
@@ -293,7 +315,7 @@ object Download {
      * GET [url] from byte [from], the connection made here: HttpURLConnection tries the addresses in the system's
      * order, 8 s or more each, and cannot be told IPv4 first.
      */
-    private fun request(net: Network?, url: URL, from: Long): Response {
+    private fun request(net: Network?, url: URL, from: Long, ifRange: String? = null): Response {
         val host = url.host
         val https = url.protocol.equals("https", true)
         val port = if (url.port > 0) url.port else if (https) 443 else 80
@@ -333,6 +355,7 @@ object Download {
             append("Host: ").append(host).append("\r\n")
             append("User-Agent: MG4Dash\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n")
             if (from > 0) append("Range: bytes=").append(from).append("-\r\n")
+            if (from > 0 && ifRange != null) append("If-Range: ").append(ifRange).append("\r\n")
             append("\r\n")
         }
         s.getOutputStream().apply { write(req.toByteArray(Charsets.ISO_8859_1)); flush() }

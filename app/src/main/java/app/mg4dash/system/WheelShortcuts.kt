@@ -76,10 +76,18 @@ object WheelShortcuts {
     const val STOP = "windows/stop"
     /** Short press only: the car's Climate function, SystemUI's climate pop-up (30/11; every firmware 06/12, [WheelNative]). */
     const val HVAC_POPUP = "native/hvac_popup"
+    /** #207: what the bar's Android Auto button does (the phone's projection, MG4Link or the chosen app), any press. */
+    const val PROJECTION = "open/projection"
     /** Heated seats and steering wheel (#162): commands, for equipped cars only ([app.mg4dash.car.CarBridge.heatingShown]). */
     const val SEAT_HEAT_L = "heat/seat_l"
     const val SEAT_HEAT_R = "heat/seat_r"
     const val WHEEL_HEAT = "heat/wheel"
+    /** The seats' commands where the car has the seats, the wheel's where it has the wheel. */
+    fun heatOffered(c: android.content.Context, target: String?): Boolean = when (target) {
+        SEAT_HEAT_L, SEAT_HEAT_R -> app.mg4dash.car.CarBridge.seatsShown(c)
+        WHEEL_HEAT -> app.mg4dash.car.CarBridge.wheelShown(c)
+        else -> false
+    }
     fun heatLabel(target: String?): Int? = when (target) {
         SEAT_HEAT_L -> R.string.pf_seat_left; SEAT_HEAT_R -> R.string.pf_seat_right; WHEEL_HEAT -> R.string.sc_wheel_heat
         else -> null
@@ -96,7 +104,7 @@ object WheelShortcuts {
      */
     internal fun runs(target: String?, popupShown: Boolean): Boolean = when {
         target == null || target == HVAC_POPUP -> false
-        popupShown && target.startsWith("page/") -> false
+        popupShown && (target.startsWith("page/") || target == PROJECTION) -> false
         else -> true
     }
     private fun popupShown() = app.mg4dash.car.CarProps.getInt(app.mg4dash.car.CarProps.SWC_FUNCTION) == app.mg4dash.climate.WheelCentre.CLIMATE
@@ -163,8 +171,21 @@ object WheelShortcuts {
         if (target?.startsWith("profile/") == true)
             return Profiles.list(c).firstOrNull { it.id == target.substringAfter('/') }?.let { c.getString(R.string.pf_menu, it.name) } ?: c.getString(R.string.wh_none)
         if (target == HVAC_POPUP) return c.getString(R.string.wh_hvac_popup)
+        if (target == PROJECTION) return c.getString(R.string.wh_projection)
         return c.getString(WheelPage.values().find { target == "page/" + it.name }?.title ?: windowLabel(target) ?: heatLabel(target) ?: R.string.wh_none)
     }
+
+    /** The apps the Android Auto button can open: Android Auto (MG4Link), CarPlay and the app chosen for the button. */
+    internal fun projectionPackages(c: Context): Set<String> = setOfNotNull(Apps.ANDROID_AUTO.packageName, Apps.CARPLAY.packageName,
+        Prefs(c).dockAaTarget?.let { android.content.ComponentName.unflattenFromString(it)?.packageName })
+
+    /** #207 toggle: one of the button's apps is the top task. */
+    internal fun projectionInFront(top: String?, packages: Set<String>) = top != null && top in packages
+
+    @Suppress("DEPRECATION")
+    private fun topPackage(c: Context): String? = try {
+        (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getRunningTasks(1).firstOrNull()?.topActivity?.packageName
+    } catch (_: Exception) { null }
 
     private fun run(c: Context, target: String?) {
         target ?: return
@@ -179,8 +200,16 @@ object WheelShortcuts {
                 val page = WheelPage.values().find { it.name == target.substringAfter('/') } ?: return
                 c.startActivity(Intent(c, page.screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
+            // A toggle: Android Auto in front goes back to MG4Dash's home (the app and its connection stay);
+            // otherwise the bar's button through its invisible relay (a service has no activity to open it from)
+            target == PROJECTION -> if (projectionInFront(topPackage(c), projectionPackages(c))) {
+                Log.i("WheelShortcuts", "star: Android Auto in front, back to MG4Dash's home")
+                c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setComponent(HomeSwitcher.ours(c)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            } else c.startActivity(Intent(c, app.mg4dash.ui.OpenProjectionActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
             // Set earlier on a car without them: nothing
-            heatLabel(target) != null -> if (app.mg4dash.car.CarBridge.heatingShown(c)) when (target) {
+            heatLabel(target) != null -> if (heatOffered(c, target)) when (target) {
                 SEAT_HEAT_L -> app.mg4dash.car.CarBridge.stepSeatHeat(true)
                 SEAT_HEAT_R -> app.mg4dash.car.CarBridge.stepSeatHeat(false)
                 else -> app.mg4dash.car.CarBridge.toggleWheelHeat()

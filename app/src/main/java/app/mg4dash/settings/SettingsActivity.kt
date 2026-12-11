@@ -327,7 +327,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         fun install(r: app.mg4dash.system.Updater.Release) {
-            if (!U.start(this, r)) updState.text = getString(R.string.st_update_busy)
+            if (!U.start(this, r)) updState.text = getString(if (app.mg4dash.system.InstallGate.allowed(this)) R.string.st_update_busy else R.string.st_update_parked)
         }
         updButton.setOnClickListener {
             // After a failure: the same release again, at once, if it is still newer; otherwise a new check (02/12, Marc:
@@ -338,7 +338,7 @@ class SettingsActivity : AppCompatActivity() {
             updState.text = getString(R.string.st_update_checking)
             lifecycleScope.launch {
                 var failed = false
-                var offline = false
+                var error: Exception? = null
                 // Updates on Wi-Fi only: one more try a moment later before an error (02/12, Marc: the Wi-Fi just joined)
                 fun once(): app.mg4dash.system.Updater.Release? = app.mg4dash.system.Updater.latest(prefs.updateBeta)
                 val r = withContext(Dispatchers.IO) { try { try { once() } catch (first: Exception) {
@@ -347,16 +347,14 @@ class SettingsActivity : AppCompatActivity() {
                     Thread.sleep(app.mg4dash.system.Updater.RETRY_MS); once()
                 } } catch (e: Exception) {
                     // "No internet" only when Android has no working network either; otherwise GitHub was not reached (02/12)
-                    Log.w("Update", "${e.message}"); failed = true
-                    offline = app.mg4dash.system.Updater.saysOffline(e, app.mg4dash.system.Download.anyValidated(this@SettingsActivity)); null } }
+                    Log.w("Update", "${e.message}"); failed = true; error = e; null } }
                 val newer = r?.takeIf { app.mg4dash.system.Updater.isNewer(it.version) }
                 if (!failed) app.mg4dash.ui.UpdatePrompt.remember(this@SettingsActivity, app = r?.version)
                 if (newer != null) {
                     updButton.text = getString(R.string.st_upd_install_ver, newer.version)
                 }
                 updState.text = when {
-                    offline -> getString(R.string.st_update_no_internet)
-                    failed -> getString(R.string.st_update_error)
+                    failed -> app.mg4dash.system.Updater.errorText(this@SettingsActivity, error)
                     newer != null -> updateAvailable(BuildConfig.VERSION_NAME, r.version)
                     else -> getString(R.string.st_upd_current, BuildConfig.VERSION_NAME)
                 }
@@ -1012,27 +1010,39 @@ class SettingsActivity : AppCompatActivity() {
             if (app.mg4dash.system.DataUsage.updatesBlocked(this)) { state.text = getString(R.string.du_updates_wait); return@setOnClickListener }
             if (!A.begin()) { state.text = getString(R.string.st_aa_busy); return@setOnClickListener }
             state.text = getString(R.string.st_update_checking)
+            // The flag is given back whenever Settings goes away before the install starts (Back, day/night
+            // recreation): a check cut short or a dialog closed with the screen would leave MG4Link "busy"
+            var started = false
+            val lease = object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) { if (!started) A.end() }
+            }
+            lifecycle.addObserver(lease)
+            // A later check of this screen has its own lease: this one stops watching once given back or handed over
+            fun release() { lifecycle.removeObserver(lease); A.end() }
             lifecycleScope.launch {
-                val r = withContext(Dispatchers.IO) { try { A.latest(prefs.updateBeta) } catch (e: Exception) { Log.w("Update", "${A.NAME}: ${e.message}"); null } }
-                if (r == null) { A.end(); state.text = getString(R.string.st_update_error); return@launch }
+                var error: Exception? = null
+                val r = withContext(Dispatchers.IO) { try { A.latest(prefs.updateBeta) } catch (e: Exception) { Log.w("Update", "${A.NAME}: ${e.message}"); error = e; null } }
+                if (r == null) { release(); state.text = app.mg4dash.system.Updater.errorText(this@SettingsActivity, error); return@launch }
                 found = r
                 cur = A.installedVersion(this@SettingsActivity) ?: cur
-                if (!app.mg4dash.system.Updater.isNewer(r.version, cur!!)) { A.end(); state.text = getString(R.string.st_upd_current, cur); return@launch }
+                if (!app.mg4dash.system.Updater.isNewer(r.version, cur!!)) { release(); state.text = getString(R.string.st_upd_current, cur); return@launch }
                 showState()
-                var started = false
                 run { var dialogRef: android.app.AlertDialog? = null; dialogRef = app.mg4dash.ui.Windows.show(this@SettingsActivity, getString(R.string.st_aa_available, r.version),
                     app.mg4dash.ui.Windows.message(this@SettingsActivity, android.text.SpannableStringBuilder(app.mg4dash.system.Updater.dataWarning(this@SettingsActivity, r) + "\n" + getString(R.string.st_aa_session_warning)).apply {
                         setSpan(android.text.style.ForegroundColorSpan(color(R.color.accent_heat)), 0, length, 0)
                         append("\n\n").append(app.mg4dash.system.Updater.plainNotes(r.notes))
                     }), widthDp = 1100,
-                    onDismiss = { if (!started) { A.end(); showState() } },
+                    onDismiss = { if (!started) { release(); showState() } },
                     buttons = listOf(app.mg4dash.ui.Rows.actionButton(this@SettingsActivity, getString(R.string.st_update_install)) { dialogRef?.dismiss();
                         started = true
+                        lifecycle.removeObserver(lease)
                         lifecycleScope.launch {
                             try {
                                 val apk = withContext(Dispatchers.IO) {
                                     A.download(this@SettingsActivity, r) { pct -> runOnUiThread { state.text = getString(R.string.st_update_downloading, pct) } }
                                 }
+                                // Downloaded while driving: installed only once stopped (asked again then)
+                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { release(); state.text = getString(R.string.st_update_parked); return@launch }
                                 state.text = getString(R.string.st_aa_installing)
                                 A.listener = { ok -> runOnUiThread {
                                     cur = A.installedVersion(this@SettingsActivity) ?: cur
@@ -1043,7 +1053,7 @@ class SettingsActivity : AppCompatActivity() {
                                 withContext(Dispatchers.IO) { A.install(this@SettingsActivity, apk, r.version) }
                             } catch (e: Exception) {
                                 Log.w("Update", "${A.NAME}: ${e.message}")
-                                A.end()
+                                release()
                                 state.text = getString(R.string.st_update_error)
                             }
                         }
@@ -1085,8 +1095,9 @@ class SettingsActivity : AppCompatActivity() {
             if (app.mg4dash.system.DataUsage.updatesBlocked(this)) { state.text = getString(R.string.du_updates_wait); return }
             state.text = getString(R.string.st_update_checking)
             lifecycleScope.launch {
-                val r = withContext(Dispatchers.IO) { try { R2.latest(prefs.updateBeta) } catch (e: Exception) { Log.w("Update", "Radio Dash: ${e.message}"); null } }
-                if (r == null) { state.text = getString(R.string.st_update_error); return@launch }
+                var error: Exception? = null
+                val r = withContext(Dispatchers.IO) { try { R2.latest(prefs.updateBeta) } catch (e: Exception) { Log.w("Update", "Radio Dash: ${e.message}"); error = e; null } }
+                if (r == null) { state.text = app.mg4dash.system.Updater.errorText(this@SettingsActivity, error); return@launch }
                 app.mg4dash.ui.UpdatePrompt.remember(this@SettingsActivity, rd = r.version)
                 val cur = R2.installedVersion(this@SettingsActivity)
                 if (cur != null && !app.mg4dash.system.Updater.isNewer(r.version, cur)) { state.text = getString(R.string.st_upd_current, cur); return@launch }
@@ -1103,6 +1114,7 @@ class SettingsActivity : AppCompatActivity() {
                                 val apk = withContext(Dispatchers.IO) {
                                     R2.download(this@SettingsActivity, r) { pct -> runOnUiThread { state.text = getString(R.string.st_update_downloading, pct) } }
                                 }
+                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { state.text = getString(R.string.st_update_parked); return@launch }
                                 state.text = getString(R.string.st_rd_installing)
                                 R2.listener = { ok -> runOnUiThread {
                                     showState()
@@ -1607,6 +1619,7 @@ class SettingsActivity : AppCompatActivity() {
                 is app.mg4dash.system.WebEngine.Failure.Refused -> getString(R.string.st_web_engine_refused, why.message)
                 app.mg4dash.system.WebEngine.Failure.Download -> getString(R.string.st_update_error)
                 app.mg4dash.system.WebEngine.Failure.NoAnswer -> getString(R.string.st_web_engine_no_answer)
+                app.mg4dash.system.WebEngine.Failure.Busy -> getString(R.string.st_update_busy)
             }
         }
         b.setOnClickListener {
@@ -1831,9 +1844,6 @@ class SettingsActivity : AppCompatActivity() {
         paint()
         return buttons.toTypedArray()
     }
-
-    private fun styleButtons(labels: List<Int>, current: () -> Int, onPick: (Int) -> Unit) =
-        choiceButtons(labels.map { getString(it) }, current, onPick)
 
     private fun row(parent: LinearLayout, vararg views: View) {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

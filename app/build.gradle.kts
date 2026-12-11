@@ -12,8 +12,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 34105
-        versionName = "1.9.1-beta2-fork.5"
+        versionCode = 34601
+        versionName = "1.9.2-beta3-fork.1"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -52,6 +52,12 @@ android {
         }
     }
 
+    // Only the app's own languages kept from the libraries' resources (09/12, size pass): the others would show a
+    // library's few strings in a language the rest of MG4Dash does not speak
+    androidResources {
+        localeFilters += listOf("en", "cs", "de", "es", "fr", "it", "nl", "tr")
+    }
+
     buildFeatures {
         buildConfig = true
         viewBinding = true
@@ -67,6 +73,8 @@ android {
         // The screenshot renders build many home screens: more than the default 512 MB
         unitTests.all {
             it.maxHeapSize = "2g"
+            // The embedded APKs' versions are checked (EmbeddedApksTest): a new one reruns the tests
+            it.inputs.dir("src/car/assets")
             // The suite keeps memory from test to test: 2 GB filled up around the S/T classes and the GC thrashed (29/11)
             it.forkEvery = 80L
             // Screens rendered to images (category Screenshot): apart, slow (-Pscreenshots: them only; -PallTests: everything)
@@ -99,6 +107,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.6.1")
+    // Property-based tests (audit phase 2), called from the JUnit 4 tests
+    testImplementation("io.kotest:kotest-property:6.2.6")
 }
 
 // No embedded ART profile (assets/dexopt): on the car, the "speed-profile" compilation

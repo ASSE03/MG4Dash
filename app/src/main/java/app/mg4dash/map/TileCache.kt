@@ -160,7 +160,7 @@ object TileCache {
                 if (!logged) { logged = true; pages(d).let { p -> Log.i(TAG, "cache.db: auto_vacuum ${p.autoVacuum}, page_size ${p.pageSize}, page_count ${p.pageCount}, freelist ${p.freelist}, in use ${p.used / 1_048_576} MB, file ${db.length() / 1_048_576} MB") } }
                 incremental(d)
                 trim(d)
-                if (giveBack(d, db) && pages(d).autoVacuum == 0L) worker.post { try { copy(db.parentFile!!) } catch (e: Throwable) { Log.w(TAG, "copy: ${e.message}") } }
+                if (copyDue(db.parentFile!!, giveBack(d, db), pages(d).autoVacuum)) worker.post { try { copy(db.parentFile!!) } catch (e: Throwable) { Log.w(TAG, "copy: ${e.message}") } }
             } catch (e: Exception) { Log.w(TAG, "size: ${e.message}"); showedSince = true }
         }
     }
@@ -237,6 +237,16 @@ object TileCache {
 
     // ── A file far over the limit in mode 0, copied down ──
 
+    /** Tests: where a copy is cut short (the process dying before the copy is marked finished). */
+    @androidx.annotation.VisibleForTesting internal var beforeMark: (() -> Unit)? = null
+
+    /**
+     * A copy down is due: only a copy can give the room back ([giveBack] true in mode 0), and none is finished yet
+     * (the old file stays until the next start: once copied, not again every [FLUSH_MS]).
+     */
+    internal fun copyDue(dir: File, giveBack: Boolean, autoVacuum: Long): Boolean =
+        giveBack && autoVacuum == 0L && !File(dir, NEW_OK).exists()
+
     private fun files(dir: File, name: String) = listOf("", "-journal", "-wal", "-shm").map { File(dir, name + it) }
 
     /** What the last run left: the finished copy in place of the old file, or the old file removed. */
@@ -267,6 +277,8 @@ object TileCache {
     internal fun copy(dir: File, keep: Long = TRIM, free: Long = dir.usableSpace): Long {
         val db = File(dir, DB)
         val out = File(dir, NEW)
+        // Not finished until marked again: a copy cut short is never taken for a finished one at the next start
+        File(dir, NEW_OK).delete()
         files(dir, NEW).forEach { it.delete() }
         if (free < keep + 50L * 1024 * 1024) {
             File(dir, DROP).createNewFile()
@@ -284,23 +296,30 @@ object TileCache {
             val seen = hasSeen(n, "old")
             val from = if (seen) "old.tiles t LEFT JOIN old.$SEEN s ON s.key = t.key AND s.provider = t.provider"
                 else "old.tiles t LEFT JOIN (SELECT NULL AS key, NULL AS provider, NULL AS day) s ON 0"
-            // The last day of use from which the most recent tiles fit in [keep]
+            // The most recently used tiles that fit in [keep], tile by tile (a whole last day could hold far more)
             var total = 0L
-            var cutoff = Long.MIN_VALUE
-            n.rawQuery("SELECT $LAST_USE AS u, LENGTH(t.tile) FROM $from WHERE t.expires IS NOT NULL ORDER BY u DESC", null).use { c ->
-                while (c.moveToNext()) {
-                    val len = c.getLong(1)
-                    if (total + len > keep) break
-                    total += len; cutoff = c.getLong(0)
+            n.execSQL("CREATE TEMP TABLE pick (key INTEGER, provider TEXT)")
+            n.beginTransaction()
+            try {
+                val add = n.compileStatement("INSERT INTO pick VALUES (?, ?)")
+                n.rawQuery("SELECT $LAST_USE AS u, LENGTH(t.tile), t.key, t.provider FROM $from WHERE t.expires IS NOT NULL ORDER BY u DESC, t.key DESC", null).use { c ->
+                    while (c.moveToNext()) {
+                        val len = c.getLong(1)
+                        if (total + len > keep) break
+                        total += len
+                        add.bindLong(1, c.getLong(2)); add.bindString(2, c.getString(3)); add.executeInsert()
+                    }
                 }
-            }
+                n.setTransactionSuccessful()
+            } finally { n.endTransaction() }
             if (total > 0) {
-                n.execSQL("INSERT INTO tiles SELECT t.key, t.provider, t.tile, t.expires FROM $from WHERE t.expires IS NOT NULL AND $LAST_USE >= ?", arrayOf<Any>(cutoff))
+                n.execSQL("INSERT INTO tiles SELECT t.key, t.provider, t.tile, t.expires FROM old.tiles t JOIN pick p ON p.key = t.key AND p.provider = t.provider")
                 if (seen) n.execSQL("INSERT INTO $SEEN SELECT s.key, s.provider, s.day FROM old.$SEEN s JOIN tiles t ON t.key = s.key AND t.provider = s.provider")
             }
             copied = total
             n.execSQL("DETACH DATABASE old")
         }
+        beforeMark?.invoke()
         File(dir, NEW_OK).createNewFile()
         Log.i(TAG, "tile cache of ${db.length() / 1_048_576} MB copied down to ${out.length() / 1_048_576} MB, in place at the next start")
         return copied

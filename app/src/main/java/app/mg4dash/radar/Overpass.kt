@@ -110,7 +110,6 @@ object Overpass {
     const val SKIP_AFTER = 2
     /** How long a server that gives no answer is left out, longer each time it does it again: 1, 2, 5, 10, then 30 min. */
     val SKIP_STEPS_MS = listOf(1L, 2L, 5L, 10L, 30L).map { it * 60_000L }
-    val SKIP_MS: Long get() = SKIP_STEPS_MS.last()
     private val strikes = java.util.concurrent.ConcurrentHashMap<String, Int>()
     /** HTTP 429 / 406 (too many requests): that server paused this long, as its usage policy asks. */
     const val PAUSE_MS = 30_000L
@@ -192,13 +191,4 @@ object Overpass {
 
     const val STATUS = "https://overpass-api.de/api/status"
 
-    /**
-     * Wait before the next query from the official server's status page (seconds): 0 with a slot free now, the time to
-     * the next slot otherwise; null when the page says nothing usable (asked anyway).
-     */
-    fun slotWait(status: String): Int? {
-        Regex("(\\d+) slots? available now").find(status)?.let { if (it.groupValues[1].toInt() > 0) return 0 }
-        val waits = Regex("in (-?\\d+) seconds").findAll(status).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
-        return if (waits.isEmpty()) null else maxOf(0, waits.min())
-    }
 }

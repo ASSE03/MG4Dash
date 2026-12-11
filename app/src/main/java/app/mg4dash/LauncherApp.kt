@@ -66,7 +66,7 @@ class LauncherApp : Application() {
      * car link, the media and radio, the guidance, the location, the speed cameras, the weather, the Wi-Fi first, the
      * star key, the V2L, the brightness, the SAIC launcher link nor the boot's adb.
      */
-    private fun startMaintenance() {
+    internal fun startMaintenance() {
         Log.i("App", "start ${BuildConfig.VERSION_NAME} in maintenance mode: the three-finger gesture only")
         for (step in MAINTENANCE_START) try { maintenanceStep(step) } catch (e: Throwable) { Log.e("App", "maintenance start, $step", e) }
     }
@@ -75,7 +75,8 @@ class LauncherApp : Application() {
         "home" -> { app.mg4dash.system.HomeSwitcher.init(this); app.mg4dash.system.HomeSwitcher.ensureHome(this, "start, maintenance") }
         "fog overlay off" -> app.mg4dash.system.FogOverlay.start(this, "start, maintenance")
         "gesture" -> { app.mg4dash.ui.ShortcutsPanel.init(this); app.mg4dash.ui.ShortcutsPanel.GlobalStrip.update(this) }
-        "rescue" -> { app.mg4dash.system.Rescue.start(this); app.mg4dash.system.Rescue.alive(this) }
+        // Audit A1: no sign of life here, no home is drawn (the rescue took it for a repaired home, SAIC home in front)
+        "rescue" -> app.mg4dash.system.Rescue.start(this)
         // Radio Dash kept off for the whole maintenance (the car switched off halfway included)
         "radio dash off" -> { if (!app.mg4dash.system.Prefs(this).valetAuto) app.mg4dash.system.RadioDashGuard.maintenanceOn(this) }
         // What MG4Dash changed stays undone (06/12, Marc): these only take back MG4Dash's own changes, if any are left.
@@ -118,6 +119,7 @@ class LauncherApp : Application() {
     private fun startAll() {
         if (started) return
         started = true
+        app.mg4dash.system.StartTimes.mark("process to startAll")
         // The log's setting, readable once unlocked: official releases write errors only unless it is on (06/12)
         Log.diskErrorsOnly = !app.mg4dash.system.Prefs(this).logFull
         // MG4Dash's own language when one is chosen (29/11): services, toasts and cards drawn with this context
@@ -135,11 +137,15 @@ class LauncherApp : Application() {
             addAction(android.content.Intent.ACTION_PACKAGE_REMOVED); addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
             addAction(android.content.Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
         })
+        app.mg4dash.system.StartTimes.mark("log, language, crash guard, radio")
         if (!BuildConfig.MOCK && app.mg4dash.system.Maintenance.on(this)) { startMaintenance(); return }
         // Android's own records (crashes, freezes, restarts) copied into the log, out of maintenance mode only
         Log.collectDropBox(this)
         // A profile switch cut by the car switching off: finished before anything reads the settings
         app.mg4dash.system.Profiles.resume(this)
+        app.mg4dash.system.StartTimes.mark("profiles resumed")
+        // The battery shared with MG4Link: the older hand choice taken over once, then the key followed (10/12)
+        if (!BuildConfig.MOCK) try { app.mg4dash.system.BatteryStore.start(this) } catch (e: Throwable) { Log.e("App", "battery store", e) }
         // Storage kept from filling up (26/11): once a day, a while after the start
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ app.mg4dash.system.StorageCleaner.runIfDue(this, "start") }, 120_000)
         app.mg4dash.system.StorageCleaner.watchCarLogs(this)
@@ -155,6 +161,9 @@ class LauncherApp : Application() {
         app.mg4dash.system.FogOverlay.start(this)
         // The steering wheel's climate popup on black, its bottom line about the centre button (30/11)
         app.mg4dash.system.HvacPopupOverlay.start(this)
+        // SystemUI started before the overlays in this boot: restarted once, in P (09/12)
+        app.mg4dash.system.SystemUiRace.start(this)
+        app.mg4dash.system.StartTimes.mark("overlays")
         // MG4Link told while the driver is away under Keep climate on (MG4Link #98)
         app.mg4dash.climate.ClimateHold.publish(this)
         app.mg4dash.ui.ShortcutsPanel.init(this)
@@ -170,15 +179,18 @@ class LauncherApp : Application() {
         // Fork ASSE03 (repris du portage SWI68) : journal des recharges et des trajets, résumé de fin de trajet
         app.mg4dash.journal.ChargeLog.start(this)
         app.mg4dash.journal.TripLog.start(this)
+        app.mg4dash.system.StartTimes.mark("shortcuts, brightness, SAIC log")
         Log.i("App", "start ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         // Data out of the settings file (#111): moved once, then the files' sizes now and their writes every hour
         app.mg4dash.system.DataFiles.migrate(this)
-        Log.i("DataFiles", "sizes: ${app.mg4dash.system.DataFiles.sizes(this)}")
         Thread {
+            // Off the main thread (phase 4a): file sizes read from the storage
+            Log.i("DataFiles", "sizes: ${app.mg4dash.system.DataFiles.sizes(this)}")
             app.mg4dash.system.DataFiles.emmcHealth()?.let { Log.i("DataFiles", "memory chip: $it") }
             app.mg4dash.system.DataFiles.ext4Writes()?.let { Log.i("DataFiles", "written since format: $it") }
         }.start()
         writesLog.run()
+        app.mg4dash.system.StartTimes.mark("data files")
         // Apps whose floating window can bring the SAIC bars back over home (#108)
         Thread { Log.i("Bars", "over other apps: ${app.mg4dash.ui.Fullscreen.overlayApps(this)}") }.start()
         // Separate safety net (MG4Dash Rescue): sign of life, and its installation if needed
@@ -190,9 +202,11 @@ class LauncherApp : Application() {
             val word = try { android.provider.Settings.Global.getString(contentResolver, app.mg4dash.system.HomeSwitcher.KEY_HOME) } catch (_: Exception) { null }
             app.mg4dash.system.RescueLink.sync(this, word)
         }.start()
-        // Consumption map removed (1/11): file and accelerometer settings deleted
-        java.io.File(filesDir, "consumption_map.json").takeIf { it.exists() }?.let { it.delete(); Log.i("App", "old consumption map deleted") }
-        java.io.File(applicationInfo.dataDir, "shared_prefs/accel_cal.xml").takeIf { it.exists() }?.delete()
+        // Consumption map removed (1/11): file and accelerometer settings deleted, off the main thread (phase 4a)
+        Thread {
+            java.io.File(filesDir, "consumption_map.json").takeIf { it.exists() }?.let { it.delete(); Log.i("App", "old consumption map deleted") }
+            java.io.File(applicationInfo.dataDir, "shared_prefs/accel_cal.xml").takeIf { it.exists() }?.delete()
+        }.start()
         // First install: Full layout, full screen and the wide vertical bar on the left by default (wide since 29/11, Marc).
         // Existing installs keep their settings (the preferences file is not empty).
         if (!BuildConfig.MOCK && firstInstallDefaults(app.mg4dash.system.Prefs(this).raw))
@@ -201,7 +215,9 @@ class LauncherApp : Application() {
         app.mg4dash.system.HomeSwitcher.init(this)
         // Default home lost during an update (Android's chooser at the next Home): MG4Dash set as home again
         app.mg4dash.system.HomeSwitcher.ensureHome(this, "start")
+        app.mg4dash.system.StartTimes.mark("rescue, home")
         CarBridge.start(this)
+        app.mg4dash.system.StartTimes.mark("car bridge")
         // The paired phone's profile: once the car link is up (its drive memory reads the car)
         // The profile chosen for the car's start (#169), then a paired phone as before
         if (!BuildConfig.MOCK) { app.mg4dash.system.Profiles.applyAtStart(this); app.mg4dash.system.PhoneProfile.start(this) }
@@ -209,6 +225,7 @@ class LauncherApp : Application() {
         app.mg4dash.system.ProfileAtReady.start(this)
         app.mg4dash.phone.PhoneBookAuto.start(this)
         app.mg4dash.car.CarProps.start(this)
+        app.mg4dash.system.StartTimes.mark("profiles at start, phone book, car props")
         // Power windows: positions and the automatic close on leaving the car (Settings › Windows)
         app.mg4dash.car.CarWindows.init(this)
         if (!BuildConfig.MOCK) app.mg4dash.car.WindowAutoClose.apply(this)
@@ -221,9 +238,11 @@ class LauncherApp : Application() {
         app.mg4dash.energy.EnergyLogger.start(this)
         // Charge and V2L history (01/12/2026): every session recorded, its screens follow it
         app.mg4dash.energy.ChargeLog.start(this)
+        app.mg4dash.system.StartTimes.mark("windows, energy")
         MediaHub.start(this)
         app.mg4dash.map.LocationRepo.start(this)
         app.mg4dash.map.NavRepo.start(this)
+        app.mg4dash.system.StartTimes.mark("media, location, guidance")
         if (!BuildConfig.MOCK) {
             app.mg4dash.system.StarKey.start(this)
             app.mg4dash.ui.PopupLeds.prepare(this)
@@ -245,6 +264,7 @@ class LauncherApp : Application() {
         // MG4Dash Rescue's sign of life: home's first frame gives it; a start hidden behind another app gives it a little
         // later (#193: given here, at the end of the start, a home that never showed or froze looked fine to the rescue)
         app.mg4dash.system.Rescue.aliveIfHidden(this)
+        app.mg4dash.system.StartTimes.mark("car-only services, Wi-Fi, weather, themes")
     }
 
     /**

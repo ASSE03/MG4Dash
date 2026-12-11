@@ -99,9 +99,6 @@ object EnergyMonitor {
     /** Period chosen on screen: 0 = since the charge, 1 = since the start, 2 = last 12 months. */
     fun totals(period: Int): Totals = when (period) { 1 -> sinceStart.value; 2 -> lastYear.value; else -> sinceCharge.value }
 
-    /** kWh/100 km of each month driven enough (at least 20 km), for the year's curve. */
-    fun monthlyPer100(): List<Float> = months.value.mapNotNull { (_, t) -> if (t.km >= 20) t.per100 else null }
-
     private fun monthKey(now: Long = System.currentTimeMillis()) =
         java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(now))
 
@@ -219,7 +216,20 @@ object EnergyMonitor {
                 distance.step(km, s.speedKmh, dt, chargeDist, tripDist)
 
                 // New start: long pause (car in standby) or first pass
-                if (dt > SLEEP_GAP_MS || startKm < 0) {
+                val resumed = if (startKm < 0 && dt <= SLEEP_GAP_MS)
+                    TripLog.resumable(TripLog.saved(hist), now, now - tick, km) else null
+                if (resumed != null && km != null) {
+                    // #205: MG4Dash restarted during the drive: the same trip goes on (energy without its breakdown)
+                    Log.i(TAG, "trip resumed after a restart (${resumed.km} km so far)")
+                    startKm = resumed.startKm; tripSoc = resumed.startSoc ?: soc
+                    tripTick = tick - (now - resumed.start).coerceAtLeast(0L)
+                    tripDist.restart(); tripDist.anchorKm = resumed.endKm; tripDist.anchorDist = resumed.km
+                    window.clear(); _lastKm.value = null
+                    _sinceStart.value = Totals(outKwh = resumed.kwh, km = km - startKm)
+                    _tripStartSoc.value = tripSoc
+                    tripStartedAt = resumed.start; tripStartedTick = tripTick
+                    tripSeq++
+                } else if (dt > SLEEP_GAP_MS || startKm < 0) {
                     // The trip before it goes to the list (also after a restart of MG4Dash during it)
                     TripLog.closeCurrent(hist)
                     tripTick = tick; tripSoc = soc

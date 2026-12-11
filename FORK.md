@@ -1,7 +1,7 @@
 # MG4Dash — fork ASSE03
 
 MG4Dash de [Skittle6938](https://github.com/Skittle6938/MG4Dash) (qui gère SWI68), avec les réglages repris du portage
-SWI68 d'ASSE03. Version actuelle : **1.9.1-beta2-fork.5** (basée sur MG4Dash 1.9.1-beta2).
+SWI68 d'ASSE03. Version actuelle : **1.9.2-beta3-fork.1** (basée sur MG4Dash 1.9.2-beta3).
 
 ## Installer
 

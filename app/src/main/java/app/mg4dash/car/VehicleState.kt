@@ -68,6 +68,8 @@ data class VehicleState(
     val speedKmh: Float? = null,
     /** Set point limits test running (#107): the climate card says so. */
     val calibrating: Boolean = false,
+    /** Physical charge port connection, independent of charging or V2L. Null if unavailable. */
+    val chargeCableConnected: Boolean? = null,
 ) {
     companion object {
         /**
@@ -83,7 +85,6 @@ data class VehicleState(
         /** First and last numbered set point (18 and 32 on SWI69, 16 and 30 on SWI68 R67). */
         val tempFirst: Float get() = Math.floor(tempLo.toDouble()).toFloat() + 1f
         val tempLast: Float get() = Math.ceil(tempHi.toDouble()).toFloat() - 1f
-        const val TEMP_STEP = 1f
         /** "78.4 %" if the tenth is available and consistent with the whole %, otherwise "78 %". */
         fun socLabel(s: VehicleState): String? {
             val p = s.socPrecise?.takeIf { v -> s.batteryPercent == null || kotlin.math.abs(v - s.batteryPercent) < 1.5f }

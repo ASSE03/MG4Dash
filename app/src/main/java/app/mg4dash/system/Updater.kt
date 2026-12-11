@@ -39,14 +39,40 @@ object Updater {
 
     data class Release(val version: String, val url: String, val size: Long, val notes: String)
 
-    /** Latest published release (pre-releases included if [beta]), or null if none. Network: off the main thread. */
-    fun latest(beta: Boolean = true, api: String = API): Release? = latest(beta, api, ::get)
+    /**
+     * Latest published release (pre-releases included if [beta]), or null if none. Network: off the main thread.
+     * When GitHub's API refuses or cannot be reached while github.com answers (#201: a mobile network sharing one
+     * address between many users runs out of the 60 checks an hour), the latest official release read from its page.
+     */
+    fun latest(beta: Boolean = true, api: String = API): Release? = orFromPage(api) {
+        val now = System.currentTimeMillis()
+        val tags = tagsDue(api, now)
+        latest(beta, api, tags, ::get).also { if (tags) tagsReadAt[api] = now }
+    }
 
-    internal fun latest(beta: Boolean, api: String, fetch: (String) -> String): Release? {
+    /** [block], or when it fails (not for want of any internet) the release page's latest official release. */
+    private fun orFromPage(api: String, block: () -> Release?): Release? = within(CHECK_MS) { orFromPageNow(api, block) }
+    private fun orFromPageNow(api: String, block: () -> Release?): Release? = try { block() } catch (e: Exception) {
+        if (e is Download.NoInternet) throw e
+        val page = try { fromPage(api, ::location, ::page, ::size) } catch (p: Exception) { Log.w(TAG, "release page: ${p.message}"); null }
+        if (page == null) throw e
+        Log.i(TAG, "${page.version} read from the release page (API: ${e.message})")
+        page
+    }
+
+    /** When the tags were last read, per API: at most every [TAGS_MS] (#201: each request counts against the limit). */
+    private val tagsReadAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal const val TAGS_MS = 30 * 60_000L
+    internal fun tagsDue(api: String, now: Long): Boolean = tagsReadAt[api]?.let { now - it !in 0 until TAGS_MS } ?: true
+
+    internal fun latest(beta: Boolean, api: String, fetch: (String) -> String): Release? = latest(beta, api, true, fetch)
+
+    /** [tags]: also read the newest tag (at most every [TAGS_MS] outside tests). */
+    internal fun latest(beta: Boolean, api: String, tags: Boolean, fetch: (String) -> String): Release? {
         val listed = listed(beta, JSONArray(fetch(api)))
         // GitHub's list can miss new releases for a while (02/12: beta6 and beta7 absent for hours while their tags and
         // pages existed): the newest tag as a fallback, never an error of its own
-        val tagged = try { fromTags(api, beta, listed?.version, fetch) } catch (e: Exception) { Log.w(TAG, "tags fallback: ${e.message}"); null }
+        val tagged = if (!tags) null else try { fromTags(api, beta, listed?.version, fetch) } catch (e: Exception) { Log.w(TAG, "tags fallback: ${e.message}"); null }
         if (tagged != null) Log.i(TAG, "${tagged.version} found by its tag, not yet in GitHub's release list")
         return tagged ?: listed
     }
@@ -87,11 +113,113 @@ object Updater {
     }
 
     /** Latest non-beta release, even older than the last ten pre-releases. Network: off the main thread. */
-    fun latestStable(): Release? = parse(JSONObject(get(API_STABLE)))
+    fun latestStable(): Release? = orFromPage(API_STABLE) { parse(JSONObject(get(API_STABLE))) }
+
+    /**
+     * A server's refusal that holds for every network (4xx but a timeout or a limit): [Download.firstWorking] does
+     * not ask again over the next one (each request counts against GitHub's limit, #201).
+     */
+    class HttpRefused(val code: Int) : java.io.IOException("HTTP $code"), Download.Final
+    internal fun httpError(code: Int): Exception =
+        if (code in 400..499 && code != 408 && code != 425 && code != 429) HttpRefused(code) else IllegalStateException("HTTP $code")
+
+    /** When the whole check (API, then the release page) must be over: one limit, not one per request. */
+    private val deadline = ThreadLocal<Long?>()
+    private fun <T> within(ms: Long, block: () -> T): T {
+        if (deadline.get() != null) return block()
+        deadline.set(System.nanoTime() / 1_000_000 + ms)
+        try { return block() } finally { deadline.remove() }
+    }
+    /** The time left of the check under way, or [CHECK_MS]; none left ends it. */
+    private fun left(): Long {
+        val end = deadline.get() ?: return CHECK_MS
+        return (end - System.nanoTime() / 1_000_000).takeIf { it > 0 } ?: throw java.io.IOException("check: ${CHECK_MS / 1000} s gone")
+    }
+
+    /** Tests: where the release pages are read. */
+    @androidx.annotation.VisibleForTesting internal var pageHost = "https://github.com"
+
+    /**
+     * The latest official release from github.com's pages, without the API (#201): releases/latest redirects to its
+     * tag, whose asset list gives the APK; [size] its length. Null when the page has no APK.
+     */
+    internal fun fromPage(api: String, location: (String) -> String?, page: (String) -> String, size: (String) -> Long): Release? {
+        val base = "$pageHost/" + api.substringAfter("/repos/").substringBefore("/releases")
+        val tag = location("$base/releases/latest")?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.takeIf { it.isNotEmpty() } ?: return null
+        val path = Regex("""href="(/[^"]+/releases/download/[^"]+?\.apk)"""").find(page("$base/releases/expanded_assets/$tag"))?.groupValues?.get(1) ?: return null
+        val url = "$pageHost$path"
+        return Release(java.net.URLDecoder.decode(tag, "UTF-8").trimStart('v'), url, try { size(url) } catch (_: Exception) { 0L }, "")
+    }
+
+    /** The redirection's target of [url] (not followed), or null. */
+    private fun location(url: String): String? = web(url, "release page") { c ->
+        c.instanceFollowRedirects = false
+        if (c.responseCode !in 300..399) throw httpError(c.responseCode)
+        c.getHeaderField("Location")
+    }
+
+    private fun page(url: String): String = web(url, "asset list") { c ->
+        if (c.responseCode != 200) throw httpError(c.responseCode)
+        c.inputStream.bufferedReader().use { r -> CharArray(400_000).let { b -> var n = 0; while (n < b.size) { val k = r.read(b, n, b.size - n); if (k < 0) break; n += k }; String(b, 0, n) } }
+    }
+
+    private fun size(url: String): Long = web(url, "APK size") { c ->
+        c.requestMethod = "HEAD"
+        if (c.responseCode != 200) throw httpError(c.responseCode)
+        c.contentLengthLong.coerceAtLeast(0L)
+    }
+
+    private fun <T> web(url: String, what: String, block: (HttpURLConnection) -> T): T = DataUsage.tag(DataUsage.Use.UPDATES) {
+        Download.firstWorking(app.mg4dash.Tr.app, what, host = URL(url).host, totalMs = left()) { net ->
+            val c = (if (net != null) net.openConnection(URL(url)) else URL(url).openConnection()) as HttpURLConnection
+            try { c.connectTimeout = 8000; c.readTimeout = 15000; c.setRequestProperty("User-Agent", "MG4Dash"); block(c) } finally { c.disconnect() }
+        }
+    }
+
+    /**
+     * GitHub refused: too many checks from this address (#201). [resetAt]: when it allows them again (ms), if told.
+     * Final: the other networks are not tried, each try would count too.
+     */
+    class RateLimited(val resetAt: Long?) : java.io.IOException("GitHub rate limit" + (resetAt?.let { " until $it" } ?: "")), Download.Final
+
+    /** A 403 or 429 that is GitHub's limit (X-RateLimit-Remaining 0, Retry-After, or 429), with its end; null otherwise. */
+    internal fun rateLimit(code: Int, remaining: String?, reset: String?, retryAfter: String?, now: Long): RateLimited? {
+        if (code != 403 && code != 429) return null
+        if (code == 403 && remaining?.trim() != "0" && retryAfter == null) return null
+        val at = reset?.trim()?.toLongOrNull()?.times(1000) ?: retryAfter?.trim()?.toLongOrNull()?.let { now + it * 1000 }
+        return RateLimited(at)
+    }
+
+    /** A secure connection refused because the head unit's clock is wrong: a certificate "expired" or "not yet valid", or a clock before [CLOCK_FLOOR]. */
+    internal fun clockWrong(e: Throwable, now: Long): Boolean {
+        var c: Throwable? = e
+        var tls = false
+        while (c != null) {
+            if (c is java.security.cert.CertificateExpiredException || c is java.security.cert.CertificateNotYetValidException) return true
+            if (c is javax.net.ssl.SSLException || c is java.security.cert.CertificateException) tls = true
+            c = c.cause.takeIf { it !== c }
+        }
+        return tls && now < CLOCK_FLOOR
+    }
+    /** 1 Dec 2026: no clock of a car running this version is right before it. */
+    internal const val CLOCK_FLOOR = 1_796_083_200_000L
+
+    /** What a failed check says: GitHub's limit and when to try again, the clock, no internet at all, or a plain failure. */
+    fun errorText(context: Context, e: Throwable?): String {
+        val now = System.currentTimeMillis()
+        return when {
+            e is RateLimited -> e.resetAt?.takeIf { it > now }?.let {
+                context.getString(app.mg4dash.R.string.st_update_rate_limited, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)))
+            } ?: context.getString(app.mg4dash.R.string.st_update_rate_limited_later)
+            e != null && clockWrong(e, now) -> context.getString(app.mg4dash.R.string.st_update_clock)
+            e != null && saysOffline(e, Download.anyValidated(context)) -> context.getString(app.mg4dash.R.string.st_update_no_internet)
+            else -> context.getString(app.mg4dash.R.string.st_update_error)
+        }
+    }
 
     private fun get(api: String): String = DataUsage.tag(DataUsage.Use.UPDATES) {
         Download.firstWorking(app.mg4dash.Tr.app, "check ${URL(api).path.substringAfter("/repos/").substringBefore("/releases")}",
-            host = URL(api).host, totalMs = CHECK_MS) { getUntagged(api, it) }
+            host = URL(api).host, totalMs = left()) { getUntagged(api, it) }
     }
     private fun getUntagged(api: String, net: android.net.Network?): String {
         val c = (if (net != null) net.openConnection(URL(api)) else URL(api).openConnection()) as HttpURLConnection
@@ -99,7 +227,10 @@ object Updater {
             c.connectTimeout = 8000; c.readTimeout = 15000
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("User-Agent", "MG4Dash")
-            if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
+            val code = c.responseCode
+            rateLimit(code, c.getHeaderField("X-RateLimit-Remaining"), c.getHeaderField("X-RateLimit-Reset"),
+                c.getHeaderField("Retry-After"), System.currentTimeMillis())?.let { throw it }
+            if (code != 200) throw httpError(code)
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
     }
@@ -169,6 +300,36 @@ object Updater {
         }
     }
 
+    /**
+     * A release's version, SemVer's order: the numbers, then a final above any pre-release of the same numbers, then
+     * the label (alpha, beta, rc), then its number. "v"/"V" in front and "+build" after are left out.
+     */
+    internal data class Version(val core: List<Int>, val label: String?, val n: Int) : Comparable<Version> {
+        override fun compareTo(other: Version): Int {
+            for (i in 0 until maxOf(core.size, other.core.size)) {
+                val c = core.getOrElse(i) { 0 }.compareTo(other.core.getOrElse(i) { 0 }); if (c != 0) return c
+            }
+            if (label == null || other.label == null) return if (label == other.label) 0 else if (label == null) 1 else -1
+            val l = rank(label).compareTo(rank(other.label)).takeIf { it != 0 } ?: label.compareTo(other.label)
+            return if (l != 0) l else n.compareTo(other.n)
+        }
+        override fun toString() = core.joinToString(".") + (label?.let { "-$it$n" } ?: "")
+
+        companion object {
+            private val FORM = Regex("""[vV]?(\d+(?:\.\d+)*)(?:-([A-Za-z]+)\.?(\d*))?(?:\+[0-9A-Za-z.-]*)?""")
+            private val LABELS = listOf("alpha", "beta", "rc")
+            private fun rank(l: String) = LABELS.indexOf(l).let { if (it < 0) LABELS.size else it }
+            /** Null when [s] is not a version (or a number too large): such a tag is skipped, never read as 0. */
+            fun parse(s: String): Version? {
+                val m = FORM.matchEntire(s.trim()) ?: return null
+                val core = m.groupValues[1].split('.').map { it.toIntOrNull() ?: return null }
+                val label = m.groupValues[2].ifEmpty { null }?.lowercase()
+                val n = m.groupValues[3].ifEmpty { "0" }.toIntOrNull() ?: return null
+                return Version(core, label, if (label == null) 0 else n)
+            }
+        }
+    }
+
     private const val DEV = "-dev"
 
     /** Warning shown at the top of update windows: download size, advised connection. */
@@ -223,7 +384,9 @@ object Updater {
      * Downloads and installs [r], whichever screen asked, out of its life: leaving Settings no longer stops it.
      * false if one is already running (the screens show it instead).
      */
+    /** False when refused: one already running, or the car not read as standing ([InstallGate]). */
     fun start(context: Context, r: Release): Boolean {
+        if (!InstallGate.allowed(context)) { Log.i(TAG, "update refused: the car is not read as standing, or maintenance mode"); return false }
         if (!begin()) return false
         val app = context.applicationContext
         installing = r
@@ -274,6 +437,7 @@ object Updater {
             Download.Reason.STALLED -> context.getString(app.mg4dash.R.string.upd_err_stalled, mb(f.done), mb(f.total))
             Download.Reason.TOO_SLOW -> context.getString(app.mg4dash.R.string.upd_err_slow, mb(f.done), mb(f.total))
             Download.Reason.NO_WIFI -> context.getString(app.mg4dash.R.string.upd_err_no_wifi)
+            Download.Reason.BUSY -> context.getString(app.mg4dash.R.string.st_update_busy)
             else -> context.getString(app.mg4dash.R.string.st_update_error)
         }
     }
@@ -290,28 +454,9 @@ object Updater {
     }
     /** Installs the downloaded APK; MG4Dash is stopped then relaunched by Android. */
     fun install(context: Context, apk: File) {
-        val pi = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            // Equivalent of "pm install -f": otherwise the car refuses non-system apps on internal storage
-            setInstallLocation(android.content.pm.PackageInfo.INSTALL_LOCATION_INTERNAL_ONLY)
-            try {
-                val f = javaClass.getField("installFlags")
-                // INSTALL_INTERNAL (0x10); INSTALL_DONT_KILL_APP (0x1000): keep control to recompile
-                // cleanly before restarting (see Result)
-                f.setInt(this, f.getInt(this) or 0x00000010 or 0x00001000)
-            } catch (e: Exception) { Log.w(TAG, "INSTALL_INTERNAL flag: ${e.message}") }
-        }
-        val id = pi.createSession(params)
-        pi.openSession(id).use { s ->
-            apk.inputStream().use { input ->
-                s.openWrite("base.apk", 0, apk.length()).use { o -> input.copyTo(o); s.fsync(o) }
-            }
-            val intent = Intent(context, Result::class.java)
-            val sender = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT)  // mobsf-ignore: android_kotlin_pending_intent_not_immutable (the installer fills the status extras in; explicit intent)
-            Log.i(TAG, "install started (session $id)")
-            s.commit(sender.intentSender)
-        }
+        // Not killed by its own install: it recompiles cleanly before restarting (see Result)
+        val id = InstallSession.install(context, context.packageName, apk, InstallSession.INTERNAL or InstallSession.DONT_KILL) { InstallSession.broadcast(context, it, Intent(context, Result::class.java)) }
+        Log.i(TAG, "install started (session $id)")
     }
 
     /** Installation result (log). */

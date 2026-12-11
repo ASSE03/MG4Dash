@@ -135,6 +135,15 @@ public class RescueService extends Service {
      * deadline further than twice the window: not one MG4Dash wrote, SAIC home back too (the safe side).
      */
     static String confirmDecision(String value, int boot, long nowElapsed, boolean dashHome) {
+        return confirmDecision(value, boot, nowElapsed, dashHome, nowElapsed);
+    }
+
+    /**
+     * Audit A5: the same, [firstSeen] when the watch first read [value]. A deadline "too far" is judged from that first
+     * sight, not from now: judged from now, a deadline found too far became a wait later on (RESTORE, then WAIT).
+     * Monotone in [nowElapsed]: once RESTORE, always RESTORE.
+     */
+    static String confirmDecision(String value, int boot, long nowElapsed, boolean dashHome, long firstSeen) {
         if (value == null || value.isEmpty()) return CONFIRM_NONE;
         if (!dashHome) return CONFIRM_DROP;
         String[] p = value.split(":");
@@ -144,7 +153,7 @@ public class RescueService extends Service {
             b = Integer.parseInt(p[0]); deadline = Long.parseLong(p[1]);
         } catch (NumberFormatException e) { return CONFIRM_DROP; }
         if (b != boot) return CONFIRM_RESTORE;
-        if (deadline - nowElapsed > 2 * CONFIRM_MS) return CONFIRM_RESTORE;
+        if (deadline - firstSeen > 2 * CONFIRM_MS) return CONFIRM_RESTORE;
         return nowElapsed < deadline + CONFIRM_GRACE_MS ? CONFIRM_WAIT : CONFIRM_RESTORE;
     }
 
@@ -156,17 +165,20 @@ public class RescueService extends Service {
         long limit = 2 * CONFIRM_MS + CONFIRM_GRACE_MS + 10_000;
         long end = SystemClock.elapsedRealtime() + limit;
         boolean seen = false;
+        String seenValue = null;
+        long firstSeen = -1;
         // Bounded by the clock and by its turns (one a second) as well
         for (long turn = 0; ; turn++) {
             String v = null;
             try { v = Settings.Global.getString(getContentResolver(), KEY_CONFIRM); } catch (Exception ignored) { }
             int boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1);
             long now = SystemClock.elapsedRealtime();
+            if (firstSeen < 0 || v == null || !v.equals(seenValue)) { seenValue = v; firstSeen = now; }
             PackageManager pm = getPackageManager();
             ComponentName stock = findStock(pm);
             boolean stockDisabled = stock != null && pm.getComponentEnabledSetting(stock) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
             boolean home = installed(pm, DASH) && dashIsHome(pm, stockDisabled);
-            String d = confirmDecision(v, boot, now >= end || turn * 1_000 >= limit ? Long.MAX_VALUE / 2 : now, home);
+            String d = confirmDecision(v, boot, now >= end || turn * 1_000 >= limit ? Long.MAX_VALUE / 2 : now, home, firstSeen);
             switch (d) {
                 case CONFIRM_NONE:
                     Log.i(TAG, seen ? "confirm: MG4Dash confirmed as the home by a touch" : "confirm: nothing waiting");
@@ -211,38 +223,45 @@ public class RescueService extends Service {
     static final String USB_RESCUE_FILE = "mg4dash_rescue.txt";
 
     private boolean running;
-    /** An update told while a check was running: its delay, -1 if none. Done right after the check. */
-    private long pendingUpdate = -1;
+    /**
+     * The modes told while a check was running, in the order told, each with its delay and its "since": each one run
+     * once right after the check (audit A3: a crash, a death or a freeze told during the boot's 90 s was dropped).
+     */
+    private final java.util.LinkedHashMap<String, long[]> pending = new java.util.LinkedHashMap<>();
     /** The mode of the check running now. */
     private String runningMode;
 
+    synchronized boolean request(String mode, long delay) { return request(mode, delay, -1); }
+
     /**
-     * Whether a check for [mode] starts now. During a check, an update is kept for after it: MG4Dash installed
-     * 38 s after the car started was otherwise never recompiled nor relaunched, its old code ran on (27/11).
-     * An update told again while that update is being handled is the same install (MG4Dash tells it both when its
-     * install ends and when Android says it was replaced): dropped, or MG4Dash was relaunched a second time a minute
-     * after each update (Rescue 11).
+     * Whether a check for [mode] starts now. During a check, any other mode is kept for after it (once, however often
+     * it is told): MG4Dash installed 38 s after the car started was otherwise never recompiled nor relaunched, its old
+     * code ran on (27/11). A mode told again while that same mode is being handled is merged into it: an update told
+     * twice is the same install (MG4Dash tells it both when its install ends and when Android says it was replaced),
+     * or MG4Dash was relaunched a second time a minute after each update (Rescue 11).
      */
-    synchronized boolean request(String mode, long delay) {
+    synchronized boolean request(String mode, long delay, long sinceElapsed) {
         if (!running) { running = true; runningMode = mode; return true; }
-        if (MODE_UPDATED.equals(mode)) {
-            if (MODE_UPDATED.equals(runningMode)) Log.i(TAG, "update told again during its own handling: same install, ignored");
-            else { pendingUpdate = delay; Log.i(TAG, "update told during a check: handled right after it"); }
-        }
+        if (mode.equals(runningMode)) Log.i(TAG, mode + " told again during its own check: merged into it");
+        else if (pending.containsKey(mode)) Log.i(TAG, mode + " told again before its turn: merged");
+        else { pending.put(mode, new long[] { delay, sinceElapsed }); Log.i(TAG, mode + " told during a check: handled right after it"); }
         return false;
     }
 
-    /** Runs the check for [mode], then any update told meanwhile; package-private for the tests. */
+    /** Runs the check for [mode], then each mode told meanwhile, once; package-private for the tests. */
     void runAll(long delay, String mode, long sinceElapsed) throws InterruptedException {
         run(delay, mode, sinceElapsed);
         while (true) {
-            long d;
+            String m;
+            long[] v;
             synchronized (this) {
-                d = pendingUpdate; pendingUpdate = -1;
-                if (d < 0) { running = false; runningMode = null; return; }
-                runningMode = MODE_UPDATED;
+                if (pending.isEmpty()) { running = false; runningMode = null; return; }
+                java.util.Map.Entry<String, long[]> next = pending.entrySet().iterator().next();
+                m = next.getKey(); v = next.getValue();
+                pending.remove(m);
+                runningMode = m;
             }
-            run(d, MODE_UPDATED, -1);
+            run(v[0], m, v[1]);
         }
     }
 
@@ -281,7 +300,7 @@ public class RescueService extends Service {
             }, "rescue-confirm");
             return START_NOT_STICKY;
         }
-        if (!request(mode, delay)) { noTask(startId); return START_NOT_STICKY; }
+        if (!request(mode, delay, since)) { noTask(startId); return START_NOT_STICKY; }
         taskStarted(startId);
         spawn(() -> {
             try {
@@ -289,7 +308,7 @@ public class RescueService extends Service {
             } catch (Throwable t) {
                 Log.e(TAG, "check failed", t);
             } finally {
-                synchronized (this) { running = false; pendingUpdate = -1; }
+                synchronized (this) { running = false; runningMode = null; pending.clear(); }
                 taskDone();
             }
         }, "rescue");
@@ -430,36 +449,91 @@ public class RescueService extends Service {
             else if (responds() || !frozen()) { Log.i(TAG, "died: MG4Dash answers"); homeBack(pm, "died"); return; }
             else Log.w(TAG, "died: MG4Dash's main thread does not answer");
         } else {
-            if (!auto && healthy(sinceElapsed, 0)) { Log.i(TAG, "MG4Dash is fine"); bootsFine(); homeBack(pm, mode); return; }
-            if (auto) Log.w(TAG, "MG4Dash's crash guard put SAIC home: repairing and bringing it back");
+            if (auto) { autoRepair(pm); return; }
+            if (healthy(sinceElapsed, 0)) { Log.i(TAG, "MG4Dash is fine"); bootsFine(); homeBack(pm, mode); return; }
         }
 
         // 2) Stop, recompile, relaunch: once per install and boot, then SAIC home
         markBusy();
         if (alreadyRecompiled(pm)) { restoreStock(pm, stock, "MG4Dash still not starting after its recompilation"); return; }
         Log.w(TAG, "MG4Dash did not start: recompiling and relaunching it");
+        int gen = restores;
+        step("recompile");
+        if (escaped(gen)) return;
         recompileStopped(pm);
-        setPreferred(pm, DASH_HOME);
+        step("setPreferred");
+        synchronized (homeLock) { if (escaped(gen)) return; setPreferred(pm, DASH_HOME); }
         // Relaunch on a fresh process: its sign of life proves the recompiled code loads
+        step("forceStop");
+        if (escaped(gen)) return;
         forceStop(DASH);
         long t0 = SystemClock.elapsedRealtime();
         long wall0 = System.currentTimeMillis();
-        relaunched(wall0);
-        try {
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                    .setComponent(DASH_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception e) {
-            Log.w(TAG, "relaunch failed: " + e.getMessage());
+        step("relaunch");
+        synchronized (homeLock) {
+            if (escaped(gen)) return;
+            relaunched(wall0);
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .setComponent(DASH_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                Log.w(TAG, "relaunch failed: " + e.getMessage());
+            }
         }
+        step("wait");
         pause(RETRY_WAIT_MS);
-        if (healthy(t0, wall0)) {
-            Log.i(TAG, "MG4Dash started after recompiling");
-            mark("recompiled");
-            homeAgain();
-            return;
+        step("verdict");
+        if (escaped(gen)) return;
+        boolean started = healthy(t0, wall0);
+        // Audit A1: judged on what HOME opens as well (a sign of life alone also came from a start in maintenance mode,
+        // where SAIC home stays in front); a preference Android dropped meanwhile is set again first
+        if (started) synchronized (homeLock) { if (escaped(gen)) return; homeBack(pm, mode); }
+        ComponentName opens = started ? homeNow(pm) : null;
+        boolean ok = opensDash(opens);
+        step("mark");
+        synchronized (homeLock) {
+            if (escaped(gen)) return;
+            if (ok) {
+                Log.i(TAG, "MG4Dash started after recompiling, HOME opens it");
+                mark("recompiled");
+                return;
+            }
+            // 3) SAIC home
+            restoreStock(pm, stock, started ? "MG4Dash started but HOME opens " + opens : "MG4Dash still not starting");
         }
-        // 3) SAIC home
-        restoreStock(pm, stock, "MG4Dash still not starting");
+    }
+
+    /**
+     * Audit A2: an escape (both stars, a USB key, the confirmation's time), on its own thread, puts SAIC home back while
+     * a repair runs. Each SAIC home put back counts here, under [homeLock]; the repair's HOME changes (preference,
+     * relaunch, mark) take the same lock and are dropped once one came since the repair began: SAIC home stays the
+     * last opened, and the escape's mark is kept.
+     */
+    private final Object homeLock = new Object();
+    private volatile int restores;
+
+    /** SAIC home put back since [gen] (the repair then stops where it is). */
+    private boolean escaped(int gen) {
+        if (restores == gen) return false;
+        Log.w(TAG, "SAIC home put back during the repair: the repair stops there");
+        return true;
+    }
+
+    /** What HOME opens is MG4Dash (its home screen or its boot screen). */
+    static boolean opensDash(ComponentName opens) { return opens != null && DASH.equals(opens.getPackageName()); }
+
+    /**
+     * Audit A1: MG4Dash's crash guard put SAIC home ("auto"). Its code is recompiled once per install (whatever the
+     * boot), its background woken; SAIC home stays the home. Never relaunched nor told the home again by the rescue: going
+     * back to MG4Dash is the driver's (maintenance mode's banner, then the 30 s confirmation by a touch).
+     */
+    private void autoRepair(PackageManager pm) throws InterruptedException {
+        if (recompiledForThisInstall(pm)) { Log.i(TAG, "MG4Dash's crash guard put SAIC home: already recompiled for this install, SAIC home left as it is"); return; }
+        markBusy();
+        Log.w(TAG, "MG4Dash's crash guard put SAIC home: recompiled once for this install, SAIC home left, back to MG4Dash the driver's");
+        step("recompile");
+        recompileStopped(pm);
+        wakeDash();
     }
 
     /**
@@ -475,13 +549,18 @@ public class RescueService extends Service {
         if (!installed(pm, DASH)) { Log.i(TAG, "install: MG4Dash absent"); return; }
         ComponentName stock = findStock(pm);
         boolean stockDisabled = stock != null && pm.getComponentEnabledSetting(stock) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-        boolean home = dashIsHome(pm, stockDisabled);
+        // Audit A1: after its crash guard ("auto"), recompiled but not relaunched as the home: back is the driver's
+        boolean auto = "auto".equals(Settings.Global.getString(getContentResolver(), KEY_HOME));
+        boolean home = !auto && dashIsHome(pm, stockDisabled);
         boolean shown = false;
+        int gen = restores;
         try {
         if (!recompiledForThisInstall(pm)) {
             Log.i(TAG, "install (" + (updated ? "update" : "package replaced") + "): clean recompilation of MG4Dash (home " + home + ")");
             // #132: "Updating MG4Dash…" instead of Android's black "Phone is starting" while MG4Dash, the home, is stopped
             if (home) shown = showUpdating(pm, true);
+            step("recompile");
+            if (escaped(gen)) return;
             recompileStopped(pm);
         } else if (!updated) {
             Log.i(TAG, "install: already recompiled for this install, nothing to do");
@@ -489,28 +568,40 @@ public class RescueService extends Service {
         } else Log.i(TAG, "update: already recompiled for this install, relaunching it");
         // Not the home (maintenance mode, 19/11: MG4Dash then does nothing but wait for its three-finger gesture):
         // not relaunched, only its background woken so that the gesture works
-        if (!home) { Log.i(TAG, "install: MG4Dash is not home, not relaunched, its gesture woken"); wakeDash(); return; }
-        if (home) setPreferred(pm, DASH_HOME);
+        if (!home) { Log.i(TAG, "install: MG4Dash is not home" + (auto ? " (its crash guard's SAIC home)" : "") + ", not relaunched, its gesture woken"); wakeDash(); return; }
+        step("setPreferred");
+        synchronized (homeLock) { if (escaped(gen)) return; setPreferred(pm, DASH_HOME); }
+        step("forceStop");
+        if (escaped(gen)) return;
         forceStop(DASH);
         long t0 = SystemClock.elapsedRealtime();
         long wall0 = System.currentTimeMillis();
-        relaunched(wall0);
-        try {
-            Intent i = new Intent(Intent.ACTION_MAIN).setComponent(DASH_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (home) i.addCategory(Intent.CATEGORY_HOME);
-            startActivity(i);
-        } catch (Exception e) {
-            Log.w(TAG, "relaunch failed: " + e.getMessage());
+        step("relaunch");
+        synchronized (homeLock) {
+            if (escaped(gen)) return;
+            relaunched(wall0);
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .setComponent(DASH_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                Log.w(TAG, "relaunch failed: " + e.getMessage());
+            }
         }
+        step("wait");
         pause(RETRY_WAIT_MS);
-        if (healthy(t0, wall0)) {
-            Log.i(TAG, "install: MG4Dash started");
-            // Brought back as the home from its crash guard's service mode: told, so that it leaves that mode
-            if (home && "auto".equals(Settings.Global.getString(getContentResolver(), KEY_HOME))) { mark("recompiled"); homeAgain(); }
-            return;
+        step("verdict");
+        if (escaped(gen)) return;
+        boolean started = healthy(t0, wall0);
+        // Audit A3: a HOME preference Android dropped during the install or the wait is set again (MG4Dash opened over
+        // Android's chooser), as the boot's check does; then judged on what HOME opens (A1)
+        if (started) synchronized (homeLock) { if (escaped(gen)) return; homeBack(pm, "install"); }
+        ComponentName opens = started ? homeNow(pm) : null;
+        if (opensDash(opens)) { Log.i(TAG, "install: MG4Dash started, HOME opens it"); return; }
+        step("mark");
+        synchronized (homeLock) {
+            if (escaped(gen)) return;
+            restoreStock(pm, stock, started ? "install: MG4Dash started but HOME opens " + opens : "MG4Dash not starting after its install");
         }
-        if (home) restoreStock(pm, stock, "MG4Dash not starting after its install");
-        else Log.w(TAG, "install: MG4Dash not starting, it is not home: left as it is");
         } finally {
             if (shown) showUpdating(pm, false);
         }
@@ -965,14 +1056,6 @@ public class RescueService extends Service {
         }
     }
 
-    /** MG4Dash the home again after a repair: "auto" (its crash guard's service mode) becomes "1". */
-    private void homeAgain() {
-        if ("auto".equals(Settings.Global.getString(getContentResolver(), KEY_HOME))) {
-            putGlobal(KEY_HOME, "1");
-            Log.i(TAG, "MG4Dash is the home again");
-        }
-    }
-
     /** Set by MG4Dash while it keeps Radio Dash switched off for its maintenance mode (beside the car's own radio). */
     static final String KEY_RADIO_OFF = "mg4dash_radio_off";
     static final String RADIO_DASH = "com.saicmotor.radio";
@@ -1009,6 +1092,10 @@ public class RescueService extends Service {
 
     /** SAIC home back; [mark] tells MG4Dash why at its next start ("stock", "usb"). */
     private void restoreStock(PackageManager pm, ComponentName stock, String why, String mark) {
+        synchronized (homeLock) { restores++; restoreStockLocked(pm, stock, why, mark); }
+    }
+
+    private void restoreStockLocked(PackageManager pm, ComponentName stock, String why, String mark) {
         Log.w(TAG, why + ": restoring SAIC home " + stock);
         // SAIC home from now on, not tried again at each boot (only a new install of MG4Dash gets checked again)
         putGlobal(KEY_HOME, "0");
@@ -1185,6 +1272,12 @@ public class RescueService extends Service {
             Log.w(TAG, "init answer: " + e.getMessage());
         }
     }
+
+    /** Test seam: called before each step of a repair ("recompile", "setPreferred", "forceStop", "relaunch", "wait", "verdict", "mark"). */
+    void step(String name) { }
+
+    /** What HOME opens now; replaced in the tests. */
+    ComponentName homeNow(PackageManager pm) { return resolvedHome(pm); }
 
     /** Waits [ms]: the boot, the stop, MG4Dash's relaunch. Replaced in the tests. */
     void pause(long ms) throws InterruptedException { Thread.sleep(ms); }

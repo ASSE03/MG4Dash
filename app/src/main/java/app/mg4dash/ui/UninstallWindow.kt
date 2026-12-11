@@ -2,8 +2,6 @@ package app.mg4dash.ui
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.view.Gravity
-import android.widget.TextView
 import app.mg4dash.R
 import app.mg4dash.system.AirlinkUpdater
 import app.mg4dash.system.Log
@@ -48,9 +46,6 @@ object UninstallWindow {
         }
         dialog = Windows.show(a, a.getString(R.string.un_title), group, widthDp = 980)
     }
-
-    private fun redTile(kit: Kit, a: Activity, label: String, onClick: () -> Unit): TextView =
-        kit.toggleTile(label, onClick = onClick).apply { textSize = 19f; setTextColor(Themes.color(a, R.color.accent_danger)) }
 
     private fun confirmApp(a: Activity, app: App, removed: () -> Unit) {
         Windows.confirm(a, a.getString(R.string.un_confirm_title, app.name), whatOf(a, app), a.getString(R.string.un_do)) {

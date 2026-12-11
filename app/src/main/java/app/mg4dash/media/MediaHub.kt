@@ -947,6 +947,9 @@ object MediaHub {
         return st != PlaybackState.STATE_NONE || c.metadata != null || sourcePkg == AA_MBS
     }
 
+    /** Fork ASSE03 : onglet Android Auto de la page Radio (retiré de l'original comme code mort). */
+    fun selectAndroidAuto() = select(AA_MBS)
+
     /**
      * Player of another app shown (DiAuto…): the car has no source for it, and the
      * steering wheel buttons go to AllGo's Android Auto; MG4Dash passes them on to it.

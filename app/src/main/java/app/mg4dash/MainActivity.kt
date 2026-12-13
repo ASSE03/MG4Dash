@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         app.mg4dash.memo.MemoRecorder.recover(this)
         app.mg4dash.ui.Themes.apply(this)
         // The car's bars hidden before the first frame: a rebuilt home (profile switch) no longer shows the side bar
-        // for a moment (28/11, Marc)
+        // for a moment (28/11)
         Fullscreen.apply(this)
         themeSig = app.mg4dash.ui.Themes.signature(this)
         builtGeneration = app.mg4dash.system.Profiles.generation(this)
@@ -1040,13 +1040,13 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     /** The profiles' generation this home was built with. */
     private var builtGeneration: Any? = null
 
-    /** A profile switch: the new layout at once, not at the next 5 s check, without the fade (28/11, Marc). */
+    /** A profile switch: the new layout at once, not at the next 5 s check, without the fade (28/11). */
     private val onProfileSwitch: (app.mg4dash.system.Profiles.Profile) -> Unit = {
         runOnUiThread {
             // Only the home in front (a popup open over it: the 5 s check takes over). Not on the emulator build, whose
             // unit tests keep earlier screens registered across tests
             if (!BuildConfig.MOCK && !isFinishing && !isDestroyed && hasWindowFocus() && app.mg4dash.ui.Themes.signature(this) != themeSig && !app.mg4dash.ui.Themes.popupOpen(this)) {
-                // Straight to the new layout, no fade (28/11, Marc: faster)
+                // Straight to the new layout, no fade (28/11: faster)
                 app.mg4dash.ui.Themes.publish(this); recreate()
             } else if (!isFinishing && !isDestroyed && app.mg4dash.ui.Themes.signature(this) == themeSig) {
                 // Same dashboard (06/12): no rebuild, what shows the driver refreshed in place (the profile tile, the
@@ -1058,6 +1058,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     }
 
     override fun onResume() {
+        // hmi.btcall firmwares: a way back to the call screen while a call lasts, maintenance included (#213)
+        if (!BuildConfig.MOCK) app.mg4dash.ui.CallBanner.attach(this)
         if (closedForMaintenance) { super.onResume(); return }
         super.onResume()
         app.mg4dash.system.Profiles.onSwitch(onProfileSwitch)
@@ -1106,6 +1108,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
 
 
     override fun onPause() {
+        app.mg4dash.ui.CallBanner.pause(this)
         if (closedForMaintenance) { super.onPause(); return }
         super.onPause()
         app.mg4dash.system.Profiles.offSwitch(onProfileSwitch)
@@ -1345,23 +1348,51 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     /** The media card's options (28/11, from Settings › Media and sound): what plays when MG4Dash starts. */
     internal fun mediaOptions() {
         val popup = app.mg4dash.ui.OptionsPopup(this, getString(R.string.st_media), R.drawable.ic_music)
+        // By category (12/12): playback, display, then Radio Dash's radio and FM station logos
+        popup.section(getString(R.string.st_media_cat_playback))
         val sources = listOf(getString(R.string.st_src_auto), getString(R.string.st_src_car), "Radio", "Bluetooth", "USB", "CarPlay / Android Auto")
         popup.choice(getString(R.string.st_start_source), getString(R.string.st_start_source_desc), sources, { prefs.startSource }) { prefs.startSource = it }
         popup.choice(getString(R.string.st_start_playback), null,
             listOf(getString(R.string.st_play_resume), getString(R.string.st_play_pause), getString(R.string.st_play_play)), { prefs.startPlayback }) { prefs.startPlayback = it }
         popup.toggle(getString(R.string.st_pause_ready), getString(R.string.st_pause_ready_desc), { prefs.pauseOutOfReady }) { prefs.pauseOutOfReady = it }
+        popup.section(getString(R.string.st_media_cat_display))
         popup.toggle(getString(R.string.st_media_hide_art), null, { prefs.mediaHideArt }) { prefs.mediaHideArt = it; renderMedia(MediaHub.now.value) }
         // Only for those with Radio Dash: DAB and FM as two home sources; AM where the radio has it (not the SWI69 family)
+        var watch: android.database.ContentObserver? = null
         if (app.mg4dash.system.RadioDashUpdater.installed(this)) {
+            // Too tall for the screen in one column: Radio Dash's two categories in columns of their own
+            popup.column()
+            popup.section(getString(R.string.st_media_cat_radio))
             popup.toggle(getString(R.string.st_radio_bands), getString(R.string.st_radio_bands_desc), { prefs.radioDashBands }) { prefs.radioDashBands = it }
+            // FM reception country for the station logos (#210): automatic (with the country found) or any country
+            val fm = app.mg4dash.system.FmCountry
+            val countries = fm.countries()
+            fun auto() = fm.name(fm.current(this) ?: fm.detected(this))?.let { getString(R.string.st_fm_country_auto_found, it) } ?: getString(R.string.st_fm_country_auto)
+            popup.choice(getString(R.string.st_fm_country), { getString(R.string.st_fm_country_desc) }, { listOf(auto()) + countries.map { it.second } },
+                { fm.manual(this).let { m -> if (m.isEmpty()) 0 else countries.indexOfFirst { it.first == m } + 1 } }) { i ->
+                fm.setManual(this, if (i == 0) "" else countries[i - 1].first)
+            }
             if (app.mg4dash.system.Firmware.family != app.mg4dash.system.Firmware.Family.A9)
                 popup.toggle(getString(R.string.st_radio_am), getString(R.string.st_radio_am_desc), { prefs.radioDashAm }) { prefs.radioDashAm = it; app.mg4dash.ui.Themes.publish(this) }
             // Trial (MG4Radio #6): the stock radio switched off, the wheel's keys then only reach Radio Dash (LEGACY only)
             if (app.mg4dash.system.StockRadioSwitch.offered(this))
                 popup.toggle(getString(R.string.st_stock_radio_off), getString(R.string.st_stock_radio_off_desc),
                     { app.mg4dash.system.StockRadioSwitch.option(this) }) { on -> Thread({ app.mg4dash.system.StockRadioSwitch.setOption(this, on) }, "stock-radio").start() }
+            // FM station logos (#210, 12/12): layout, download, what Radio Dash keeps
+            val logos = app.mg4dash.system.FmLogos
+            popup.column()
+            popup.section(getString(R.string.st_media_cat_logos))
+            popup.choice(getString(R.string.st_fm_logo_layout), null, listOf(getString(R.string.st_fm_logo_right), getString(R.string.st_fm_logo_watermark)),
+                { prefs.fmLogoStyle }) { prefs.fmLogoStyle = it; renderMedia(MediaHub.now.value) }
+            popup.toggle(getString(R.string.st_fm_logos_download), getString(R.string.st_fm_logos_download_desc), { prefs.fmLogosDownload }) { logos.setDownload(this, it) }
+            popup.liveAction({ logos.cache(this)?.let { (n, b) -> getString(R.string.st_fm_logos_kept, n, android.text.format.Formatter.formatShortFileSize(this, b)) } },
+                getString(R.string.st_fm_logos_clear)) { logos.clear(this) }
+            // The kept logos' line follows Radio Dash while the window is open
+            watch = object : android.database.ContentObserver(handler) { override fun onChange(self: Boolean) = popup.refresh() }.also {
+                try { contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(logos.KEY_CACHE), false, it) } catch (_: Exception) {}
+            }
         }
-        popup.show()
+        popup.show { watch?.let { try { contentResolver.unregisterContentObserver(it) } catch (_: Exception) {} } }
     }
 
     /** The shortcuts card's options (24/11): Home Assistant, which its shortcuts use. */
@@ -1425,7 +1456,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // In AUTO mode the car reports a meaningless speed (often the maximum):
         // show "AUTO" and a greyed gauge rather than a misleading level.
         val auto = on && s.autoOn == true
-        // Neutral air shown (the option, or close to outside): the fan bar in its colour, not blue (05/12, Marc)
+        // Neutral air shown (the option, or close to outside): the fan bar in its colour, not blue (05/12)
         val shownTone = homeAirTone?.let { app.mg4dash.climate.AirTone.shown(it, prefs.airNeutral) }
             ?: app.mg4dash.climate.AirTone.NEUTRAL.takeIf { prefs.airNeutral }
         val neutralAir = app.mg4dash.climate.AirTone.fanBarNeutral(shownTone)
@@ -1435,7 +1466,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             neutralAir -> neutralColour
             else -> color(R.color.accent_cold)
         }
-        // The spinning fan beside it too (05/12, Marc)
+        // The spinning fan beside it too (05/12)
         b.fanIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (neutralAir) neutralColour else color(R.color.accent_cold))
         b.fanGauge.value = if (on && !auto) (s.fanSpeed ?: 0) else 0
         spinFan(on && (auto || (s.fanSpeed ?: 0) > 0))
@@ -1584,7 +1615,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             if (bar!!.width == 0 || ev.width == 0) { ev.post { renderEnergy(CarBridge.state.value, ConsumptionEstimator.average.value) }; return }
             if (!chargeOnBar) chargeTitleVis = title.visibility
             chargeOnBar = true
-            // The card exactly as unplugged (Marc 23/11): the same room kept for the bar, the emptied charge row gone,
+            // The card exactly as unplugged (23/11): the same room kept for the bar, the emptied charge row gone,
             // so the %, the km and the battery bar never move when plugging in
             reserveConnections(f!!, true)
             title.visibility = View.GONE
@@ -1671,7 +1702,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // Source at the top left ("Radio ▾"): a touch opens the list of available sources
         listOf(b.srcRadio, b.srcMedia, b.srcAa).forEach { it.visibility = View.GONE }
         app.mg4dash.ui.SourceMenu.attach(this, b.mediaSource)
-        // Its options on a long press, as the other cards (Marc, 28/11): the start source and playback, from Settings
+        // Its options on a long press, as the other cards (28/11): the start source and playback, from Settings
         listOf(b.mediaCard, b.mediaInfo).forEach { it.setOnLongClickListener { mediaOptions(); true } }
         b.mediaInfo.setOnClickListener {
             if (MediaHub.openCarPlayNowPlaying() || MediaHub.openServiceMediaApp()) return@setOnClickListener
@@ -1699,7 +1730,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // The card's option (#36, 05/12): no cover, the card see-through as without one, title and artist kept
         val art = m.art.takeUnless { prefs.mediaHideArt }
         if (shownArt !== art) { shownArt = art; b.mediaArt.setImageBitmap(art) }
-        mediaStyle?.update(art, m.packageName == "com.saicmotor.radio")
+        mediaStyle?.update(art, m.packageName == "com.saicmotor.radio", m.artLogo)
         mediaStyle?.radioLines(m.analog, m.radioText)
         b.mediaArtPlaceholder.visibility = if (art == null) View.VISIBLE else View.INVISIBLE
         b.mediaPlay.putImage(if (m.playing) R.drawable.ic_pause else R.drawable.ic_play)
@@ -2500,7 +2531,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b.batteryGauge.smallSp = 16f; b.batteryGauge.tickSp = 15f
         // No icon before the km (#29)
         b.rangePlug.visibility = View.GONE
-        // The km always on the % line (Marc 23/11): with little height both texts are cut to the row, and the km's
+        // The km always on the % line (23/11): with little height both texts are cut to the row, and the km's
         // logo moved its line down; its baseline is set on the %'s after each layout
         (b.battery.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignRange() }
         b.range.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignRange() }

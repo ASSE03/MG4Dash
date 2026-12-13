@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Sürüş modu</string>
     <string name="vh_regen">Enerji geri kazanımı (KERS)</string>
     <string name="vh_one_pedal">Tek pedal sürüş</string>
+    <string name="dv_one_pedal_desc">Oto: aracın bildirdiğine göre</string>
     <string name="vh_steering">Direksiyon</string>
     <string name="vh_brake">Fren pedalı</string>
     <string name="vh_endurance">Enerji tasarrufu</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Son arama yok (telefonda arama geçmişi erişimine izin verin).</string>
     <string name="ph_no_contacts">Kişi yok (telefonda kişi paylaşımına izin verin).</string>
     <string name="ph_call_failed">Arama başarısız</string>
+    <string name="call_banner">Devam eden arama</string>
+    <string name="call_hang_up">Kapat</string>
     <string name="title_battery">BATARYA</string>
     <string name="st_style">ANA EKRAN DÜZENİ</string>
     <string name="st_style_now">Mevcut düzen: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Daha sonra veya başka bir bağlantıyla tekrar deneyin.</string>
     <string name="st_update_clock">GitHub\'a güvenli bağlantı reddedildi: aracın tarih ve saatini kontrol edin.</string>
     <string name="st_update_busy">Bir güncelleme zaten sürüyor…</string>
-    <string name="st_update_parked">Kurulum yalnızca araç dururken</string>
     <string name="upd_data_warning">Bu güncelleme %1$s MB veri indirir: tercihen bir erişim noktasından Wi-Fi ile veya mümkünse USB ile.</string>
     <string name="rescue_stock">MG4Dash başlamadı: SAIC ana ekranı geri getirildi. MG4Dash\'e dönmek için Ayarlar › Sistem › SAIC ana ekranını değiştir.</string>
     <string name="rescue_recompiled">MG4Dash başlamadı ve otomatik olarak onarıldı.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Kısayollar</string>
     <string name="wc_web">Web uygulaması</string>
     <string name="wc_energy">Enerji</string>
-    <string name="wc_trip">Yolculuk</string>
+    <string name="wc_trip">Enerji kullanımı</string>
     <string name="wc_power">Güç</string>
     <string name="wc_phone">Telefon</string>
     <string name="wc_hourly">Saatlik</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Şarkı sözü önbelleği temizlendi</string>
     <string name="du_lyrics">Senkronize şarkı sözleri</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Şarkı sözü katmanı</string>
     <string name="lyrics_shortcut_long">Senkronize şarkı sözü katmanı</string>
     <string name="lyrics_mg4control_title">MG4Control Kısayolu (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">MG4Dash Rescue olmadan, MG4Dash donarsa hiçbir şey SAIC ana ekranını kendiliğinden geri getirmez; ne USB bellekteki dosya ne de direksiyondaki yıldız tuşları çalışır.</string>
     <string name="st_replace_anyway">Yine de değiştir</string>
     <string name="st_back_no_rescue">O olmadan, MG4Dash donarsa hiçbir şey SAIC ana ekranını kendiliğinden geri getirmez (USB bellek dosyası yok, direksiyon yıldızları yok). Yine de dönmek için 30 sn içinde tekrar dokunun.</string>
+    <string name="st_fm_country">FM radyo ülkesi</string>
+    <string name="st_fm_country_desc">MG4Radio\'daki FM istasyon logoları için</string>
+    <string name="st_fm_country_auto">Otomatik</string>
+    <string name="st_fm_country_auto_found">Otomatik (%1$s)</string>
+    <string name="st_media_cat_playback">Oynatma</string>
+    <string name="st_media_cat_display">Görünüm</string>
+    <string name="st_media_cat_radio">Radyo</string>
+    <string name="st_media_cat_logos">FM istasyon logoları</string>
+    <string name="st_fm_logo_layout">Logo yerleşimi</string>
+    <string name="st_fm_logo_right">Sağda</string>
+    <string name="st_fm_logo_watermark">Filigran olarak</string>
+    <string name="st_fm_logos_download">FM istasyon logolarını indir</string>
+    <string name="st_fm_logos_download_desc">Kaydedilmiş logolar gösterilmeye devam eder</string>
+    <string name="st_fm_logos_kept">Kaydedilen logolar: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Tümünü sil</string>
 </resources>

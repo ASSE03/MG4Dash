@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Modo de conducción</string>
     <string name="vh_regen">Recuperación de energía (KERS)</string>
     <string name="vh_one_pedal">Conducción con un pedal</string>
+    <string name="dv_one_pedal_desc">Auto: según lo que declara el coche</string>
     <string name="vh_steering">Dirección</string>
     <string name="vh_brake">Pedal de freno</string>
     <string name="vh_endurance">Ahorro de energía</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Sin llamadas recientes (permita el acceso al historial en el teléfono).</string>
     <string name="ph_no_contacts">Sin contactos (permita compartir contactos en el teléfono).</string>
     <string name="ph_call_failed">Error en la llamada</string>
+    <string name="call_banner">Llamada en curso</string>
+    <string name="call_hang_up">Colgar</string>
     <string name="title_battery">BATERÍA</string>
     <string name="st_style">ESTILO DE INICIO</string>
     <string name="st_style_now">Estilo actual: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub limita las comprobaciones desde esta conexión. Inténtelo más tarde o con otra conexión.</string>
     <string name="st_update_clock">Conexión segura con GitHub rechazada: compruebe la fecha y la hora del coche.</string>
     <string name="st_update_busy">Ya hay una actualización en curso…</string>
-    <string name="st_update_parked">Instalación solo con el coche parado</string>
     <string name="upd_data_warning">Esta actualización descarga %1$s MB de datos: mejor por Wi-Fi desde un punto de acceso o por USB si es posible.</string>
     <string name="rescue_stock">MG4Dash no arrancó: se ha restaurado la pantalla de inicio de SAIC. Ajustes › Sistema › Sustituir inicio SAIC para volver a MG4Dash.</string>
     <string name="rescue_recompiled">MG4Dash no arrancó y se reparó automáticamente.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Accesos directos</string>
     <string name="wc_web">Web app</string>
     <string name="wc_energy">Energía</string>
-    <string name="wc_trip">Trayecto</string>
+    <string name="wc_trip">Uso de energía</string>
     <string name="wc_power">Potencia</string>
     <string name="wc_phone">Teléfono</string>
     <string name="wc_hourly">Por horas</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Caché de letras vaciado</string>
     <string name="du_lyrics">Letras sincronizadas</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Superposición de letras</string>
     <string name="lyrics_shortcut_long">Superposición de letras sincronizadas</string>
     <string name="lyrics_mg4control_title">Acceso directo MG4Control (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Sin MG4Dash Rescue, nada restaura por sí solo el inicio SAIC si MG4Dash se bloquea, y ni el archivo en la memoria USB ni las estrellas del volante funcionan.</string>
     <string name="st_replace_anyway">Sustituir de todos modos</string>
     <string name="st_back_no_rescue">Sin él, nada restaura por sí solo el inicio SAIC si MG4Dash se bloquea (ni archivo en la memoria USB, ni estrellas del volante). Para volver de todos modos, toque de nuevo en 30 s.</string>
+    <string name="st_fm_country">País de la radio FM</string>
+    <string name="st_fm_country_desc">Para los logotipos de las emisoras FM en MG4Radio</string>
+    <string name="st_fm_country_auto">Automático</string>
+    <string name="st_fm_country_auto_found">Automático (%1$s)</string>
+    <string name="st_media_cat_playback">Reproducción</string>
+    <string name="st_media_cat_display">Pantalla</string>
+    <string name="st_media_cat_radio">Radio</string>
+    <string name="st_media_cat_logos">Logotipos de las emisoras FM</string>
+    <string name="st_fm_logo_layout">Disposición del logotipo</string>
+    <string name="st_fm_logo_right">A la derecha</string>
+    <string name="st_fm_logo_watermark">Como marca de agua</string>
+    <string name="st_fm_logos_download">Descargar los logotipos de las emisoras FM</string>
+    <string name="st_fm_logos_download_desc">Los logotipos ya guardados se siguen mostrando</string>
+    <string name="st_fm_logos_kept">Logotipos guardados: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Borrar todo</string>
 </resources>

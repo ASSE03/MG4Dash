@@ -80,6 +80,7 @@ object CarBridge {
     fun start(context: Context) {
         if (appContext != null) return
         appContext = context.applicationContext
+        OnePedalConfig.choice = app.mg4dash.system.Prefs(context).onePedalChoice
         if (BuildConfig.MOCK) {
             MockCar.start(scope, _state)
             return
@@ -161,6 +162,9 @@ object CarBridge {
      * is shown (unread or stale, a toggle could turn it on when off was asked).
      */
     fun setHvac(on: Boolean) { showAtOnce(Toggle.POWER, on); power(on) }
+
+    /** The legacy power command is skipped only when [read] is already [on] (unread: sent). */
+    internal fun legacyPowerSkip(read: Boolean?, on: Boolean) = read == on
 
     /** Doors locked? (stock SystemUI: 0 = open, 1 to 4 = locked). */
     fun doorsLocked(): Boolean? = lockedFrom(CarProps.readIntArea(VEHICLE_LOCK, 0x1000000))
@@ -471,7 +475,7 @@ object CarBridge {
      * kept only when the service and the raw byte agree, twice, [STABLE_MS] apart; [MAX_TRIES] readings at most
      * per process, then the kept value (or the battery rule) stays.
      */
-    internal class DeclaredProbe(private val name: String) {
+    internal class DeclaredProbe(private val name: String, private val what: String = "heating declared") {
         private var candidate: Int? = null
         private var candidateAt = 0L
         private var lastTry = Long.MIN_VALUE / 2
@@ -485,7 +489,7 @@ object CarBridge {
         fun step(now: Long, service: Int?, raw: Int?): Int? {
             lastTry = now; tries++
             val agreed = if (service != null && service == raw) service else null
-            Log.i(TAG, "heating declared $name: try $tries at ${now / 1000} s since boot, service $service, byte $raw")
+            Log.i(TAG, "$what $name: try $tries at ${now / 1000} s since boot, service $service, byte $raw")
             if (agreed == null) { candidate = null; if (tries >= MAX_TRIES) done = true; return null }
             if (candidate == agreed && now - candidateAt >= STABLE_MS) { done = true; return agreed }
             if (candidate != agreed) { candidate = agreed; candidateAt = now }
@@ -508,6 +512,71 @@ object CarBridge {
      */
     internal fun wheelFromByte(b: Int?): Int? = b?.and(0xff)
     internal fun wheelFromService(v: Int?): Int? = v?.and(0xff)
+
+    private val ldwProbe = DeclaredProbe("LDW byte", "lane config")
+    private val modelProbe = DeclaredProbe("car model", "lane config")
+
+    internal fun lanePrefs() = if (BuildConfig.MOCK) null else appContext?.let { app.mg4dash.system.Prefs(it).raw }
+
+    /**
+     * The lane keeping configuration as the stock settings app reads it ([LaneModes]): the LDW byte from the service and
+     * from the property agreeing, the car model stable; kept (written only when it changes), an earlier session's kept.
+     */
+    private fun detectLaneConfig() {
+        if (BuildConfig.MOCK || Firmware.gen !in DECLARED_HEAT_FIRMWARES) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ldwProbe.due(now) && !modelProbe.due(now)) return
+        val ctx = appContext ?: return
+        if (app.mg4dash.system.Maintenance.blocks(ctx, "LaneConfig")) return
+        val cfg = try { adapter?.queryClient(2)?.let { ConfigService(it) } } catch (_: Exception) { null }
+        val sp = app.mg4dash.system.Prefs(ctx).raw
+        fun keep(key: String, v: Int) {
+            if (sp.getInt(key, -1) != v) {
+                sp.edit().putInt(key, v).apply()
+                Log.i(TAG, "lane config kept: $key = $v, modes ${LaneModes.load(sp).joinToString()}")
+            }
+        }
+        if (ldwProbe.due(now)) {
+            val service = try { cfg?.adasLdwConfig?.and(0xff) } catch (_: Exception) { null }
+            val byte = CarProps.readBytesArea(0x21704204, 0x1000000)?.firstOrNull()?.toInt()?.and(0xff)
+            ldwProbe.step(now, service, byte)?.let { keep(LaneModes.PREF_LDW, it) }
+        }
+        if (modelProbe.due(now)) {
+            val model = try { cfg?.carModelConfig } catch (_: Exception) { null }
+            modelProbe.step(now, model, model)?.let { keep(LaneModes.PREF_MODEL, it) }
+        }
+    }
+
+    private val onePedalProbe = DeclaredProbe("byte", "one pedal config")
+
+    /** One-pedal driving fitted ([OnePedalConfig]): the byte stable over [DeclaredProbe.STABLE_MS], kept. All firmwares. */
+    private fun detectOnePedal() {
+        if (BuildConfig.MOCK) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!onePedalProbe.due(now)) return
+        val ctx = appContext ?: return
+        if (app.mg4dash.system.Maintenance.blocks(ctx, "OnePedalConfig")) return
+        val byte = OnePedalConfig.fromBytes(CarProps.readBytes(OnePedalConfig.ID))
+        onePedalProbe.step(now, byte, byte)?.let { v ->
+            val sp = app.mg4dash.system.Prefs(ctx).raw
+            if (sp.getInt(OnePedalConfig.PREF, -1) != v) { sp.edit().putInt(OnePedalConfig.PREF, v).apply(); Log.i(TAG, "one pedal config kept: $v") }
+            OnePedalConfig.kept(v)
+        }
+    }
+
+    /** For the compatibility report: the one-pedal byte now and kept, and whether it is offered. */
+    fun onePedalText(): String {
+        val now = try { CarProps.readBytes(OnePedalConfig.ID)?.joinToString(",") { (it.toInt() and 0xff).toString() } } catch (_: Exception) { null }
+        val choice = when (OnePedalConfig.choice) { 1 -> "shown"; 2 -> "hidden"; else -> "auto" }
+        return "byte ${now ?: "—"}, kept ${OnePedalConfig.value() ?: "—"}, choice $choice, offered ${OnePedalConfig.offered()}"
+    }
+
+    /** For the compatibility report: the lane keeping configuration kept and the modes offered. */
+    fun laneModesText(): String {
+        val p = lanePrefs()
+        fun kept(key: String) = p?.getInt(key, -1)?.takeIf { it >= 0 }?.toString() ?: "—"
+        return "LDW byte ${kept(LaneModes.PREF_LDW)}, model ${kept(LaneModes.PREF_MODEL)}, modes ${LaneModes.current().joinToString(",")}"
+    }
 
     private val seatProbe = DeclaredProbe("seats")
     private val wheelProbe = DeclaredProbe("wheel")
@@ -680,7 +749,7 @@ object CarBridge {
     }
 
     private fun refreshHvac() {
-        if (hvac != null) { detectTempRange(); detectHeatEquipment() }
+        if (hvac != null) { detectTempRange(); detectHeatEquipment(); detectLaneConfig(); detectOnePedal() }
         val h = hvac ?: run {
             if (Firmware.family != Firmware.Family.A9) {
                 val reading = _state.begin()
@@ -768,15 +837,38 @@ object CarBridge {
     /** A climate command of MG4Dash's (the driver's) since the limits test began: the test stops, the driver's setting kept. */
     private class ProbeStopped : Exception("a command of the driver's: test stopped")
     private fun driverSinceProbe() = ownCommandAt > probeStartedAt
+    /** A set point of the driver's (through MG4Dash) since the test began: the car keeps it, nothing is put back. */
+    private fun driverTempSinceProbe() = ownTempAt > probeStartedAt
+
+    /**
+     * After the limits test, stopped or not (review 12/12): the set point the test began from is sent back when the car
+     * still reads one of the test's own values and the driver set none since, so a fan or power touch during the test
+     * never leaves 15.5 or 31.5 as the set point.
+     */
+    internal fun restoreAfterProbe(read: Float?, testValues: Collection<Float>, driverTemp: Boolean): Boolean =
+        !driverTemp && read != null && testValues.any { Math.abs(read - it) <= 0.51f }
 
     private suspend fun probe(legacy: Boolean, orig: Float) {
-        fun send(v: Float) {
-            if (driverSinceProbe()) throw ProbeStopped()
+        val tested = mutableListOf<Float>()
+        fun write(v: Float) {
             try { if (legacy) LegacyCar.temp(Math.round(v)) else hvac?.setDriverTemperature(v) }
             catch (e: Exception) { Log.i(TAG, "set point limits test: $v refused (${e.message})") }
         }
+        fun send(v: Float) {
+            if (driverSinceProbe()) throw ProbeStopped()
+            tested += v
+            write(v)
+        }
         fun read(): Float? = if (legacy) LegacyCar.drvTempRaw()?.takeIf { it > 0 }?.toFloat()
             else safe { hvac?.driverTemperature }?.takeIf { !it.isNaN() && it > 0f }
+        try { probeSteps(legacy, orig, ::send, ::read) } finally {
+            // Stopped or done: the driver's set point back unless the driver chose one meanwhile
+            val r = read()
+            if (restoreAfterProbe(r, tested, driverTempSinceProbe())) { write(orig); Log.i(TAG, "set point limits test: $orig put back (read $r)") }
+        }
+    }
+
+    private suspend fun probeSteps(legacy: Boolean, orig: Float, send: (Float) -> Unit, read: () -> Float?) {
         Log.i(TAG, "set point limits test (${if (legacy) "old SDK" else "A9"}), set point $orig")
         suspend fun limit(low: Boolean): Float? {
             // From a set point in the middle, so that any change read is the car's answer
@@ -795,7 +887,8 @@ object CarBridge {
         }
         val lo = limit(true)
         val hi = limit(false)
-        send(orig); delay(PROBE_WAIT_MS)
+        if (!driverSinceProbe()) send(orig)
+        delay(PROBE_WAIT_MS)
         // A set point sent turns the climate on: off again, as before the test
         val on = if (legacy) LegacyCar.powerOn() else safe { hvac?.hvacPowerStatus }
         if (probeSwitchesOff(on, driverSince = driverSinceProbe())) {
@@ -1014,6 +1107,8 @@ object CarBridge {
 
     /** Last climate command sent by MG4Dash (elapsedRealtime). */
     @Volatile private var ownCommandAt = 0L
+    /** Last set point sent by MG4Dash (elapsedRealtime). */
+    @Volatile private var ownTempAt = 0L
 
     /** A climate command leaves: noted; one that is not a profile's is the driver's (#179: the climate put back stops). */
     private fun ownCommand() {
@@ -1234,6 +1329,8 @@ object CarBridge {
     /** Remembers whether MG4Dash turned the screen off, with the boot it did; written only when it changes. */
     internal fun markDisplayOff(p: android.content.SharedPreferences?, off: Boolean, boot: Int = bootCount()) {
         if (p == null || p.getBoolean(PREF_DISPLAY_OFF, false) == off && (!off || p.getInt(PREF_DISPLAY_OFF_BOOT, -1) == boot)) return
+        // Maintenance mode records nothing (the same file holds its flag)
+        if (p.getBoolean("valet_mode", false)) return
         p.edit().putBoolean(PREF_DISPLAY_OFF, off).putInt(PREF_DISPLAY_OFF_BOOT, boot).apply()
     }
 
@@ -1330,7 +1427,7 @@ object CarBridge {
         _drivePending.value = pending.keys.toSet()
         refused?.let {
             Log.w(TAG, "SET $it not confirmed by the car")
-            // One-pedal driving depends on the battery's charge: the car may rightly not turn it on, no message (Marc, 28/11)
+            // One-pedal driving depends on the battery's charge: the car may rightly not turn it on, no message (28/11)
             if (!quietlyRefused(it)) _driveRefused.tryEmit(it)
         }
     }
@@ -1349,7 +1446,7 @@ object CarBridge {
                 else -> { pending.remove(f); refused = f; s.drive(f, got ?: s.drive(f)) }
             }
         }
-        return s to refused
+        return s.copy(assistUnknown = read.assistUnknown) to refused
     }
 
     /** Until when a choice sent now waits for the car. */
@@ -1410,6 +1507,7 @@ object CarBridge {
 
     /** One-pedal driving: toggle (long press on the KERS gauge). */
     fun toggleOnePedal() {
+        if (!OnePedalConfig.offered()) return
         val on = _state.value.onePedal != 1
         drive("one pedal $on", mapOf("onePedal" to if (on) 1 else 0)) { DriveSettings.setOnePedal(on) }
     }
@@ -1434,7 +1532,8 @@ object CarBridge {
 
     fun setAssist(option: DriveSettings.Assist, value: Int) {
         if (value !in option.levels || (!BuildConfig.MOCK && !option.supported(Firmware.gen))) return
-        if (option.isLaneWarning && option !in _state.value.assist) return
+        // Unreadable: never sent. Unknown (#209): the car tells it only once written, as the stock settings app does
+        if (option.isLaneWarning && option !in _state.value.assist && option !in _state.value.assistUnknown) return
         drive(option.name, mapOf(option.name to value)) { DriveSettings.setAssist(option, value) }
     }
 
@@ -1499,7 +1598,8 @@ object CarBridge {
     private fun Boolean?.asInt(): Int? = this?.let { if (it) 1 else 0 }
 
     fun togglePower() { val on = _state.value.hvacOn != true; showAtOnce(Toggle.POWER, on); power(on) }
-    private fun power(on: Boolean) { if (useLegacy) legacy("power") { LegacyCar.power(on) } else cycleTo("power", if (on) 1 else 0, 2,
+    // SWI68 (legacy): nothing sent when the car already reads the state asked (review 12/12); cycleTo checks it itself
+    private fun power(on: Boolean) { if (useLegacy) legacy("power") { if (legacyPowerSkip(LegacyCar.powerOn(), on)) true else LegacyCar.power(on) } else cycleTo("power", if (on) 1 else 0, 2,
         { it.hvacPowerStatus.asInt() }, { it.switchHvacPowerStatus() }) }
     fun toggleAc() { val on = _state.value.acOn != true; showAtOnce(Toggle.AC, on); if (useLegacy) legacy("ac") { LegacyCar.ac(on) } else cycleTo("ac", if (on) 1 else 0, 2,
         { it.acStatus.asInt() }, { it.switchACStatus() }) }
@@ -1534,7 +1634,7 @@ object CarBridge {
     }
 
     /**
-     * The climate switched off from manual (02/12, Marc): the wheel's centre held when the climate was in manual, the
+     * The climate switched off from manual (02/12): the wheel's centre held when the climate was in manual, the
      * car having already put it in AUTO at the press. Back to manual with its settings first, then off, so it starts
      * again in manual next time. Sent whatever the state shown (the car's AUTO is not read back yet).
      */
@@ -1686,7 +1786,7 @@ object CarBridge {
         }.let { t -> if (t < VehicleState.tempFirst) min else if (t > VehicleState.tempLast) max else t }
         if (target == cur) return
         _state.write { it.copy(driverTemp = target) }   // immediate visual feedback
-        holdTemp = target to clock() + HOLD_MS
+        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
         if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
         else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
     }
@@ -1730,7 +1830,7 @@ object CarBridge {
     fun setTempValue(target: Float) {
         if (target == _state.value.driverTemp) return
         _state.write { it.copy(driverTemp = target) }
-        holdTemp = target to clock() + HOLD_MS
+        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
         if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
         else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
     }
@@ -1742,7 +1842,7 @@ object CarBridge {
      */
     fun restoreTemp(target: Float) {
         _state.write { it.copy(driverTemp = target) }
-        holdTemp = target to clock() + HOLD_MS
+        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
         if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
         else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
     }

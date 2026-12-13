@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Jízdní režim</string>
     <string name="vh_regen">Rekuperace energie (KERS)</string>
     <string name="vh_one_pedal">Jízda jedním pedálem</string>
+    <string name="dv_one_pedal_desc">Auto: podle toho, co hlásí vůz</string>
     <string name="vh_steering">Řízení</string>
     <string name="vh_brake">Brzdový pedál</string>
     <string name="vh_endurance">Úspora energie</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Žádné nedávné hovory (povolte v telefonu přístup k historii hovorů).</string>
     <string name="ph_no_contacts">Žádné kontakty (povolte v telefonu sdílení kontaktů).</string>
     <string name="ph_call_failed">Hovor se nezdařil</string>
+    <string name="call_banner">Probíhající hovor</string>
+    <string name="call_hang_up">Zavěsit</string>
     <string name="title_battery">BATERIE</string>
     <string name="st_style">ROZLOŽENÍ DOMOVSKÉ OBRAZOVKY</string>
     <string name="st_style_now">Aktuální rozložení: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub omezuje kontroly aktualizací z tohoto připojení. Zkuste to později nebo přes jiné připojení.</string>
     <string name="st_update_clock">Zabezpečené připojení ke GitHubu odmítnuto: zkontrolujte datum a čas vozu.</string>
     <string name="st_update_busy">Aktualizace již probíhá…</string>
-    <string name="st_update_parked">Instalace pouze ve stojícím voze</string>
     <string name="upd_data_warning">Tato aktualizace stáhne %1$s MB dat: lépe přes Wi-Fi z hotspotu telefonu, nebo pokud možno přes USB.</string>
     <string name="rescue_stock">MG4Dash se nespustil: byla obnovena domovská obrazovka SAIC. Pro opětovné použití MG4Dash: Nastavení › Systém › Nahradit domovskou obrazovku SAIC.</string>
     <string name="rescue_recompiled">MG4Dash se nespustil a byl automaticky opraven.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Zkratky</string>
     <string name="wc_web">Webová aplikace</string>
     <string name="wc_energy">Energie</string>
-    <string name="wc_trip">Jízda</string>
+    <string name="wc_trip">Využití energie</string>
     <string name="wc_power">Výkon</string>
     <string name="wc_phone">Telefon</string>
     <string name="wc_hourly">Po hodinách</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Mezipaměť textů vymazána</string>
     <string name="du_lyrics">Synchronizované texty</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Překryv textu</string>
     <string name="lyrics_shortcut_long">Překryv synchronizovaných textů</string>
     <string name="lyrics_mg4control_title">Zkratka MG4Control (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Bez MG4Dash Rescue nic samo neobnoví domovskou obrazovku SAIC, pokud MG4Dash zamrzne, a nefunguje ani soubor na USB disku, ani hvězdičky na volantu.</string>
     <string name="st_replace_anyway">Přesto nahradit</string>
     <string name="st_back_no_rescue">Bez něj nic samo neobnoví domovskou obrazovku SAIC, pokud MG4Dash zamrzne (žádný soubor na USB disku, žádné hvězdičky na volantu). Chcete-li se přesto vrátit, klepněte znovu do 30 s.</string>
+    <string name="st_fm_country">Země rádia FM</string>
+    <string name="st_fm_country_desc">Pro loga stanic FM v MG4Radio</string>
+    <string name="st_fm_country_auto">Automaticky</string>
+    <string name="st_fm_country_auto_found">Automaticky (%1$s)</string>
+    <string name="st_media_cat_playback">Přehrávání</string>
+    <string name="st_media_cat_display">Zobrazení</string>
+    <string name="st_media_cat_radio">Rádio</string>
+    <string name="st_media_cat_logos">Loga stanic FM</string>
+    <string name="st_fm_logo_layout">Rozložení loga</string>
+    <string name="st_fm_logo_right">Vpravo</string>
+    <string name="st_fm_logo_watermark">Jako vodoznak</string>
+    <string name="st_fm_logos_download">Stahovat loga stanic FM</string>
+    <string name="st_fm_logos_download_desc">Již uložená loga zůstanou zobrazena</string>
+    <string name="st_fm_logos_kept">Uložená loga: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Vymazat vše</string>
 </resources>

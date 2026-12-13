@@ -112,7 +112,7 @@ class SettingsActivity : AppCompatActivity() {
             cols.addView(l, LinearLayout.LayoutParams(0, -2, leftWeight).apply { rightMargin = dp(8) })
             cols.addView(r, LinearLayout.LayoutParams(0, -2, 2f - leftWeight).apply { leftMargin = dp(8) })
             // Room under the last panel (24/11: its bottom edge was cut), its outline and shadow in sight at the end.
-            // No fading edge (29/11, Marc): it drew a bar a little above the bottom, white in the day and black at night,
+            // No fading edge (29/11): it drew a bar a little above the bottom, white in the day and black at night,
             // over the last lines of text
             val sv = ScrollView(this).apply {
                 isVerticalScrollBarEnabled = true; isVerticalFadingEdgeEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
@@ -213,7 +213,7 @@ class SettingsActivity : AppCompatActivity() {
         val wheelPanel = panel(genR, getString(R.string.wh_title))
         row(wheelPanel, button(getString(R.string.wh_configure)) { WheelWindow(this).show() })
         text(wheelPanel, getString(R.string.pf_all), R.color.text_title)
-        // Home Assistant back in General (Marc, 28/11), between the wheel's shortcuts and the 4G data
+        // Home Assistant back in General (28/11), between the wheel's shortcuts and the 4G data
         // Fork ASSE03 : Home Assistant masqué
         if (app.mg4dash.system.Fork.HOME_ASSISTANT) {
         val ha = panel(genR, "Home Assistant")
@@ -221,7 +221,7 @@ class SettingsActivity : AppCompatActivity() {
             prefs.haUrl.takeIf { it.isNotBlank() }?.let { getString(R.string.st_ha_url, it) } ?: getString(R.string.st_ha_setup_hint),
             app.mg4dash.ui.Rows.chevron(pageContext)) { HaWindow.show(this) })
         }
-        // Language, units, tyre pressure and clock in one window (29/11, Marc); the row recalls what is shown now
+        // Language, units, tyre pressure and clock in one window (29/11); the row recalls what is shown now
         val formats = panel(genL, getString(R.string.st_lang_formats).uppercase())
         lateinit var formatsRow: LinearLayout
         formatsRow = app.mg4dash.ui.Rows.row(pageContext, formatsSummary(), getString(R.string.st_lang_formats_desc), app.mg4dash.ui.Rows.chevron(pageContext)) {
@@ -327,10 +327,10 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         fun install(r: app.mg4dash.system.Updater.Release) {
-            if (!U.start(this, r)) updState.text = getString(if (app.mg4dash.system.InstallGate.allowed(this)) R.string.st_update_busy else R.string.st_update_parked)
+            if (!U.start(this, r)) updState.text = getString(if (app.mg4dash.system.InstallGate.allowed(this)) R.string.st_update_busy else R.string.st_update_error)
         }
         updButton.setOnClickListener {
-            // After a failure: the same release again, at once, if it is still newer; otherwise a new check (02/12, Marc:
+            // After a failure: the same release again, at once, if it is still newer; otherwise a new check (02/12:
             // an old failure stayed on the line and "Try again" never checked GitHub)
             U.retries(U.state.value)?.let { install(it); return@setOnClickListener }
             U.forget(); updButton.text = getString(R.string.st_update_check)
@@ -339,7 +339,7 @@ class SettingsActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 var failed = false
                 var error: Exception? = null
-                // Updates on Wi-Fi only: one more try a moment later before an error (02/12, Marc: the Wi-Fi just joined)
+                // Updates on Wi-Fi only: one more try a moment later before an error (02/12: the Wi-Fi just joined)
                 fun once(): app.mg4dash.system.Updater.Release? = app.mg4dash.system.Updater.latest(prefs.updateBeta)
                 val r = withContext(Dispatchers.IO) { try { try { once() } catch (first: Exception) {
                     if (!app.mg4dash.system.Updater.retryCheck(DataUsage.updatesWifiOnly(this@SettingsActivity))) throw first
@@ -481,7 +481,7 @@ class SettingsActivity : AppCompatActivity() {
                 else { prefs.githubToken = t; showToken(); app.mg4dash.ui.Toasts.show(this, "Jeton GitHub enregistré") }
             },
         )
-        // Official releases write errors only (06/12, Marc): the whole log back on to reproduce a problem
+        // Official releases write errors only (06/12): the whole log back on to reproduce a problem
         toggle(diag, R.string.st_log_full, R.string.st_log_full_desc, { prefs.logFull }) {
             prefs.logFull = it; Log.diskErrorsOnly = !it
             Log.i("Settings", "whole log on disk ${if (it) "on" else "off"}")
@@ -601,7 +601,7 @@ class SettingsActivity : AppCompatActivity() {
         val auto = panel(left, getString(R.string.wc_panel_auto)); currentPanel = auto
         toggle(auto, R.string.wc_enable, R.string.wc_enable_desc, { s().enabled }) { v -> set { it.copy(enabled = v) } }
         explain(auto, R.string.wc_panel_auto, getString(R.string.wc_arm))
-        // Each switch with its value on one line (30/11, Marc: denser and clearer); the value dimmed while it is off
+        // Each switch with its value on one line (30/11: denser and clearer); the value dimmed while it is off
         fun switchedStepper(labelRes: Int, descRes: Int?, on: () -> Boolean, setOn: (Boolean) -> Unit, st: app.mg4dash.ui.Stepper) {
             val sw = app.mg4dash.ui.SwitchView(this).apply { this.on = on() }
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -621,7 +621,7 @@ class SettingsActivity : AppCompatActivity() {
             stepperOf(getString(R.string.wc_time), T.TIME_MIN_MIN, T.TIME_MAX_MIN, 1, "min", { s().timeMin }) { v -> set { it.copy(timeMin = v) } })
         toggle(auto, R.string.wc_both, R.string.wc_both_desc, { s().both }) { v -> set { it.copy(both = v) } }
         stepper(getString(R.string.wc_delay), null, T.DELAY_MIN_S, T.DELAY_MAX_S, 1, "s", { s().delayS }) { v -> set { it.copy(delayS = v) } }
-        // The beep and its volume, heard at each change (28/11, Marc)
+        // The beep and its volume, heard at each change (28/11)
         switchedStepper(R.string.wc_beep, R.string.wc_beep_desc, { s().beep }, { v -> set { it.copy(beep = v) } },
             stepperOf(getString(R.string.wc_beep_volume), W.VOLUME_MIN, W.VOLUME_MAX, W.VOLUME_STEP, "%", { s().beepVolume }) { v ->
                 set { it.copy(beepVolume = v) }; W.beep(v)
@@ -642,11 +642,11 @@ class SettingsActivity : AppCompatActivity() {
         val windowDetails = getString(R.string.wc_sensor_note)
         val conflict = runCatching { packageManager.getPackageInfo("com.mg4.control", 0) }.isSuccess
         explain(win, R.string.wc_panel_windows, if (conflict) windowDetails + "\n\n" + getString(R.string.wc_mg4control) else windowDetails)
-        // Each window without a sensor timed by the user (29/11, Marc, after MG4Control): its times replace the travel time
+        // Each window without a sensor timed by the user (29/11, after MG4Control): its times replace the travel time
         if (app.mg4dash.car.CarWindows.available) {
             val cal = panel(right, getString(R.string.wcal_panel))
             explain(cal, R.string.wcal_panel, getString(R.string.wcal_desc))
-            // Each window on one line (30/11, Marc, #156): its name, its down and up times (5 s, or calibrated, set by hand
+            // Each window on one line (30/11, #156): its name, its down and up times (5 s, or calibrated, set by hand
             // by 0.1 s) under the two column headings, and its Calibrate / Recalibrate button at the end
             val step = app.mg4dash.car.CarWindows.CAL_STEP_MS
             val gap = dp(16)
@@ -758,6 +758,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         netRow.addView(detailTotal)
         total.addView(netRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        val shareLines = HashMap<DataUsage.Use, View>()
+        val legendItems = HashMap<DataUsage.Use, List<View>>()
+        val radioInstalled = app.mg4dash.system.RadioDashUpdater.installed(this)
         val shares = DataUsage.Use.values().map { u ->
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             line.addView(TextView(pageContext).apply {
@@ -771,6 +774,7 @@ class SettingsActivity : AppCompatActivity() {
             }
             line.addView(value, LinearLayout.LayoutParams(dp(160), -2))
             total.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            shareLines[u] = line
             Triple(u, bar, value)
         }
         val note = text(total, "", R.color.text_title).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) }
@@ -784,12 +788,15 @@ class SettingsActivity : AppCompatActivity() {
         val legend = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         DataUsage.Use.values().forEach { u ->
             val useColor = color(u.colorRes)
-            legend.addView(View(this).apply {
+            val dot = View(this).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(useColor) }
-            }, LinearLayout.LayoutParams(dp(14), dp(14)).apply { rightMargin = dp(8) })
-            legend.addView(TextView(pageContext).apply {
+            }
+            legend.addView(dot, LinearLayout.LayoutParams(dp(14), dp(14)).apply { rightMargin = dp(8) })
+            val name = TextView(pageContext).apply {
                 text = getString(u.label); setTextColor(color(R.color.text_sub)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); maxLines = 1
-            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(18) })
+            }
+            legend.addView(name, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(18) })
+            legendItems[u] = listOf(dot, name)
         }
         daily.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(legend) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -827,6 +834,10 @@ class SettingsActivity : AppCompatActivity() {
             amount.text = DataUsage.format(this, s.total)
             quota.used = s.total; quota.threshold = DataUsage.threshold(this)
             val max = DataUsage.Use.values().maxOf { s.of(it, g, w) }.coerceAtLeast(1L)
+            for (u in DataUsage.Use.values()) {
+                val v = if (DataUsage.shows(u, s.of(u, true, true), radioInstalled)) View.VISIBLE else View.GONE
+                shareLines[u]?.visibility = v; legendItems[u]?.forEach { it.visibility = v }
+            }
             shares.forEach { (u, bar, value) ->
                 val b = s.of(u, g, w)
                 bar.fraction = b.toFloat() / max
@@ -1041,8 +1052,8 @@ class SettingsActivity : AppCompatActivity() {
                                 val apk = withContext(Dispatchers.IO) {
                                     A.download(this@SettingsActivity, r) { pct -> runOnUiThread { state.text = getString(R.string.st_update_downloading, pct) } }
                                 }
-                                // Downloaded while driving: installed only once stopped (asked again then)
-                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { release(); state.text = getString(R.string.st_update_parked); return@launch }
+                                // Maintenance mode turned on during the download: not installed
+                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { release(); state.text = getString(R.string.valet_banner_title); return@launch }
                                 state.text = getString(R.string.st_aa_installing)
                                 A.listener = { ok -> runOnUiThread {
                                     cur = A.installedVersion(this@SettingsActivity) ?: cur
@@ -1114,7 +1125,7 @@ class SettingsActivity : AppCompatActivity() {
                                 val apk = withContext(Dispatchers.IO) {
                                     R2.download(this@SettingsActivity, r) { pct -> runOnUiThread { state.text = getString(R.string.st_update_downloading, pct) } }
                                 }
-                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { state.text = getString(R.string.st_update_parked); return@launch }
+                                if (!app.mg4dash.system.InstallGate.allowed(this@SettingsActivity)) { state.text = getString(R.string.valet_banner_title); return@launch }
                                 state.text = getString(R.string.st_rd_installing)
                                 R2.listener = { ok -> runOnUiThread {
                                     showState()
@@ -1139,7 +1150,7 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Startup sound settings. */
     private fun soundTriggersSetting(box: SettingsPanel) {
-        // "Startup sound" on or off (29/11, Marc); the file, its test and its volume only shown when it is on
+        // "Startup sound" on or off (29/11); the file, its test and its volume only shown when it is on
         val parent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun shown() { parent.visibility = if (app.mg4dash.sound.SoundTriggerSettings.isBootTriggerEnabled(this)) View.VISIBLE else View.GONE }
         toggle(box, R.string.st_sound_boot_trigger, null,

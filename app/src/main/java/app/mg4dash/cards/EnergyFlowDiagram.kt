@@ -13,6 +13,8 @@ import android.os.SystemClock
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
+import app.mg4dash.system.Prefs
+import app.mg4dash.ui.PowerBar
 import app.mg4dash.ui.Themes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.min
@@ -29,17 +31,17 @@ internal class EnergyFlowDiagram(context: Context) : View(context) {
         set(value) { if (field != value) { field = value; invalidate() } }
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val photo = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 50 }
-    private val photoBox = RectF(0f, 0f, 720f, 1200f)
-    private val arrow = Path().apply { moveTo(-12f, -10f); lineTo(0f, 0f); lineTo(-12f, 10f) }
     private fun colour(id: Int) = Themes.color(context, id)
     private val light = Themes.isLight(context)
+    // The see-through car: fainter on a light card, stronger on a dark one where it would fade away
+    internal val photo = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = if (light) 50 else 89 }
+    private val photoBox = RectF(0f, 0f, 720f, 1200f)
+    private val arrow = Path().apply { moveTo(-12f, -10f); lineTo(0f, 0f); lineTo(-12f, 10f) }
     private val dark = colour(if (light) R.color.text_value else R.color.bg_top)
     private val bright = colour(if (light) R.color.bg_top else R.color.text_value)
     private val metal = ColorUtils.blendARGB(dark, bright, .44f)
     private val rubber = ColorUtils.blendARGB(dark, metal, .36f)
     private val green = Themes.energy(context)
-    private val blue = colour(R.color.accent_cold)
     private val amber = colour(R.color.accent_heat)
     private val tyreFinish = LinearGradient(0f, -32f, 0f, 32f, intArrayOf(metal, rubber, dark, rubber), null, Shader.TileMode.CLAMP)
     private val motorFinish = LinearGradient(-45f, 0f, 45f, 0f, intArrayOf(rubber, metal, bright, metal, rubber), null, Shader.TileMode.CLAMP)
@@ -49,10 +51,14 @@ internal class EnergyFlowDiagram(context: Context) : View(context) {
     /** The flow's colour on strokes, outlines and pads: lifted 25 % towards [bright] to stand out on the card. */
     private fun lit(ink: Int) = ColorUtils.blendARGB(ink, bright, .25f)
 
-    fun ink(mode: EnergyFlow): Int = when (mode) {
-        EnergyFlow.REGEN -> blue
+    /** The flow's colour: driving takes the Energy card's power bar colour for this car's range, regen and charging green. */
+    fun ink(frame: FlowFrame): Int = when (frame.mode) {
+        EnergyFlow.REGEN, EnergyFlow.CHARGE -> green
         EnergyFlow.V2L -> amber
-        EnergyFlow.AWD, EnergyFlow.REAR, EnergyFlow.CHARGE -> green
+        EnergyFlow.AWD, EnergyFlow.REAR -> {
+            val p = Prefs(context)
+            PowerBar.drawColor(context, frame.kw ?: 0f, PowerBar.continuousFor(p.batteryModel, p.xpower), PowerBar.peakFor(p.batteryModel, p.xpower))
+        }
         else -> colour(R.color.text_sub)
     }
 
@@ -69,7 +75,7 @@ internal class EnergyFlowDiagram(context: Context) : View(context) {
         val mode = frame.mode
         val animated = live && mode.animates && ValueAnimator.areAnimatorsEnabled()
         val phase = if (animated) (SystemClock.uptimeMillis() % 1280) / 1280f else .5f
-        val ink = ink(mode)
+        val ink = ink(frame)
         canvas.save()
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(s, s)
@@ -151,7 +157,14 @@ internal class EnergyFlowDiagram(context: Context) : View(context) {
     }
 
     private fun battery(c: Canvas, ink: Int, phase: Float) {
-        box(c, 425f, 202f, 392f, 116f, 16f, metal)
+        // The frame takes the flow's colour, like the tyres and motors, whenever energy goes in or out
+        val active = frame.mode.animates
+        if (active) {
+            pen.style = Paint.Style.STROKE
+            pen.color = ColorUtils.setAlphaComponent(ink, 89); pen.strokeWidth = 26f
+            c.drawRoundRect(425f, 202f, 817f, 318f, 16f, 16f, pen)
+        }
+        box(c, 425f, 202f, 392f, 116f, 16f, if (active) lit(ink) else metal)
         box(c, 433f, 209f, 376f, 102f, 10f, dark)
         val level = frame.soc
         val step = 354f / 14

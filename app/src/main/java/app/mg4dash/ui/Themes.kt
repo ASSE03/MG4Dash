@@ -49,7 +49,7 @@ object Themes {
         // otherwise home was built light then switched to dark a few seconds
         // later (and the map widget's app, chased off by the rebuild, went full screen)
         val sp = context.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE)
-        if (!app.mg4dash.car.CarProps.ready && !app.mg4dash.BuildConfig.MOCK) {
+        if (!carReady()) {
             // Android's night mode already given by the car: readable at once, without waiting (#64)
             val ui = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
             if (ui == android.content.res.Configuration.UI_MODE_NIGHT_YES) return true
@@ -81,20 +81,27 @@ object Themes {
     internal const val SIDE_LIGHTS = 557880099
     internal const val DAY_NIGHT = 289442317
 
+    /** The car answers (always in the emulator build, unless a test says otherwise). */
+    private fun carReady() = readyForTest ?: (app.mg4dash.car.CarProps.ready || app.mg4dash.BuildConfig.MOCK)
+    /** Tests: the car ready or not; null = the real state. */
+    @Volatile internal var readyForTest: Boolean? = null
+
     /** Tests: the stabilised state forgotten (a new start). */
     internal fun resetNight() { stableNight = null; pendingSince = 0L }
     @Volatile private var stableNight: Boolean? = null
     @Volatile private var pendingSince = 0L
 
-    /** Night from the lights; null when the car service did not answer in time (unknown). */
+    /**
+     * Night from the lights; null when the car service did not answer in time (unknown). Android's night mode is not
+     * read here (#212, 12/12): the car's own display setting can hold it on night all day; it is only a hint
+     * at startup, before the car answers ([isNight]).
+     */
     internal fun rawNight(context: Context): Boolean? {
         // Fork ASSE03 (comme le portage SWI68) : en Auto, « Mode soleil » : clair du lever au coucher du soleil, sombre la
         // nuit, à la position de la voiture, quels que soient les feux (en position auto, ils restent souvent allumés de
         // jour). Sans position connue : la règle de MG4Dash ci-dessous (feux, mode nuit de la voiture).
         if (Prefs(context).nightBySun && app.mg4dash.system.SunTimes.position(context) != null)
             return app.mg4dash.system.SunTimes.isNight(context)
-        val ui = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-        if (ui == android.content.res.Configuration.UI_MODE_NIGHT_YES) return true
         // Option: night after sunset, even with side lights off (#64)
         if (Prefs(context).nightBySun && app.mg4dash.system.SunTimes.isNight(context)) return true
         // Found on the car: lights on → VEH_SIDE_LGHT = 3 and PMS_SYSTEM_DAY_NIGHT_MODE = 3 (area 0x1000000)
@@ -103,8 +110,24 @@ object Themes {
             if (side.isNotEmpty() && side != "0" && side != "false") return true
             val mode = app.mg4dash.car.CarProps.readIntArea(DAY_NIGHT, 0x1000000)
             if (mode == null && app.mg4dash.car.CarProps.unanswered(DAY_NIGHT)) return null
+            // Neither the side lights nor the day/night mode on this firmware: Android's night mode, as before #212
+            if (side.isEmpty() && mode == null) return androidNight(context)
             mode == 3
         } catch (_: Exception) { false }
+    }
+
+    private fun androidNight(context: Context) =
+        context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** The compatibility report's line: each input of the automatic theme and the result (#212). */
+    fun nightReport(context: Context): String {
+        val ui = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val side = try { app.mg4dash.car.CarProps.readAnyOrNull(SIDE_LIGHTS) } catch (_: Exception) { null }
+        val mode = try { app.mg4dash.car.CarProps.readIntArea(DAY_NIGHT, 0x1000000) } catch (_: Exception) { null }
+        val sun = if (!Prefs(context).nightBySun) "off" else if (app.mg4dash.system.SunTimes.isNight(context)) "night" else "day"
+        val result = when (Prefs(context).themeMode) { 1 -> "dark (forced)"; 2 -> "light (forced)"; else -> if (isNight(context)) "dark" else "light" }
+        return "android ${if (ui == android.content.res.Configuration.UI_MODE_NIGHT_YES) "night" else "day"}, side lights ${side ?: "—"}, " +
+            "day/night mode ${mode ?: "—"}, sun $sun → $result"
     }
 
     /** Colours of the selector's dots (same order as the lists). */
@@ -126,7 +149,7 @@ object Themes {
     }
 
     /**
-     * The dots of the buttons' colour as they look in the current mode (05/12, Marc: the dot looked lighter than the
+     * The dots of the buttons' colour as they look in the current mode (05/12: the dot looked lighter than the
      * switches and buttons in the light look): each accent's own button colour, dark or light.
      */
     fun accentDots(context: Context, light: Boolean = isLight(context)): IntArray {
@@ -138,7 +161,7 @@ object Themes {
         }
     }
 
-    /** The buttons' colour of a new install or a profile that never chose one: Sky (5/12, Marc, in place of royal blue, which stays offered first). */
+    /** The buttons' colour of a new install or a profile that never chose one: Sky (5/12, in place of royal blue, which stays offered first). */
     const val DEFAULT_ACCENT = 23
 
     /** How many of each are offered first (the rest in the grid). */

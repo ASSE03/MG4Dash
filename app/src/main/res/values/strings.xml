@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Drive mode</string>
     <string name="vh_regen">Energy recovery (KERS)</string>
     <string name="vh_one_pedal">One-pedal driving</string>
+    <string name="dv_one_pedal_desc">Auto: as the car says it has it</string>
     <string name="vh_steering">Steering</string>
     <string name="vh_brake">Brake pedal</string>
     <string name="vh_endurance">Energy saving</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">No recent calls (allow call history access on the phone).</string>
     <string name="ph_no_contacts">No contacts (allow contact sharing on the phone).</string>
     <string name="ph_call_failed">Call failed</string>
+    <string name="call_banner">Call in progress</string>
+    <string name="call_hang_up">Hang up</string>
     <string name="title_battery">BATTERY</string>
     <string name="st_style">HOME LAYOUT</string>
     <string name="st_style_now">Current layout: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub limits update checks from this connection. Try again later or over another connection.</string>
     <string name="st_update_clock">Secure connection to GitHub refused: check the car\'s date and time.</string>
     <string name="st_update_busy">An update is already in progress…</string>
-    <string name="st_update_parked">Installs only with the car stopped</string>
     <string name="upd_data_warning">This update downloads %1$s MB of data: better on Wi-Fi from a phone hotspot, or over USB if possible.</string>
     <string name="rescue_stock">MG4Dash did not start: the SAIC home screen was put back. Settings › System › Replace SAIC home to use MG4Dash again.</string>
     <string name="rescue_recompiled">MG4Dash did not start and was repaired automatically.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Shortcuts</string>
     <string name="wc_web">Web app</string>
     <string name="wc_energy">Energy</string>
-    <string name="wc_trip">Trip</string>
+    <string name="wc_trip">Energy use</string>
     <string name="wc_power">Power</string>
     <string name="wc_phone">Phone</string>
     <string name="wc_hourly">By hour</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Lyrics cache cleared</string>
     <string name="du_lyrics">Synchronized lyrics</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Lyrics overlay</string>
     <string name="lyrics_shortcut_long">Synchronized lyrics overlay</string>
     <string name="lyrics_mg4control_title">MG4Control Shortcut (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Without MG4Dash Rescue, nothing puts the SAIC home back on its own if MG4Dash freezes, and neither the USB stick file nor the steering wheel stars work.</string>
     <string name="st_replace_anyway">Replace anyway</string>
     <string name="st_back_no_rescue">Without it, nothing puts the SAIC home back on its own if MG4Dash freezes (no USB stick file, no steering wheel stars). To go back anyway, tap again within 30 s.</string>
+    <string name="st_fm_country">FM radio country</string>
+    <string name="st_fm_country_desc">For the FM station logos in MG4Radio</string>
+    <string name="st_fm_country_auto">Automatic</string>
+    <string name="st_fm_country_auto_found">Automatic (%1$s)</string>
+    <string name="st_media_cat_playback">Playback</string>
+    <string name="st_media_cat_display">Display</string>
+    <string name="st_media_cat_radio">Radio</string>
+    <string name="st_media_cat_logos">FM station logos</string>
+    <string name="st_fm_logo_layout">Logo layout</string>
+    <string name="st_fm_logo_right">On the right</string>
+    <string name="st_fm_logo_watermark">As a watermark</string>
+    <string name="st_fm_logos_download">Download the FM station logos</string>
+    <string name="st_fm_logos_download_desc">Logos already kept stay shown</string>
+    <string name="st_fm_logos_kept">Logos kept: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Clear all</string>
 </resources>

@@ -6,7 +6,7 @@ import app.mg4dash.BuildConfig
 import app.mg4dash.car.ReadyState
 
 /**
- * 09/12, Marc: at that day's 17:14 start, Android started SystemUI 4 ms before it registered the overlays' paths (in
+ * 09/12: at that day's 17:14 start, Android started SystemUI 4 ms before it registered the overlays' paths (in
  * the 45 boots before, the overlays came 40 to 250 ms first), so SystemUI ran the whole trip without them: the car's
  * own fog light button and climate popup, both overlays still enabled. Seen in this boot's log (its two lines), with
  * one of our overlays enabled: SystemUI restarted once, in P and out of a call, so that it loads them (the system bar
@@ -103,7 +103,7 @@ object SystemUiRace {
     private fun done(c: Context, boot: Int) = Settings.Global.getString(c.contentResolver, KEY) == boot.toString()
 
     private fun readLog(): Lines? = try {
-        val p = ProcessBuilder("logcat", "-d", "-b", "main,events", "-v", "monotonic", "-s", "ActivityManager:I", "commit_sys_config_file:I")
+        val p = ProcessBuilder("logcat", "-d", "-b", "main,system,events", "-v", "monotonic", "-s", "ActivityManager:I", "commit_sys_config_file:I")
             .redirectErrorStream(true).start()
         val l = p.inputStream.bufferedReader().useLines { parse(it) }
         p.waitFor(); l

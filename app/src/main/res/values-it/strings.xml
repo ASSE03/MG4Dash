@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Modalità di guida</string>
     <string name="vh_regen">Recupero di energia (KERS)</string>
     <string name="vh_one_pedal">Guida con un pedale</string>
+    <string name="dv_one_pedal_desc">Auto: secondo quanto dichiara l\'auto</string>
     <string name="vh_steering">Sterzo</string>
     <string name="vh_brake">Pedale del freno</string>
     <string name="vh_endurance">Risparmio energetico</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Nessuna chiamata recente (consenti l\'accesso alla cronologia sul telefono).</string>
     <string name="ph_no_contacts">Nessun contatto (consenti la condivisione dei contatti sul telefono).</string>
     <string name="ph_call_failed">Chiamata non riuscita</string>
+    <string name="call_banner">Chiamata in corso</string>
+    <string name="call_hang_up">Riaggancia</string>
     <string name="title_battery">BATTERIA</string>
     <string name="st_style">STILE DELLA HOME</string>
     <string name="st_style_now">Stile attuale: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub limita i controlli da questa connessione. Riprovare più tardi o con un\'altra connessione.</string>
     <string name="st_update_clock">Connessione sicura a GitHub rifiutata: controllare data e ora dell\'auto.</string>
     <string name="st_update_busy">Un aggiornamento è già in corso…</string>
-    <string name="st_update_parked">Installazione solo a veicolo fermo</string>
     <string name="upd_data_warning">Questo aggiornamento scarica %1$s MB di dati: meglio in Wi-Fi da un hotspot o via USB se possibile.</string>
     <string name="rescue_stock">MG4Dash non si era avviato: è stata ripristinata la schermata iniziale SAIC. Impostazioni › Sistema › Sostituisci home SAIC per tornare a MG4Dash.</string>
     <string name="rescue_recompiled">MG4Dash non si era avviato ed è stato riparato automaticamente.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Scorciatoie</string>
     <string name="wc_web">Web app</string>
     <string name="wc_energy">Energia</string>
-    <string name="wc_trip">Viaggio</string>
+    <string name="wc_trip">Uso energia</string>
     <string name="wc_power">Potenza</string>
     <string name="wc_phone">Telefono</string>
     <string name="wc_hourly">Per ora</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Cache testi svuotata</string>
     <string name="du_lyrics">Testi sincronizzati</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Overlay testi</string>
     <string name="lyrics_shortcut_long">Overlay testi sincronizzati</string>
     <string name="lyrics_mg4control_title">Tasto rapido su MG4Control (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Senza MG4Dash Rescue, nulla ripristina da solo la home SAIC se MG4Dash si blocca, e né il file sulla chiavetta USB né le stelle del volante funzionano.</string>
     <string name="st_replace_anyway">Sostituisci comunque</string>
     <string name="st_back_no_rescue">Senza di esso, nulla ripristina da solo la home SAIC se MG4Dash si blocca (né file sulla chiavetta USB, né stelle del volante). Per tornare comunque, tocca di nuovo entro 30 s.</string>
+    <string name="st_fm_country">Paese della radio FM</string>
+    <string name="st_fm_country_desc">Per i loghi delle stazioni FM in MG4Radio</string>
+    <string name="st_fm_country_auto">Automatico</string>
+    <string name="st_fm_country_auto_found">Automatico (%1$s)</string>
+    <string name="st_media_cat_playback">Riproduzione</string>
+    <string name="st_media_cat_display">Visualizzazione</string>
+    <string name="st_media_cat_radio">Radio</string>
+    <string name="st_media_cat_logos">Loghi delle stazioni FM</string>
+    <string name="st_fm_logo_layout">Disposizione del logo</string>
+    <string name="st_fm_logo_right">A destra</string>
+    <string name="st_fm_logo_watermark">In filigrana</string>
+    <string name="st_fm_logos_download">Scarica i loghi delle stazioni FM</string>
+    <string name="st_fm_logos_download_desc">I loghi già salvati restano visibili</string>
+    <string name="st_fm_logos_kept">Loghi salvati: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Cancella tutto</string>
 </resources>

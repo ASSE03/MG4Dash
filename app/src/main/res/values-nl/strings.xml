@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Rijmodus</string>
     <string name="vh_regen">Energieterugwinning (KERS)</string>
     <string name="vh_one_pedal">Rijden met één pedaal</string>
+    <string name="dv_one_pedal_desc">Auto: zoals de auto het aangeeft</string>
     <string name="vh_steering">Stuurinrichting</string>
     <string name="vh_brake">Rempedaal</string>
     <string name="vh_endurance">Energiebesparing</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Geen recente oproepen (sta toegang tot de oproepgeschiedenis toe op de telefoon).</string>
     <string name="ph_no_contacts">Geen contacten (sta het delen van contacten toe op de telefoon).</string>
     <string name="ph_call_failed">Oproep mislukt</string>
+    <string name="call_banner">Lopend gesprek</string>
+    <string name="call_hang_up">Ophangen</string>
     <string name="title_battery">ACCU</string>
     <string name="st_style">STIJL STARTSCHERM</string>
     <string name="st_style_now">Huidige stijl: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub beperkt updatecontroles via deze verbinding. Probeer het later of via een andere verbinding.</string>
     <string name="st_update_clock">Beveiligde verbinding met GitHub geweigerd: controleer de datum en tijd van de auto.</string>
     <string name="st_update_busy">Er loopt al een update…</string>
-    <string name="st_update_parked">Installeren alleen als de auto stilstaat</string>
     <string name="upd_data_warning">Deze update downloadt %1$s MB aan gegevens: bij voorkeur via wifi vanaf een hotspot, of via USB indien mogelijk.</string>
     <string name="rescue_stock">MG4Dash startte niet: het SAIC-startscherm is teruggezet. Instellingen › Systeem › SAIC-start vervangen om MG4Dash weer te gebruiken.</string>
     <string name="rescue_recompiled">MG4Dash startte niet en is automatisch hersteld.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Snelkoppelingen</string>
     <string name="wc_web">Web-app</string>
     <string name="wc_energy">Energie</string>
-    <string name="wc_trip">Rit</string>
+    <string name="wc_trip">Energiegebruik</string>
     <string name="wc_power">Vermogen</string>
     <string name="wc_phone">Telefoon</string>
     <string name="wc_hourly">Per uur</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Songteksten-cache gewist</string>
     <string name="du_lyrics">Gesynchroniseerde songteksten</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Songtekst-overlay</string>
     <string name="lyrics_shortcut_long">Overlay gesynchroniseerde songteksten</string>
     <string name="lyrics_mg4control_title">MG4Control-snelkoppeling (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Zonder MG4Dash Rescue zet niets het SAIC-startscherm vanzelf terug als MG4Dash vastloopt, en werken het bestand op de USB-stick en de sterren op het stuur niet.</string>
     <string name="st_replace_anyway">Toch vervangen</string>
     <string name="st_back_no_rescue">Zonder dat zet niets het SAIC-startscherm vanzelf terug als MG4Dash vastloopt (geen bestand op de USB-stick, geen sterren op het stuur). Om toch terug te gaan, tik binnen 30 s opnieuw.</string>
+    <string name="st_fm_country">Land van de FM-radio</string>
+    <string name="st_fm_country_desc">Voor de logo\'s van FM-zenders in MG4Radio</string>
+    <string name="st_fm_country_auto">Automatisch</string>
+    <string name="st_fm_country_auto_found">Automatisch (%1$s)</string>
+    <string name="st_media_cat_playback">Afspelen</string>
+    <string name="st_media_cat_display">Weergave</string>
+    <string name="st_media_cat_radio">Radio</string>
+    <string name="st_media_cat_logos">Logo\'s van FM-zenders</string>
+    <string name="st_fm_logo_layout">Indeling van het logo</string>
+    <string name="st_fm_logo_right">Rechts</string>
+    <string name="st_fm_logo_watermark">Als watermerk</string>
+    <string name="st_fm_logos_download">Logo\'s van FM-zenders downloaden</string>
+    <string name="st_fm_logos_download_desc">Al bewaarde logo\'s blijven zichtbaar</string>
+    <string name="st_fm_logos_kept">Bewaarde logo\'s: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Alles wissen</string>
 </resources>

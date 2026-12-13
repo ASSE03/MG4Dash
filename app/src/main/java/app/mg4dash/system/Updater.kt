@@ -33,7 +33,7 @@ object Updater {
     /** "No internet" for a failed check: no network resolved GitHub's name and Android has no validated network (02/12). */
     fun saysOffline(e: Throwable, validated: Boolean): Boolean = e is Download.NoInternet && !validated
 
-    /** The check tried once more after a failure only with updates on Wi-Fi only (02/12, Marc), this long after. */
+    /** The check tried once more after a failure only with updates on Wi-Fi only (02/12), this long after. */
     fun retryCheck(wifiOnly: Boolean): Boolean = wifiOnly
     const val RETRY_MS = 5_000L
 
@@ -320,6 +320,13 @@ object Updater {
             private val LABELS = listOf("alpha", "beta", "rc")
             private fun rank(l: String) = LABELS.indexOf(l).let { if (it < 0) LABELS.size else it }
             /** Null when [s] is not a version (or a number too large): such a tag is skipped, never read as 0. */
+            /** The leading version of a non-standard installed name ("2.2.5-beta9-debug" is 2.2.5-beta9); null without one. */
+            fun parseLeading(s: String): Version? {
+                val m = LEADING.find(s.trim())?.takeIf { it.range.first == 0 } ?: return null
+                return parse(m.value)
+            }
+            private val LEADING = Regex("""[vV]?\d+(?:\.\d+)*(?:-(?:alpha|beta|rc)\.?\d*)?""", RegexOption.IGNORE_CASE)
+
             fun parse(s: String): Version? {
                 val m = FORM.matchEntire(s.trim()) ?: return null
                 val core = m.groupValues[1].split('.').map { it.toIntOrNull() ?: return null }
@@ -384,9 +391,9 @@ object Updater {
      * Downloads and installs [r], whichever screen asked, out of its life: leaving Settings no longer stops it.
      * false if one is already running (the screens show it instead).
      */
-    /** False when refused: one already running, or the car not read as standing ([InstallGate]). */
+    /** False when refused: one already running, or maintenance mode ([InstallGate.allowed]). */
     fun start(context: Context, r: Release): Boolean {
-        if (!InstallGate.allowed(context)) { Log.i(TAG, "update refused: the car is not read as standing, or maintenance mode"); return false }
+        if (!InstallGate.allowed(context)) { Log.i(TAG, "update refused: maintenance mode"); return false }
         if (!begin()) return false
         val app = context.applicationContext
         installing = r
@@ -411,7 +418,7 @@ object Updater {
     }
 
     /**
-     * What "Try again" does after a failed download (02/12, Marc): the same release again only while it is still newer
+     * What "Try again" does after a failed download (02/12): the same release again only while it is still newer
      * than this version; otherwise (installed meanwhile, or older than a later one) the failure is forgotten and the
      * button checks GitHub afresh, never an old failure kept on screen.
      */

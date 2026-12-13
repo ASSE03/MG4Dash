@@ -75,7 +75,8 @@ object DriveSettings {
     /** Strong (High) regeneration: set first when a profile asks for one-pedal. */
     const val REGEN_STRONG = 2
     /** Lane keeping (ElkMode, l. 104): 1 off, 2 warning, 3 assist, 5 emergency keeping. */
-    val LANE_MODES = intArrayOf(1, 2, 3, 5)
+    /** Every lane keeping mode the car may report (1 off, 2 warning, 3 assist, 4 LKA, 5 emergency); offered: [LaneModes]. */
+    val LANE_MODES = intArrayOf(1, 2, 3, 4, 5)
     /** Front collision (AebMode, l. 225): 1 warning, 2 warning + braking. */
     const val AEB_ALARM = 1
     const val AEB_ALARM_BRAKE = 2
@@ -322,7 +323,7 @@ object DriveSettings {
         Route.VPM_133 -> (callVsm133("getLaneKeepingAsstMode") as? Int)?.takeIf { it > 0 } ?: elkBinderGet(TX_ELK_GET_MODE)
         Route.A9 -> (callVsm("getLasMode") as? Int)?.takeIf { it > 0 }
         Route.VSM_68 -> (callVsm("getLaneKeepingAsstMode") as? Int)?.takeIf { it > 0 }
-    }?.takeIf { it in LANE_MODES }
+    }?.takeIf { it in 1..5 }
 
     /** isAebEnabled (l. 2417): 2 = on, 1 = off, null if unreadable. */
     fun fcwState(): Int? = fcwRead?.invoke() ?: when (route) {
@@ -386,8 +387,8 @@ object DriveSettings {
     }
 
     /** MG4Control's ELK, FCW and UDW settings. The SDK returns a different sentinel for each family. */
-    private fun readAssist(option: Assist): Int? {
-        if (option.isLaneWarning) return laneWarning(option)?.value
+    private fun readAssist(option: Assist, lanes: Map<Assist, LaneWarningSwitch?>): Int? {
+        if (option.isLaneWarning) return lanes[option]?.value
         if (!option.supported(Firmware.gen)) return null
         val getter = "get" + option.method(route)
         val value = when {
@@ -415,6 +416,7 @@ object DriveSettings {
     /** Every setting into the vehicle state; a setting that does not answer stays null (greyed on the card). */
     fun read(s: VehicleState): VehicleState {
         val regen = regenLevel()
+        val lanes = Assist.values().filter { it.isLaneWarning }.associateWith { laneWarning(it) }
         return s.copy(
             driveMode = driveMode(), regenLevel = regen, onePedal = onePedal(regen),
             enduranceMode = (when (route) {
@@ -424,7 +426,8 @@ object DriveSettings {
             } as? Int)?.takeIf { it in 0..1 },
             steeringMode = custom(Custom.STEERING), brakePedalMode = custom(Custom.PEDAL),
             lasMode = laneMode(), fcwState = fcwState(), fcwBrakeMode = fcwMode(),
-            assist = Assist.values().mapNotNull { option -> readAssist(option)?.let { option to it } }.toMap(),
+            assist = Assist.values().mapNotNull { option -> readAssist(option, lanes)?.let { option to it } }.toMap(),
+            assistUnknown = lanes.filterValues { it?.unknown == true }.keys,
             tsr = tsrOn()?.let { if (it) 1 else 0 }, udw = udwOn()?.let { if (it) 1 else 0 },
         )
     }

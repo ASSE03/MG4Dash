@@ -331,16 +331,18 @@ internal class ProfileManager(private val a: Activity, private val switched: () 
         fun paint() {
             group.removeAllViews()
             val state = CarBridge.state.value
-            // Only what can apply with the profile's own choices (28/11, Marc): steering and pedal in Custom, climate
+            // Only what can apply with the profile's own choices (28/11): steering and pedal in Custom, climate
             // settings with the climate on…; shown again as soon as a choice makes them possible
             fields.filter { (it.availableIn(state) || it in draft) && app.mg4dash.system.ProfileVehicle.appliesWith(a, it, draft, state) }.forEach { f ->
-                val choice = draft[f]
+                // A lane mode this car does not offer shows its equivalent; the profile keeps its value until saved
+                val choice = draft[f]?.let { if (f == PresetField.LANE) app.mg4dash.car.LaneModes.equivalent(it) else it }
                 val available = f.availableIn(state)
                 val options = if (available) (f.optionsFor(state) + listOfNotNull(choice)).distinct() else emptyList()
                 val note = when (f) {
                     PresetField.STEERING, PresetField.PEDAL -> label(R.string.dv_custom_only)
                     PresetField.ECONOMY -> if (!app.mg4dash.car.DriveSettings.enduranceSettable) label(R.string.dv_unavailable) else null
-                    else -> if (!available || (state.connected && f.read(state) == null)) label(R.string.dv_unavailable) else null
+                    else -> if (!available || (state.connected && f.read(state) == null && !app.mg4dash.system.ProfileVehicle.carUnknown(f, state)))
+                        label(R.string.dv_unavailable) else null
                 }
                 Rows.add(group, Rows.row(a, label(f.title), note, Rows.value(a, choice?.let { f.label(a, it) } ?: label(R.string.pf_keep))) {
                     val labels = listOf(label(R.string.pf_keep)) + options.map { f.label(a, it) }
@@ -377,7 +379,7 @@ internal class ProfileManager(private val a: Activity, private val switched: () 
             addView(Rows.titleBar(a, null, p.name + " · " + label(category.title)) { d.dismiss() })
             addView(scroll(group).apply {
                 isScrollbarFadingEnabled = false
-                // No faded edge over the last rows (02/12, Marc): the scroll bar says there is more
+                // No faded edge over the last rows (02/12): the scroll bar says there is more
                 isVerticalFadingEdgeEnabled = false
             }, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(LinearLayout(a).apply {

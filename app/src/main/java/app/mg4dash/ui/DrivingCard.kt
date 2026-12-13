@@ -39,6 +39,15 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
 
     private var scope: kotlinx.coroutines.CoroutineScope? = null
 
+    /** A long press: one-pedal driving shown as the car says, always or never (#213: the detection can be corrected). */
+    override fun options(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup =
+        popup.choice(s(R.string.vh_one_pedal), s(R.string.dv_one_pedal_desc), listOf(s(R.string.st_mode_auto_short), s(R.string.yes), s(R.string.no)),
+            { app.mg4dash.car.OnePedalConfig.choice }) {
+            app.mg4dash.system.Prefs(context).onePedalChoice = it
+            app.mg4dash.car.OnePedalConfig.choice = it
+            show()
+        }
+
     /** Shown: the car's state followed (speed and odometer left out: the card does not show them), and the choices pending. */
     override fun shown(on: Boolean) {
         if (on == (scope != null)) return
@@ -119,14 +128,22 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     private fun modeRow(h: Int, sp: Float) = choices("mode", listOf(s(R.string.dm_snow), s(R.string.dm_eco), s(R.string.dm_normal), s(R.string.dm_sport), s(R.string.dm_custom)), h, sp) {
         CarBridge.setDriveMode(DriveSettings.DRIVE_MODES[it]); show()
     }
-    private fun regenRow(h: Int, sp: Float) = choices("regen", listOf(s(R.string.rg_low), s(R.string.rg_medium), s(R.string.rg_high), s(R.string.rg_adaptive), s(R.string.rg_one_pedal)), h, sp) {
-        if (it == 4) CarBridge.setOnePedal() else CarBridge.setRegenLevel(it); show()
+    /** Regeneration: one-pedal driving only on a car that offers it (#213). */
+    private fun regenRow(h: Int, sp: Float): LinearLayout {
+        onePedalShown = app.mg4dash.car.OnePedalConfig.offered()
+        val labels = listOf(s(R.string.rg_low), s(R.string.rg_medium), s(R.string.rg_high), s(R.string.rg_adaptive)) +
+            (if (onePedalShown == true) listOf(s(R.string.rg_one_pedal)) else emptyList())
+        return choices("regen", labels, h, sp) { if (it == 4) CarBridge.setOnePedal() else CarBridge.setRegenLevel(it); show() }
     }
+    private var onePedalShown: Boolean? = null
     private val feel get() = listOf(s(R.string.cf_comfort), s(R.string.dm_normal), s(R.string.dm_sport))
     private fun steeringRow(h: Int, sp: Float) = choices("steering", feel, h, sp) { CarBridge.setSteering(it); show() }
     private fun pedalRow(h: Int, sp: Float) = choices("pedal", feel, h, sp) { CarBridge.setBrakePedal(it); show() }
-    private fun laneRow(h: Int, sp: Float) = choices("lane", listOf(s(R.string.st_off), s(R.string.alert), s(R.string.assist), s(R.string.emergency)), h, sp) {
-        CarBridge.setLaneMode(DriveSettings.LANE_MODES[it]); show()
+    /** The lane modes this car offers ([app.mg4dash.car.LaneModes]); known from the start, from an earlier session. */
+    private fun laneRow(h: Int, sp: Float): LinearLayout {
+        val modes = app.mg4dash.car.LaneModes.current()
+        laneModes = modes
+        return choices("lane", modes.map { VehicleState.lasLabel(it) }, h, sp) { CarBridge.setLaneMode(modes[it]); show() }
     }
     private fun fcwRow(h: Int, sp: Float) = choices("fcw", listOf(s(R.string.st_off), s(R.string.alert), s(R.string.aeb_alert_brake)), h, sp) {
         CarBridge.setFcw(it); show()
@@ -141,6 +158,9 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
             setOnClickListener { DrivingCard.openAll(context) }
         })
     }
+
+    /** The lane modes the lane row was built with: the car's own list, read later, rebuilds it ([show]). */
+    private var laneModes: IntArray? = null
 
     private fun build() {
         removeAllViews(); rows.clear(); notes.clear(); summary = null
@@ -210,6 +230,9 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     }
 
     fun show(st: VehicleState = CarBridge.state.value) {
+        // Built before the car's lane modes were known (all four), the row no longer matched them: built again
+        if (rows.containsKey("lane") && laneModes?.contentEquals(app.mg4dash.car.LaneModes.current()) == false) { build(); return }
+        if (rows.containsKey("regen") && onePedalShown != null && onePedalShown != app.mg4dash.car.OnePedalConfig.offered()) { build(); return }
         val na = s(R.string.dv_unavailable)
         paint("mode", st.driveMode?.let { DriveSettings.DRIVE_MODES.indexOf(it) }?.takeIf { it >= 0 }, st.driveMode != null, if (st.driveMode == null) na else "")
         val regen = when { st.onePedal == 1 || st.regenLevel == DriveSettings.REGEN_ONE_PEDAL -> 4; st.regenLevel in 0..3 -> st.regenLevel; else -> null }
@@ -220,7 +243,8 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
             paint(key, DriveSettings.customIndex(setting, v), custom && v != null, if (v == null) na else if (!custom) s(R.string.dv_custom_only) else "")
         feelRow("steering", DriveSettings.Custom.STEERING, st.steeringMode)
         feelRow("pedal", DriveSettings.Custom.PEDAL, st.brakePedalMode)
-        paint("lane", st.lasMode?.let { DriveSettings.LANE_MODES.indexOf(it) }?.takeIf { it >= 0 }, st.lasMode != null, if (st.lasMode == null) na else "")
+        // A mode this car does not offer (e.g. 5 on an MG4 with three): its equivalent lit, as the stock app shows it
+        paint("lane", st.lasMode?.let { m -> app.mg4dash.car.LaneModes.current().let { it.indexOf(app.mg4dash.car.LaneModes.equivalent(m, it)) } }?.takeIf { it >= 0 }, st.lasMode != null, if (st.lasMode == null) na else "")
         val fcw = when (st.fcwState) { 1 -> 0; 2 -> st.fcwBrakeMode?.takeIf { it in 1..2 } ?: 1; else -> null }
         paint("fcw", fcw, st.fcwState != null, if (st.fcwState == null) na else "")
         summary?.text = listOf(s(R.string.vh_lane) + " " + VehicleState.lasLabel(st.lasMode), s(R.string.vh_aeb) + " " + VehicleState.aebLabel(st.fcwState, st.fcwBrakeMode))

@@ -228,6 +228,7 @@
     <string name="vh_drive_mode">Fahrmodus</string>
     <string name="vh_regen">Energierückgewinnung (KERS)</string>
     <string name="vh_one_pedal">One-Pedal-Fahren</string>
+    <string name="dv_one_pedal_desc">Auto: wie das Fahrzeug es meldet</string>
     <string name="vh_steering">Lenkung</string>
     <string name="vh_brake">Bremspedal</string>
     <string name="vh_endurance">Energiesparmodus</string>
@@ -405,6 +406,8 @@
     <string name="ph_no_calls">Keine letzten Anrufe (Zugriff auf die Anrufliste am Telefon erlauben).</string>
     <string name="ph_no_contacts">Keine Kontakte (Kontaktfreigabe am Telefon erlauben).</string>
     <string name="ph_call_failed">Anruf fehlgeschlagen</string>
+    <string name="call_banner">Laufender Anruf</string>
+    <string name="call_hang_up">Auflegen</string>
     <string name="title_battery">BATTERIE</string>
     <string name="st_style">STARTSEITENSTIL</string>
     <string name="st_style_now">Aktueller Stil: %1$s</string>
@@ -432,7 +435,6 @@
     <string name="st_update_rate_limited_later">GitHub begrenzt Update-Prüfungen über diese Verbindung. Später oder über eine andere Verbindung erneut versuchen.</string>
     <string name="st_update_clock">Sichere Verbindung zu GitHub abgelehnt: Datum und Uhrzeit des Autos prüfen.</string>
     <string name="st_update_busy">Ein Update läuft bereits…</string>
-    <string name="st_update_parked">Installation nur bei stehendem Auto</string>
     <string name="upd_data_warning">Dieses Update lädt %1$s MB Daten: am besten per WLAN über einen Hotspot oder, wenn möglich, per USB.</string>
     <string name="rescue_stock">MG4Dash ist nicht gestartet: Der SAIC-Startbildschirm wurde wiederhergestellt. Einstellungen › System › SAIC-Startbildschirm ersetzen, um MG4Dash wieder zu nutzen.</string>
     <string name="rescue_recompiled">MG4Dash ist nicht gestartet und wurde automatisch repariert.</string>
@@ -662,7 +664,7 @@
     <string name="wc_shortcuts">Verknüpfungen</string>
     <string name="wc_web">Web-App</string>
     <string name="wc_energy">Energie</string>
-    <string name="wc_trip">Fahrt</string>
+    <string name="wc_trip">Energiebilanz</string>
     <string name="wc_power">Leistung</string>
     <string name="wc_phone">Telefon</string>
     <string name="wc_hourly">Stündlich</string>
@@ -1356,6 +1358,7 @@
     <string name="ly_cleared">Liedtext-Cache geleert</string>
     <string name="du_lyrics">Synchronisierte Liedtexte</string>
     <string name="du_mg4link">MG4Link</string>
+    <string name="du_mg4radio">MG4Radio</string>
     <string name="lyrics_shortcut_short">Liedtext-Overlay</string>
     <string name="lyrics_shortcut_long">Overlay synchronisierter Liedtexte</string>
     <string name="lyrics_mg4control_title">MG4Control-Kurzbefehl (Broadcast)</string>
@@ -1900,4 +1903,19 @@
     <string name="st_replace_no_rescue_msg">Ohne MG4Dash Rescue stellt nichts den SAIC-Startbildschirm von selbst wieder her, wenn MG4Dash hängt, und weder die Datei auf dem USB-Stick noch die Sterntasten am Lenkrad funktionieren.</string>
     <string name="st_replace_anyway">Trotzdem ersetzen</string>
     <string name="st_back_no_rescue">Ohne es stellt nichts den SAIC-Startbildschirm von selbst wieder her, wenn MG4Dash hängt (keine Datei auf dem USB-Stick, keine Sterntasten am Lenkrad). Um trotzdem zurückzukehren, innerhalb von 30 s erneut tippen.</string>
+    <string name="st_fm_country">Land des UKW-Radios</string>
+    <string name="st_fm_country_desc">Für die Logos der UKW-Sender in MG4Radio</string>
+    <string name="st_fm_country_auto">Automatisch</string>
+    <string name="st_fm_country_auto_found">Automatisch (%1$s)</string>
+    <string name="st_media_cat_playback">Wiedergabe</string>
+    <string name="st_media_cat_display">Anzeige</string>
+    <string name="st_media_cat_radio">Radio</string>
+    <string name="st_media_cat_logos">Logos der UKW-Sender</string>
+    <string name="st_fm_logo_layout">Logo-Anordnung</string>
+    <string name="st_fm_logo_right">Rechts</string>
+    <string name="st_fm_logo_watermark">Als Wasserzeichen</string>
+    <string name="st_fm_logos_download">Logos der UKW-Sender herunterladen</string>
+    <string name="st_fm_logos_download_desc">Bereits gespeicherte Logos bleiben sichtbar</string>
+    <string name="st_fm_logos_kept">Gespeicherte Logos: %1$d, %2$s</string>
+    <string name="st_fm_logos_clear">Alle löschen</string>
 </resources>

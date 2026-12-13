@@ -117,6 +117,58 @@ class EnergyFlowCardTest {
         assertTrue(greenness(true, 138, 391) > greenness(true, 138, 228) + 20)
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun batteryFrameTakesTheFlowColourAndTheCarShowsMoreOnDark() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val prefs = app.mg4dash.system.Prefs(ctx)
+        val saved = prefs.themeMode
+        try {
+            for ((theme, alpha) in listOf(1 to 89, 2 to 50)) {
+                prefs.themeMode = theme
+                val diagram = EnergyFlowDiagram(ctx).apply { layout(0, 0, 600, 277) }
+                assertEquals(alpha, diagram.photo.alpha)
+                // Top edge of the battery frame (render 620, 205), between the car's lines
+                fun frame(mode: EnergyFlow): Int {
+                    diagram.frame = FlowFrame(mode, false, 50f, 30f)
+                    val bmp = Bitmap.createBitmap(600, 277, Bitmap.Config.ARGB_8888).also { diagram.draw(Canvas(it)) }
+                    return bmp.getPixel(310, 111)
+                }
+                val idle = frame(EnergyFlow.CONNECTED)
+                for (mode in listOf(EnergyFlow.CHARGE, EnergyFlow.V2L, EnergyFlow.REAR, EnergyFlow.REGEN)) {
+                    val ink = diagram.ink(FlowFrame(mode, false, 50f, 30f))
+                    val lit = frame(mode)
+                    fun distance(a: Int, b: Int) = listOf(android.graphics.Color::red, android.graphics.Color::green, android.graphics.Color::blue)
+                        .sumOf { kotlin.math.abs(it(a) - it(b)) }
+                    assertTrue("$mode on theme $theme", distance(lit, ink) < distance(idle, ink) - 60)
+                }
+            }
+        } finally { prefs.themeMode = saved }
+    }
+
+    @Test fun drivingTakesThePowerBarColourForTheCarsRange() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val prefs = app.mg4dash.system.Prefs(ctx)
+        val (model, xp) = prefs.batteryModel to prefs.xpower
+        fun c(id: Int) = app.mg4dash.ui.Themes.color(ctx, id)
+        val (blue, orange, red) = Triple(c(R.color.accent_action), c(R.color.accent_heat), c(R.color.accent_danger))
+        try {
+            val diagram = EnergyFlowDiagram(ctx)
+            fun ink(mode: EnergyFlow, kw: Float?) = diagram.ink(FlowFrame(mode, mode == EnergyFlow.AWD, 50f, kw))
+            // 51 kWh: 54 kW continuous, 125 kW max (red from 100 kW)
+            prefs.batteryModel = 51; prefs.xpower = false
+            assertEquals(listOf(blue, blue, orange, orange, red), listOf(null, 54f, 55f, 99f, 100f).map { ink(EnergyFlow.REAR, it) })
+            // Other batteries: 68 / 150 (red from 120 kW)
+            prefs.batteryModel = 64
+            assertEquals(listOf(blue, orange, red), listOf(68f, 119f, 120f).map { ink(EnergyFlow.REAR, it) })
+            // XPower: 68 / 320 (red from 256 kW)
+            prefs.xpower = true
+            assertEquals(listOf(blue, orange, orange, red), listOf(60f, 150f, 255f, 256f).map { ink(EnergyFlow.AWD, it) })
+            // Regen and charging green, V2L amber, whatever the power
+            val green = app.mg4dash.ui.Themes.energy(ctx)
+            assertEquals(listOf(green, green, orange), listOf(ink(EnergyFlow.REGEN, -30f), ink(EnergyFlow.CHARGE, 11f), ink(EnergyFlow.V2L, 2f)))
+        } finally { prefs.batteryModel = model; prefs.xpower = xp }
+    }
+
     @Test fun cardUsesTheFrameAndChangesOrientationWithItsPlace() {
         val ctx = RuntimeEnvironment.getApplication()
         val card = HomeCards.create(HomeSlots.Card.ENERGY_FLOW, ctx) as EnergyFlowCard

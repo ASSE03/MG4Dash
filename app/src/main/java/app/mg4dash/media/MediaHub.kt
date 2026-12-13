@@ -34,6 +34,8 @@ import java.net.URLDecoder
  */
 object MediaHub {
     private const val TAG = "Media"
+    /** Text key Radio Dash puts in its metadata: "logo" when the picture is the FM station's logo (#210). */
+    const val ART_KIND = "radiodash.art_kind"
 
     data class NowPlaying(
         val available: Boolean = false,
@@ -62,6 +64,8 @@ object MediaHub {
         val androidAuto: Boolean = false,
         /** Android Auto is currently playing navigation guidance or assistant speech. */
         val androidAutoSpeaking: Boolean = false,
+        /** [art] is a station logo sent by Radio Dash (#210): it may be one colour or see-through, and is never a cover. */
+        val artLogo: Boolean = false,
     )
 
     private val _now = MutableStateFlow(NowPlaying())
@@ -166,9 +170,18 @@ object MediaHub {
     @Volatile private var sourceTold = false
     internal const val PIN_CONFIRM_MS = 6_000L
 
-    /** The pin [pkg] made at [at], shown at [now]: until the car confirms it or the window ends (then its [source] counts). */
+    /**
+     * The pin [pkg] made at [at], shown at [now]: until the car confirms it or the window ends (then its [source] counts).
+     * The window applies to the car's own sources only: an app of the screen (web app, Spotify…) is never announced by
+     * the car as a source, so its pin stays until the car changes source, as in 1.9.1.
+     */
     internal fun pinShown(pkg: String, at: Long, source: String?, now: Long, sourceTold: Boolean): String? =
-        pkg.takeIf { !sourceTold || source == pkg || now - at < PIN_CONFIRM_MS }
+        pkg.takeIf { !sourceTold || !carSource(pkg) || source == pkg || now - at < PIN_CONFIRM_MS }
+
+    /** A source the car itself announces: radio (FM/DAB), Bluetooth, USB, Android Auto / CarPlay. */
+    internal fun carSource(pkg: String): Boolean =
+        pkg == RADIO || pkg == RADIO_DAB || pkg == "com.android.bluetooth" || pkg == "com.saicmotor.media" ||
+            pkg == AA_MBS || pkg.startsWith("com.allgo.") || isAndroidAuto(pkg)
 
     /**
      * The car also announces Android Auto as the source when only GPS guidance speaks over
@@ -1718,9 +1731,8 @@ object MediaHub {
         val title = if (swap) name else rawTitle
         val artist = if (swap) rawTitle.trim() else rawArtist
         val album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
-        val bmp = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON))?.takeUnless { blank(it) }
+        val (bmp, logo) = sessionArt(md)
+        val (shownArt, shownLogo) = keptArt(bmp, logo, _now.value, lastArtKey == "$title|$artist")
         val rawDuration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val np = NowPlaying(
             available = true,
@@ -1729,7 +1741,8 @@ object MediaHub {
             title = title,
             artist = artist,
             album = album,
-            art = bmp ?: _now.value.art.takeIf { lastArtKey == "$title|$artist" },
+            art = shownArt,
+            artLogo = shownLogo,
             playing = shownPlaying(c),
             // Seconds too when it is that small (a song is never under 10 s in ms terms there)
             durationMs = rawDuration.let { if (c.packageName == AA_MBS && it in 1 until 10_000) it * 1000 else it },
@@ -1761,7 +1774,7 @@ object MediaHub {
         // sends it when the slideshow arrives. Like Radio Dash, take the station's cached image.
         if (bmp == null && artUri == null && c.packageName == "com.saicmotor.radio" && !analog && title.isNotBlank() && key != lastArtKey) {
             lastArtKey = key
-            io.launch { cachedDabArt(title)?.let { a -> if (_now.value.title == title && _now.value.packageName == "com.saicmotor.radio") _now.value = _now.value.copy(art = a) } }
+            io.launch { cachedDabArt(title)?.let { a -> applyCachedDabArt(title, a) } }
         } else if (bmp == null && artUri != null && (key != lastArtKey || artUri != lastArtUri || (np.art == null && !artPending))) {
             // Bluetooth: the cover is not always readable at once (phone's image link
             // established after the title, or address changing during the track) and it was only retried at
@@ -1773,7 +1786,7 @@ object MediaHub {
                 val a = loadArt(artUri)
                 if (a != null) {
                     artTries = 0; artPending = false
-                    if (_now.value.title == title) _now.value = _now.value.copy(art = a)
+                    if (_now.value.title == title) _now.value = _now.value.copy(art = a, artLogo = false)
                 } else {
                     if (tries == 1 || tries % 10 == 0) Log.i(TAG, "album art not ready (try $tries), retrying")
                     main.postDelayed({ artPending = false; if (lastArtKey == key && _now.value.art == null) publish() }, if (tries < 10) 3_000 else 15_000)
@@ -1789,6 +1802,15 @@ object MediaHub {
      * station name matches the displayed title (avoids a previous DAB station's image on FM).
      * The radio runs as a system uid like MG4Dash: its files are readable.
      */
+    /**
+     * The station's cached image, read in the background: only while the same station shows no image, so a logo or a
+     * slideshow that arrived meanwhile in the session is never covered by the older picture.
+     */
+    internal fun applyCachedDabArt(title: String, art: Bitmap) {
+        val n = _now.value
+        if (n.title == title && n.packageName == "com.saicmotor.radio" && n.art == null) _now.value = n.copy(art = art, artLogo = false)
+    }
+
     private fun cachedDabArt(title: String): Bitmap? = try {
         val db = android.database.sqlite.SQLiteDatabase.openDatabase(
             "/data/data/com.saicmotor.radio/databases/RadioDatabase", null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
@@ -1817,6 +1839,25 @@ object MediaHub {
         }?.takeUnless { blank(it) }
     } catch (e: Exception) {
         Log.w(TAG, "album art unreadable: ${e.message}"); null
+    }
+
+    /**
+     * The session's picture and whether it is a station logo (#210). A logo can be a single colour on a clear
+     * background: it is not taken for the blank Bluetooth thumbnail.
+     */
+    internal fun sessionArt(md: MediaMetadata?): Pair<Bitmap?, Boolean> {
+        val logo = md?.getString(ART_KIND) == "logo"
+        val bmp = (md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON))?.takeUnless { !logo && blank(it) }
+        return bmp to (bmp != null && logo)
+    }
+
+    /** Picture shown: the new one, else the previous one while the track stays the same, with its logo flag. */
+    internal fun keptArt(bmp: Bitmap?, logo: Boolean, before: NowPlaying, sameTrack: Boolean): Pair<Bitmap?, Boolean> = when {
+        bmp != null -> bmp to logo
+        sameTrack && before.art != null -> before.art to before.artLogo
+        else -> null to false
     }
 
     /**
@@ -2458,7 +2499,7 @@ object MediaHub {
             usbCommand { SaicMedia.usbPause() }
         }
         // Android Auto left while playing: the phone paused first, otherwise its music kept coming and the
-        // Android Auto app took the car's audio back at the end of a guidance announcement (Marc 23/11)
+        // Android Auto app took the car's audio back at the end of a guidance announcement (23/11)
         val aa = (listOfNotNull(browserControllers[AA_MBS]) + lastCandidates.filter { isAndroidAuto(it.packageName) })
             .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         if (aa != null && pauseAaBeforeSwitch(pkg, aaPlaying = true, carPlay)) {

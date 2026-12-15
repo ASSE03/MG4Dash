@@ -47,7 +47,7 @@ class MapCard(private val context: Context, private val holder: ViewGroup) {
         const val DEFAULT_MAP_W = 600
         const val DEFAULT_MAP_H = 420
         /** Car below the centre in heading mode, as a share of the map's height. */
-        const val HEADING_OFFSET = 0.38f
+        const val HEADING_OFFSET = 0.24f   // Fork ASSE03 (15/12) : 0.38 dans l'original, la flèche tombait sur le bandeau de vitesse
     }
 
     /** Fork ASSE03 : source, style et jeton des tuiles affichées (MapTiles.signature). */

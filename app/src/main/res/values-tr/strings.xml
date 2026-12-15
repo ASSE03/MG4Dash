@@ -1869,7 +1869,7 @@
     <string name="st_mapbox_import">USB bellekten içe aktar</string>
     <string name="st_mapbox_import_desc">USB belleğin kökünde, belirteci (pk.…) içeren mg4dash_mapbox.txt dosyası.</string>
     <string name="st_mapbox_import_none">USB bellekte belirteçli (pk.…) mg4dash_mapbox.txt yok</string>
-    <string name="dock_radio">Radio</string>
+    <string name="dock_radio">Radyo</string>
     <string name="rd_aa_hint">Track, artist and cover come from the phone\'s player (Deezer, Spotify, YouTube Music…).</string>
     <string name="rd_aa_off">Android Auto not connected</string>
     <string name="rd_aa_on">Android Auto is connected: the controls on the left drive its player.</string>
@@ -1892,7 +1892,7 @@
     <string name="rd_seek">Ara</string>
     <string name="rd_tab_all">Tüm istasyonlar</string>
     <string name="rd_tab_fav">★ Favoriler</string>
-    <string name="title_radio">RADIO</string>
+    <string name="title_radio">RADYO</string>
     <string name="trip_elev">yükselti +%1$d m / −%2$d m</string>
     <string name="trip_score">sürüş puanı</string>
     <string name="trip_score_note">puan yükseltiye göre düzeltildi</string>

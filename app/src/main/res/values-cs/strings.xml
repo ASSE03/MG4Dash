@@ -1869,7 +1869,7 @@
     <string name="st_mapbox_import">Import from USB key</string>
     <string name="st_mapbox_import_desc">File mg4dash_mapbox.txt at the root of the USB key, containing the token (pk.…).</string>
     <string name="st_mapbox_import_none">No mg4dash_mapbox.txt with a token (pk.…) on a USB key</string>
-    <string name="dock_radio">Radio</string>
+    <string name="dock_radio">Rádio</string>
     <string name="rd_aa_hint">Track, artist and cover come from the phone\'s player (Deezer, Spotify, YouTube Music…).</string>
     <string name="rd_aa_off">Android Auto not connected</string>
     <string name="rd_aa_on">Android Auto is connected: the controls on the left drive its player.</string>
@@ -1892,7 +1892,7 @@
     <string name="rd_seek">Search</string>
     <string name="rd_tab_all">All stations</string>
     <string name="rd_tab_fav">★ Favourites</string>
-    <string name="title_radio">RADIO</string>
+    <string name="title_radio">RÁDIO</string>
     <string name="trip_elev">elevation +%1$d m / −%2$d m</string>
     <string name="trip_score">driving score</string>
     <string name="trip_score_note">score corrected for elevation</string>
@@ -1906,7 +1906,7 @@
     <string name="sc_bluetooth">Bluetooth</string>
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostic</string>
-    <string name="ph_hangup">Hang up</string>
+    <string name="ph_hangup">Zavěsit</string>
     <string name="home_confirm_title">Ponechat MG4Dash jako domovskou obrazovku?</string>
     <string name="home_confirm_msg">Bez odpovědi do %d s se domovská obrazovka SAIC vrátí sama.</string>
     <string name="home_confirm_yes">Ano, ponechat</string>

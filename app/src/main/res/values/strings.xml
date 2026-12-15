@@ -1486,7 +1486,7 @@
     <string name="ch_opt_measure">Measure</string>
     <string name="ch_opt_gps">Speed corrected by the GPS</string>
     <string name="ch_opt_gps_sub" formatted="false">The speed camera alerter\'s correction: the dashboard reads a few % high</string>
-    <string name="ch_opt_rolling">Reprise %1$s</string>
+    <string name="ch_opt_rolling">Rolling %1$s</string>
     <string name="ch_opt_rolling_sub">Touch the chrono while rolling below %1$s</string>
     <string name="ch_clear">Erase the history</string>
     <string name="ch_clear_sub">The records are kept</string>
@@ -1971,4 +1971,11 @@
     <string name="zs_toast_on">Engine sound on · %1$s</string>
     <string name="zs_toast_off">Engine sound off</string>
     <string name="zs_wheel">Engine sound (MG4Zorst) · on / off</string>
+    <string name="pf_overspeed_sound">Overspeed beep</string>
+    <string name="sc_wifi_off_q">Turn the Wi-Fi off?</string>
+    <string name="sc_bt_off_q">Turn Bluetooth off?</string>
+    <string name="sc_turn_off">Turn off</string>
+    <string name="sc_cut_phone">The phone\'s calls and music will stop.</string>
+    <string name="sc_cut_projection">Android Auto or CarPlay will disconnect.</string>
+    <string name="sc_radio_refused">Android refused the change.</string>
 </resources>

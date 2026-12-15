@@ -1036,7 +1036,7 @@
     <string name="sc_defrost">Lunotto termico</string>
     <string name="sc_mode">Modalità di guida</string>
     <string name="sc_regen">Rigenerazione</string>
-    <string name="sc_one_pedal">One pedal</string>
+    <string name="sc_one_pedal">Un pedale</string>
     <string name="sc_clim">Clima</string>
     <string name="sc_screen">Spegni lo schermo</string>
     <string name="sc_aa">Interrompi Android Auto</string>
@@ -1971,4 +1971,11 @@
     <string name="zs_toast_on">Suono motore attivo · %1$s</string>
     <string name="zs_toast_off">Suono motore spento</string>
     <string name="zs_wheel">Suono motore (MG4Zorst) · on / off</string>
+    <string name="pf_overspeed_sound">Bip di eccesso di velocità</string>
+    <string name="sc_wifi_off_q">Spegnere il Wi-Fi?</string>
+    <string name="sc_bt_off_q">Spegnere il Bluetooth?</string>
+    <string name="sc_turn_off">Spegni</string>
+    <string name="sc_cut_phone">Le chiamate e la musica del telefono verranno interrotte.</string>
+    <string name="sc_cut_projection">Android Auto o CarPlay verrà disconnesso.</string>
+    <string name="sc_radio_refused">Android ha rifiutato la modifica.</string>
 </resources>

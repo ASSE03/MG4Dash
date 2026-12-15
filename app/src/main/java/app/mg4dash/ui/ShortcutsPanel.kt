@@ -81,9 +81,9 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
     }
 
     /** The shift shown on the AUTO button: AUTO alone at 0, else its step (AUTO +2, AUTO −1). */
-    internal fun adjLabel(adj: Float): String = when (val n = Math.round(adj * ADJ_STEPS)) {
-        0 -> "AUTO"
-        else -> if (n > 0) "AUTO +$n" else "AUTO \u2212${-n}"
+    internal fun adjLabel(adj: Float, word: String = app.mg4dash.Tr.s(R.string.chip_auto)): String = when (val n = Math.round(adj * ADJ_STEPS)) {
+        0 -> word
+        else -> if (n > 0) "$word +$n" else "$word \u2212${-n}"
     }
 
     /** The brightness set by hand moved by one step (5 %), within 0 to 255. */
@@ -483,17 +483,48 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
             when (tile) {
                 Tile.POWER -> requestPowerOff()
                 Tile.AIDS -> aidsBox()
-                else -> {
-                    // The new state at once, as the climate buttons; the car's reading confirms it
-                    ShortcutTiles.act(ctx, tile, lastShown[tile])?.let { now -> lastShown[tile] = now; tileViews[tile]?.show(now) }
-                    if (tile == Tile.SCREEN || tile == Tile.AA) close(now = false)
-                    else { main.postDelayed({ refresh() }, 700); main.postDelayed({ refresh() }, 1_800) }
+                // Switching off what a phone, Android Auto or CarPlay uses: said first (#217)
+                // Asked in the menu's own window: it may be open over another app (Android Auto…)
+                Tile.WIFI, Tile.BLUETOOTH -> {
+                    val kind = ShortcutTiles.radio(tile)!!
+                    val cuts = if (lastShown[tile]?.inverted == true) app.mg4dash.system.Radios.cuts(ctx, kind) else emptyList()
+                    if (cuts.isEmpty()) actNow(tile) else radioBox(tile, cuts)
                 }
+                else -> actNow(tile)
             }
+        }
+
+        /** Tests: a touch on [tile] showing [shown]. */
+        @androidx.annotation.VisibleForTesting internal fun touchForTest(tile: Tile, shown: ShortcutTiles.Shown) { lastShown[tile] = shown; touched(tile) }
+
+        /** Switching off a radio something uses: what will be cut, then Cancel / Turn off. */
+        private fun radioBox(tile: Tile, cuts: List<String>) {
+            val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(boxTitle(if (tile == Tile.WIFI) R.string.sc_wifi_off_q else R.string.sc_bt_off_q), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = kit.dp(12) })
+            box.addView(TextView(ctx).apply { text = cuts.joinToString("\n"); setTextColor(c(R.color.text_sub)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f) },
+                LinearLayout.LayoutParams(-1, -2))
+            box.addView(buttons(boxButton(R.string.cancel) { closeBox() }, boxButton(R.string.sc_turn_off) { closeBox(); actNow(tile) }),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(22) })
+            showBox(box, 820)
+        }
+
+        private fun actNow(tile: Tile) {
+            // The new state at once, as the climate buttons; the car's reading confirms it
+            ShortcutTiles.act(ctx, tile, lastShown[tile])?.let { now -> lastShown[tile] = now; tileViews[tile]?.show(now) }
+            if (tile == Tile.SCREEN || tile == Tile.AA) close(now = false)
+            else { main.postDelayed({ refresh() }, 700); main.postDelayed({ refresh() }, 1_800) }
         }
 
         private fun longPressed(tile: Tile) {
             if (tile == Tile.ZORST) { zorstBox(); return }
+            ShortcutTiles.settingsAction(tile)?.let { action ->
+                // Android's page, else the car's own settings
+                val opened = try { ctx.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+                    catch (e: Exception) { Log.w(TAG, "settings page: ${e.message}"); false }
+                        || app.mg4dash.system.Apps.open(ctx, app.mg4dash.system.Apps.stock(ctx, app.mg4dash.system.Apps.SETTINGS, app.mg4dash.system.Apps.SETTINGS_HMI), ctx.getString(R.string.dock_settings))
+                if (opened) close(now = false)
+                return
+            }
             edit(true)
         }
 
@@ -627,7 +658,7 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
             private var value = read()
             private var lastWrite = 0L
             private val auto = TextView(ctx).apply {
-                text = "AUTO"; gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                text = ctx.getString(R.string.chip_auto); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); letterSpacing = 0.05f
             }
             private val autoBg = GradientDrawable().apply { cornerRadius = kit.dp(16).toFloat(); setStroke(1, c(R.color.panel_border)) }
@@ -700,9 +731,9 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
                 val star = if (smart) androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.ic_smart)?.mutate()?.apply {
                     setTint(if (on) accentText else c(R.color.text_value)); setBounds(0, 0, kit.dp(28), kit.dp(28))   // well visible: the smart mode (20/11)
                 } else null
-                auto.text = if (star != null) android.text.SpannableString("*AUTO").apply {
+                auto.text = if (star != null) android.text.SpannableString("*" + ctx.getString(R.string.chip_auto)).apply {
                     setSpan(CenteredIconSpan(star, kit.dp(8)), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                } else if (on) adjLabel(adj()) else "AUTO"
+                } else if (on) adjLabel(adj(), ctx.getString(R.string.chip_auto)) else ctx.getString(R.string.chip_auto)
                 auto.setCompoundDrawablesRelative(null, null, null, null)
             }
 

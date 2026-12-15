@@ -1036,7 +1036,7 @@
     <string name="sc_defrost">Desempañado trasero</string>
     <string name="sc_mode">Modo de conducción</string>
     <string name="sc_regen">Regeneración</string>
-    <string name="sc_one_pedal">One pedal</string>
+    <string name="sc_one_pedal">Un pedal</string>
     <string name="sc_clim">Climatización</string>
     <string name="sc_screen">Apagar pantalla</string>
     <string name="sc_aa">Cortar Android Auto</string>
@@ -1971,4 +1971,11 @@
     <string name="zs_toast_on">Sonido del motor activado · %1$s</string>
     <string name="zs_toast_off">Sonido del motor desactivado</string>
     <string name="zs_wheel">Sonido del motor (MG4Zorst) · activar / desactivar</string>
+    <string name="pf_overspeed_sound">Pitido de exceso de velocidad</string>
+    <string name="sc_wifi_off_q">¿Apagar el wifi?</string>
+    <string name="sc_bt_off_q">¿Apagar el Bluetooth?</string>
+    <string name="sc_turn_off">Apagar</string>
+    <string name="sc_cut_phone">Se cortarán las llamadas y la música del teléfono.</string>
+    <string name="sc_cut_projection">Android Auto o CarPlay se desconectará.</string>
+    <string name="sc_radio_refused">Android rechazó el cambio.</string>
 </resources>

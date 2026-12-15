@@ -31,6 +31,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
     FCW(ProfileCategory.AIDS, R.string.vh_aeb, 0, 1, 2),
     FCW_SENSITIVITY(DriveSettings.Assist.FCW_SENSITIVITY, R.string.pf_fcw_sensitivity),
     SIGNS(ProfileCategory.AIDS, R.string.vh_tsr, 0, 1),
+    OVERSPEED_SOUND(ProfileCategory.AIDS, R.string.pf_overspeed_sound, 0, 1),
     DROWSINESS(ProfileCategory.AIDS, R.string.vh_udw, 0, 1),
     DROWSINESS_SENSITIVITY(DriveSettings.Assist.DROWSINESS_SENSITIVITY, R.string.pf_drowsiness_sensitivity),
     HVAC(ProfileCategory.COMFORT, R.string.sc_clim, 0, 1),
@@ -51,7 +52,11 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
     constructor(category: ProfileCategory, title: Int, vararg choices: Int) : this(category, title, null, *choices)
     constructor(option: DriveSettings.Assist, title: Int) : this(ProfileCategory.AIDS, title, option, *option.levels.toList().toIntArray())
 
-    fun supported() = assist == null || app.mg4dash.BuildConfig.MOCK || assist.supported(Firmware.gen)
+    fun supported() = app.mg4dash.BuildConfig.MOCK || when {
+        // As MG4Control: the overspeed beep only where it has its own switch (SWI132, SWI133)
+        this == OVERSPEED_SOUND -> DriveSettings.overSpeedSoundOffered(Firmware.gen)
+        else -> assist == null || assist.supported(Firmware.gen)
+    }
 
     // A lane warning the car reports as unknown (#209) is offered: the profile writes it as the stock settings app does
     fun availableIn(s: VehicleState) = supported() && (assist?.isLaneWarning != true || assist in s.assist || assist in s.assistUnknown)
@@ -96,6 +101,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
             LANE -> s.lasMode
             FCW -> when (s.fcwState) { 1 -> 0; 2 -> s.fcwBrakeMode?.takeIf { it in 1..2 }; else -> null }
             SIGNS -> s.tsr
+            OVERSPEED_SOUND -> s.overSpeedSound
             DROWSINESS -> s.udw
             LANE_SENSITIVITY, FCW_SENSITIVITY, DROWSINESS_SENSITIVITY, LANE_SOUND, LANE_VIBRATION -> s.assist[assist]
             HVAC -> s.hvacOn.number()
@@ -128,6 +134,8 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
         LANE_SENSITIVITY, LANE_SOUND, LANE_VIBRATION -> s.lasMode in 2..5
         FCW_SENSITIVITY -> s.fcwState == 2
         DROWSINESS_SENSITIVITY -> s.udw == 1
+        // The stock page only offers the beep with the sign warning on
+        OVERSPEED_SOUND -> s.tsr == 1
         STEERING, PEDAL -> s.driveMode == 7
         ECONOMY -> DriveSettings.enduranceSettable
         AUTO, AC, RECIRC, CLIMATE_ECO, FRONT_DEFROST -> s.hvacOn == true
@@ -142,6 +150,8 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
         LANE_SENSITIVITY, LANE_SOUND, LANE_VIBRATION -> listOf(LANE)
         FCW_SENSITIVITY -> listOf(FCW)
         DROWSINESS_SENSITIVITY -> listOf(DROWSINESS)
+        // Switching the signs on puts the beep back on (MG4Control): the beep is written after them
+        OVERSPEED_SOUND -> listOf(SIGNS)
         REGEN, STEERING, PEDAL -> listOf(MODE)
         FAN, AIRFLOW, RECIRC, AC -> listOf(HVAC, AUTO)
         AUTO, TEMPERATURE, CLIMATE_ECO, FRONT_DEFROST -> listOf(HVAC)
@@ -159,6 +169,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
             LANE -> CarBridge.setLaneMode(v)
             FCW -> CarBridge.setFcw(v)
             SIGNS -> CarBridge.setTsr(v == 1)
+            OVERSPEED_SOUND -> CarBridge.setOverSpeedSound(v == 1)
             DROWSINESS -> CarBridge.setUdw(v == 1)
             LANE_SENSITIVITY, FCW_SENSITIVITY, DROWSINESS_SENSITIVITY, LANE_SOUND, LANE_VIBRATION ->
                 CarBridge.setAssist(requireNotNull(assist), v)
@@ -234,6 +245,7 @@ object ProfileVehicle {
             PresetField.LANE_SENSITIVITY, PresetField.LANE_SOUND, PresetField.LANE_VIBRATION -> exp(PresetField.LANE) in 2..5
             PresetField.FCW_SENSITIVITY -> exp(PresetField.FCW) in 1..2
             PresetField.DROWSINESS_SENSITIVITY -> exp(PresetField.DROWSINESS) == 1
+            PresetField.OVERSPEED_SOUND -> exp(PresetField.SIGNS) == 1
             PresetField.STEERING, PresetField.PEDAL -> exp(PresetField.MODE) == 7
             PresetField.ECONOMY -> app.mg4dash.car.DriveSettings.enduranceSettable
             PresetField.AUTO, PresetField.AC, PresetField.RECIRC, PresetField.CLIMATE_ECO, PresetField.FRONT_DEFROST,
@@ -251,6 +263,7 @@ object ProfileVehicle {
         PresetField.LANE_SENSITIVITY, PresetField.LANE_SOUND, PresetField.LANE_VIBRATION -> listOf(PresetField.LANE)
         PresetField.FCW_SENSITIVITY -> listOf(PresetField.FCW)
         PresetField.DROWSINESS_SENSITIVITY -> listOf(PresetField.DROWSINESS)
+        PresetField.OVERSPEED_SOUND -> listOf(PresetField.SIGNS)
         // Driving and comfort keep their rules (a climate setting with the climate state unknown is skipped)
         else -> emptyList()
     }
@@ -458,7 +471,10 @@ object ProfileVehicle {
                 return true
             }
             val actual = f.read(s)
-            if (actual == v) return true
+            // The signs just turned on by this profile: the car turns the beep back on by itself shortly after
+            // (MG4Control), so the beep is always written after them, whatever it read before
+            val afterSigns = f == PresetField.OVERSPEED_SOUND && PresetField.SIGNS in sentAt && targets[PresetField.SIGNS] == 1
+            if (actual == v && !afterSigns) return true
             // An unreadable aid is never sent blind (#209)
             if (actual == null && f.assist != null) return false
             // Not read yet (an aid asleep at wake-up): wait a little for it; a toggle never goes blind

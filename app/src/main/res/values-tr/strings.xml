@@ -766,7 +766,7 @@
     <string name="tr_clear_all_confirm">Yolculuklar ve biten kayıtlar silinsin mi? Süren bir kayıt devam eder.</string>
     <string name="wc_web_count">%1$d adres</string>
     <string name="wc_wake">Sayfa etkin:</string>
-    <string name="wc_wake_s">%1$d s</string>
+    <string name="wc_wake_s">%1$d sn</string>
     <string name="wc_double_tap">Sayfaya çift dokunma</string>
     <string name="wc_double_tap_app">Uygulamaya çift dokunma</string>
     <string name="wc_dt_full">Tam ekran</string>
@@ -1971,4 +1971,11 @@
     <string name="zs_toast_on">Motor sesi açık · %1$s</string>
     <string name="zs_toast_off">Motor sesi kapalı</string>
     <string name="zs_wheel">Motor sesi (MG4Zorst) · aç / kapat</string>
+    <string name="pf_overspeed_sound">Hız aşımı uyarı sesi</string>
+    <string name="sc_wifi_off_q">Wi-Fi kapatılsın mı?</string>
+    <string name="sc_bt_off_q">Bluetooth kapatılsın mı?</string>
+    <string name="sc_turn_off">Kapat</string>
+    <string name="sc_cut_phone">Telefonun aramaları ve müziği kesilecek.</string>
+    <string name="sc_cut_projection">Android Auto veya CarPlay bağlantısı kesilecek.</string>
+    <string name="sc_radio_refused">Android değişikliği reddetti.</string>
 </resources>

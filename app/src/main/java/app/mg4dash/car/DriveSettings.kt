@@ -243,6 +243,15 @@ object DriveSettings {
         return try { (v.javaClass.getMethod("getIntProperty", Int::class.java).invoke(v, id) as? Int) ?: -1 } catch (_: Exception) { -1 }
     }
 
+    /** setIntPropertyVpm (l. 1398): plain setIntProperty. */
+    private fun setVpm(id: Int, value: Int): Boolean {
+        val v = vpm() ?: return false
+        return try {
+            v.javaClass.getMethod("setIntProperty", Int::class.java, Int::class.java).invoke(v, id, value)
+            Log.i(TAG, "SET VPM 0x${id.toString(16)} = $value"); true
+        } catch (e: Exception) { Log.w(TAG, "VPM 0x${id.toString(16)}: ${(e.cause ?: e).message}"); false }
+    }
+
     /** setIntPropertyVpmRecovery (l. 1411), falling back on setIntProperty (l. 1398). */
     private fun setVpmRecovery(id: Int, value: Int): Boolean {
         val v = vpm() ?: return false
@@ -378,6 +387,61 @@ object DriveSettings {
     }
     private const val PROP_TSR = 0x5030049
 
+    /**
+     * The beep over the speed limit, exactly as MG4Control (isOverspeedAlarmOn / setOverspeedAlarm, offered only where
+     * its dashboard has the two alerts): SWI132 get/setOverSpeedSoundMode (0 = off, 1 to 3 = on) with the
+     * "vehiclesetting" binder as a fallback; SWI133 the VPM property 0x503004e (> 0 = on), plain setIntProperty.
+     * Other firmwares: not offered (the 15 Dec test on SWI69 showed the car ignoring the adapter's write). null if unreadable.
+     */
+    fun overSpeedSoundOffered(gen: Firmware.Gen) = gen == Firmware.Gen.SWI132 || gen == Firmware.Gen.SWI133
+
+    fun overSpeedSoundOn(): Boolean? = when (Firmware.gen) {
+        Firmware.Gen.SWI132 -> (callVsm("getOverSpeedSoundMode") as? Int)?.let { when (it) { 0 -> false; in 1..3 -> true; else -> null } }
+            ?: vsm132Get(TX132_GET_OVERSPEED).takeIf { it in 0..1 }?.let { it == 1 }
+        Firmware.Gen.SWI133 -> vpmInt(PROP_OVERSPEED_SOUND_VPM).takeIf { it >= 0 }?.let { it > 0 }
+        else -> null
+    }
+
+    fun setOverSpeedSound(on: Boolean): Boolean {
+        val v = if (on) 1 else 0
+        return when (Firmware.gen) {
+            Firmware.Gen.SWI132 -> callVsmVoid("setOverSpeedSoundMode", v) || vsm132Set(TX132_SET_OVERSPEED, v)
+            Firmware.Gen.SWI133 -> setVpm(PROP_OVERSPEED_SOUND_VPM, v)
+            else -> false
+        }
+    }
+
+    // MG4Hardware.kt l. 76: PROP_OVERSPEED_ALARM
+    private const val PROP_OVERSPEED_SOUND_VPM = 0x503004e
+    // MG4Hardware.kt l. 71, 97-100: SWI132's own vehiclesetting service
+    private const val DESCRIPTOR_VSM132 = "com.saicmotor.vehiclesetting.IVehicleSettingService"
+    private const val TX132_SET_OVERSPEED = 0x128
+    private const val TX132_GET_OVERSPEED = 0x129
+
+    /** swi132BinderGet (l. 3227), -1 if unreadable. */
+    private fun vsm132Get(txCode: Int): Int {
+        val binder = vehicleBinder() ?: return -1
+        val data = Parcel.obtain(); val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(DESCRIPTOR_VSM132)
+            if (!binder.transact(txCode, data, reply, 0)) return -1
+            reply.readException(); reply.readInt()
+        } catch (_: Exception) { -1 } finally { data.recycle(); reply.recycle() }
+    }
+
+    /** swi132BinderSet (l. 3258): two-way. */
+    private fun vsm132Set(txCode: Int, value: Int): Boolean {
+        val binder = vehicleBinder() ?: return false
+        val data = Parcel.obtain(); val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(DESCRIPTOR_VSM132); data.writeInt(value)
+            if (!binder.transact(txCode, data, reply, 0)) return false
+            reply.readException()
+            Log.i(TAG, "SWI132 binder tx 0x${txCode.toString(16)} = $value"); true
+        } catch (e: Exception) { Log.w(TAG, "SWI132 binder tx 0x${txCode.toString(16)}: ${e.message}"); false }
+        finally { data.recycle(); reply.recycle() }
+    }
+
     private fun laneWarning(option: Assist): LaneWarningSwitch? {
         val activeRoute = route
         val service = if (activeRoute == Route.A9) a9() else vsm()
@@ -429,6 +493,8 @@ object DriveSettings {
             assist = Assist.values().mapNotNull { option -> readAssist(option, lanes)?.let { option to it } }.toMap(),
             assistUnknown = lanes.filterValues { it?.unknown == true }.keys,
             tsr = tsrOn()?.let { if (it) 1 else 0 }, udw = udwOn()?.let { if (it) 1 else 0 },
+            // Unreadable stays null: the shown choice must never confirm itself
+            overSpeedSound = overSpeedSoundOn()?.let { if (it) 1 else 0 },
         )
     }
 

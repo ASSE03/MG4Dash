@@ -1036,7 +1036,7 @@
     <string name="sc_defrost">Achterruitverwarming</string>
     <string name="sc_mode">Rijmodus</string>
     <string name="sc_regen">Regeneratie</string>
-    <string name="sc_one_pedal">One pedal</string>
+    <string name="sc_one_pedal">Eén pedaal</string>
     <string name="sc_clim">Klimaat</string>
     <string name="sc_screen">Scherm uit</string>
     <string name="sc_aa">Android Auto loskoppelen</string>
@@ -1971,4 +1971,11 @@
     <string name="zs_toast_on">Motorgeluid aan · %1$s</string>
     <string name="zs_toast_off">Motorgeluid uit</string>
     <string name="zs_wheel">Motorgeluid (MG4Zorst) · aan / uit</string>
+    <string name="pf_overspeed_sound">Piep bij te hard rijden</string>
+    <string name="sc_wifi_off_q">Wifi uitzetten?</string>
+    <string name="sc_bt_off_q">Bluetooth uitzetten?</string>
+    <string name="sc_turn_off">Uitzetten</string>
+    <string name="sc_cut_phone">Bellen en muziek van de telefoon stoppen.</string>
+    <string name="sc_cut_projection">Android Auto of CarPlay wordt verbroken.</string>
+    <string name="sc_radio_refused">Android heeft de wijziging geweigerd.</string>
 </resources>

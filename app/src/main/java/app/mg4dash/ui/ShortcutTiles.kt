@@ -44,13 +44,26 @@ object ShortcutTiles {
         BIG("big", R.drawable.ic_sc_big, R.string.sc_big),
         /** The profiles (step 11): with two, a touch goes to the other; from three, it opens the list. */
         PROFILE("profile", R.drawable.ic_sc_profile, R.string.sc_profile),
+        /** Towing mode (#214): only on a car with parking sensors, as the stock settings app ([app.mg4dash.car.TowingMode]). */
+        TOWING("towing", R.drawable.ic_sc_towing, R.string.sc_towing),
+        /** MG4Zorst's engine sound (its issue #1): only with MG4Zorst 0.2.10 or later, its state as MG4Zorst gives it. */
+        ZORST("zorst", R.drawable.ic_sc_zorst, R.string.sc_zorst),
     }
 
     /** By default only the first row (13/11): the users add the others. */
     val DEFAULT = listOf(Tile.FOG, Tile.POWER, Tile.ESP, Tile.AIDS, Tile.DEFROST, Tile.MODE)
 
-    /** Tiles chosen, in order; unknown ids (older or newer version) are skipped. */
-    fun chosen(prefs: Prefs): List<Tile> = order(prefs.shortcutTiles)
+    /**
+     * Tiles chosen, in order; unknown ids (older or newer version) are skipped. The towing mode tile follows its
+     * own shared choice (#214): in every profile once added, at its place where the profile has one, else at the end.
+     */
+    fun chosen(prefs: Prefs): List<Tile> = withTowing(order(prefs.shortcutTiles), prefs.towingTile)
+
+    internal fun withTowing(tiles: List<Tile>, towing: Boolean): List<Tile> = when {
+        !towing -> tiles - Tile.TOWING
+        Tile.TOWING in tiles -> tiles
+        else -> tiles + Tile.TOWING
+    }
 
     internal fun order(ids: List<String>?): List<Tile> =
         ids?.mapNotNull { id -> Tile.values().firstOrNull { it.id == id } }?.distinct() ?: DEFAULT
@@ -58,7 +71,7 @@ object ShortcutTiles {
     /** [tile] added at the end, or removed. */
     internal fun toggled(current: List<Tile>, tile: Tile): List<Tile> = if (tile in current) current - tile else current + tile
 
-    fun choose(prefs: Prefs, tiles: List<Tile>) { prefs.shortcutTiles = tiles.map { it.id } }
+    fun choose(prefs: Prefs, tiles: List<Tile>) { prefs.towingTile = Tile.TOWING in tiles; prefs.shortcutTiles = tiles.map { it.id } }
 
     // ── States (read off the main thread) ──
 
@@ -139,7 +152,22 @@ object ShortcutTiles {
             Tile.BIG -> onOff(Prefs(context).homeStyle == Prefs.STYLE_BIG)
             Tile.PROFILE -> Shown(app.mg4dash.system.Profiles.current(context).name, false)
             Tile.AA -> app.mg4dash.system.ConnectionToggle.isOff(context).let { Shown(t(if (it) R.string.sc_cut else R.string.sc_connected), it) }
+            Tile.TOWING -> if (!app.mg4dash.car.TowingMode.offered()) Shown("", false, false) else onOff(app.mg4dash.car.TowingMode.read()).let { s ->
+                // A trailer the car handles itself: the stock switch is locked
+                if (s.available && app.mg4dash.car.TowingMode.lockedNow()) Shown(t(R.string.sc_trailer_attached), true, disabled = true) else s
+            }
+            Tile.ZORST -> zorst(context)
         }
+    }
+
+    /**
+     * The engine sound's tile: absent without MG4Zorst 0.2.10 or in maintenance mode; lit while MG4Zorst says the sound
+     * plays. Never changed before its answer (no hold): a touch shows nothing new until its STATE.
+     */
+    internal fun zorst(context: Context): Shown {
+        if (!app.mg4dash.system.Zorst.offered(context)) return Shown("", false, false)
+        val st = app.mg4dash.system.Zorst.status()
+        return Shown(ZorstControls.stateText(context, st), st == app.mg4dash.system.Zorst.Status.RUNNING)
     }
 
     /** A heated seat's tile for its [level] (0 to 3): "Off" or "Level n", on (lit) above 0; unavailable if unread. */
@@ -189,6 +217,9 @@ object ShortcutTiles {
             Tile.CHARGE_LOCK -> if (on) tile.icon else R.drawable.ic_sc_charge_lock_open
             Tile.V2L -> if (on) R.drawable.ic_sc_v2l_on else tile.icon
             Tile.ADB -> if (on) R.drawable.ic_sc_adb_on else tile.icon
+            // The car alone when off, with its trailer when on
+            Tile.TOWING -> if (on) R.drawable.ic_sc_towing_on else tile.icon
+            Tile.ZORST -> if (on) tile.icon else R.drawable.ic_sc_zorst_off
             else -> tile.icon
         }
     }
@@ -229,7 +260,7 @@ object ShortcutTiles {
         val inv = cur.inverted
         return when (tile) {
             // inverted = on
-            Tile.FOG, Tile.DEFROST, Tile.ONE_PEDAL, Tile.CLIMATE, Tile.BATTERY_HEAT, Tile.WHEEL_HEAT, Tile.V2L, Tile.BIG ->
+            Tile.FOG, Tile.DEFROST, Tile.ONE_PEDAL, Tile.CLIMATE, Tile.BATTERY_HEAT, Tile.WHEEL_HEAT, Tile.V2L, Tile.BIG, Tile.TOWING ->
                 Shown(t(if (!inv) R.string.sc_on else R.string.sc_off), !inv)
             // inverted = off (unusual)
             Tile.ESP -> Shown(t(if (inv) R.string.sc_active else R.string.sc_inactive), !inv)
@@ -266,6 +297,7 @@ object ShortcutTiles {
         Log.i(TAG, "tile ${tile.id} (state ${shown?.state})")
         if (shown?.disabled == true) {
             if (tile == Tile.FOG) Toasts.show(activity, R.string.sc_lights_needed)
+            if (tile == Tile.TOWING) Toasts.show(activity, R.string.sc_towing_locked)
             return null
         }
         val next = flipped(activity, tile, shown)?.let { n -> if (tile == Tile.CLIMATE && n.inverted) predicted(activity, s, n) else n }
@@ -287,6 +319,7 @@ object ShortcutTiles {
                 }
             }
             Tile.ESP -> background { CarBridge.toggleEsc() }
+            Tile.TOWING -> { val on = shown?.inverted ?: return null; background { app.mg4dash.car.TowingMode.set(activity, !on) } }
             Tile.DEFROST -> CarBridge.toggleDefrostRear()
             Tile.MODE -> {
                 val target = nextDriveMode(modeTarget ?: s.driveMode)
@@ -328,6 +361,8 @@ object ShortcutTiles {
                 } else app.mg4dash.system.Profiles.switchTo(activity, next ?: cur.id, "tile")
                 return null
             }
+            // Its state stays MG4Zorst's: nothing held, the tile follows its answer
+            Tile.ZORST -> { app.mg4dash.system.Zorst.toggle(activity); return null }
             Tile.POWER, Tile.AIDS -> {}
         }
         return next?.let { hold(tile, it) }

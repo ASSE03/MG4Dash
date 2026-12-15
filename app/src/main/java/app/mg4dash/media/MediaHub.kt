@@ -402,6 +402,38 @@ object MediaHub {
 
     /** Last time an Android Auto (AllGo) player played real music, and whether the usages could be read. */
     @Volatile private var aaMediaAt: Long? = null
+    /** Last time real music came out of an AllGo player by its audio usage only (never the session's state, #36). */
+    @Volatile private var aaUsageMusicAt = 0L
+    /** Android Auto's reconnection time: its music this recent keeps it a source whatever AllGo says. */
+    internal const val AA_MUSIC_HOLD_MS = 15_000L
+
+    /**
+     * No phone on Android Auto: AllGo says none ([live] false) and no AllGo player has played music for
+     * [AA_MUSIC_HOLD_MS]. 14/12: after AllGo was force-stopped and restarted (an MG4Link install), its "active
+     * device" stayed empty while Android Auto played, and its source was gone from the card for the whole trip.
+     * Not on the session's state alone: once unplugged, the RemoteUI player keeps its last title and state (#36).
+     *
+     * Left on AllGo's answer alone, on purpose (rare case, finely tuned paths; the cause fixed in MG4Link's install
+     * script), and wrong that morning: [autoSource] giving source 70 to the shown or wheel-key app (DiAuto case); the
+     * car source listener ignoring AllGo's -1 and giving 70 to a DiAuto candidate; [projecting] false (Bluetooth
+     * offered and back during Android Auto, radio instead of the projection when Bluetooth or USB goes, #99/#137,
+     * the call banner over Android Auto, the edge swipe); Dock.openProjection opening MG4Link's screen.
+     */
+    internal fun aaNoPhone(live: Boolean?, musicAt: Long, now: Long): Boolean =
+        live == false && (musicAt <= 0L || now - musicAt >= AA_MUSIC_HOLD_MS)
+
+    private var aaFallbackLogged = false
+    /** [aaNoPhone] now, with a log line when Android Auto's music overrides AllGo's "no phone". */
+    private fun aaGone(): Boolean {
+        val gone = aaNoPhone(projectionLive, aaUsageMusicAt, android.os.SystemClock.uptimeMillis())
+        val fallback = projectionLive == false && !gone
+        if (fallback != aaFallbackLogged) {
+            aaFallbackLogged = fallback
+            Log.i(TAG, if (fallback) "Android Auto plays music while AllGo says no phone: kept as a source"
+                       else "Android Auto: back to AllGo's answer (${if (projectionLive == false) "no phone" else "phone or unknown"})")
+        }
+        return gone
+    }
     @Volatile private var aaUsagesRead = true
     @Volatile private var androidAutoSpeaking = false
     private var aaUsagesSeen: List<Int>? = null
@@ -421,7 +453,7 @@ object MediaHub {
             androidAutoSpeaking = speaking
             publish()
         }
-        if (usages.any(::realMediaUsage)) aaMediaAt = now
+        if (usages.any(::realMediaUsage)) { aaMediaAt = now; aaUsageMusicAt = now }
     }
 
     /** Usages of the started players of the AllGo processes (Android Auto, CarPlay), sorted; null if unreadable. */
@@ -909,7 +941,7 @@ object MediaHub {
 
     /** Player to discard: projection or Bluetooth with no phone connected. */
     private fun gone(pkg: String?): Boolean =
-        (projectionLive == false && isAndroidAuto(pkg)) || (btLive == false && pkg == "com.android.bluetooth")
+        (isAndroidAuto(pkg) && aaGone()) || (btLive == false && pkg == "com.android.bluetooth")
 
     private fun watchProjection(ctx: Context) {
         io.launch {
@@ -954,7 +986,7 @@ object MediaHub {
     }
 
     fun androidAutoAvailable(): Boolean {
-        if (projectionLive == false) return false
+        if (aaGone()) return false
         val c = browserControllers[AA_MBS] ?: return false
         val st = c.playbackState?.state ?: PlaybackState.STATE_NONE
         return st != PlaybackState.STATE_NONE || c.metadata != null || sourcePkg == AA_MBS
@@ -1732,7 +1764,15 @@ object MediaHub {
         val artist = if (swap) rawTitle.trim() else rawArtist
         val album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val (bmp, logo) = sessionArt(md)
-        val (shownArt, shownLogo) = keptArt(bmp, logo, _now.value, lastArtKey == "$title|$artist")
+        // DAB+ slideshow (14/12): a picture kept for the station is no longer shown SLIDE_MAX_MS after it first arrived
+        val dab = c.packageName == RADIO && !analog
+        val clock = android.os.SystemClock.elapsedRealtime()
+        if (dab && bmp != null && !logo) slideArrived(bmp, clock)
+        val before = _now.value
+        val keptSlide = dab && bmp == null && before.art != null && !before.artLogo
+        val slideAge = if (keptSlide) clock - slideArrived(before.art!!, clock) else 0L
+        val (shownArt, shownLogo) = keptArt(bmp, logo, before, samePicture(c.packageName, analog, before, title, artist, lastArtKey), slideAge)
+        slideExpiryAt(if (keptSlide && shownArt != null) slideSince + SLIDE_MAX_MS else null, clock)
         val rawDuration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val np = NowPlaying(
             available = true,
@@ -1774,7 +1814,7 @@ object MediaHub {
         // sends it when the slideshow arrives. Like Radio Dash, take the station's cached image.
         if (bmp == null && artUri == null && c.packageName == "com.saicmotor.radio" && !analog && title.isNotBlank() && key != lastArtKey) {
             lastArtKey = key
-            io.launch { cachedDabArt(title)?.let { a -> applyCachedDabArt(title, a) } }
+            io.launch { cachedDabArt(title)?.let { (a, age) -> main.post { applyCachedDabArt(title, a, age) } } }
         } else if (bmp == null && artUri != null && (key != lastArtKey || artUri != lastArtUri || (np.art == null && !artPending))) {
             // Bluetooth: the cover is not always readable at once (phone's image link
             // established after the title, or address changing during the track) and it was only retried at
@@ -1806,12 +1846,62 @@ object MediaHub {
      * The station's cached image, read in the background: only while the same station shows no image, so a logo or a
      * slideshow that arrived meanwhile in the session is never covered by the older picture.
      */
-    internal fun applyCachedDabArt(title: String, art: Bitmap) {
+    internal fun applyCachedDabArt(title: String, art: Bitmap, ageMs: Long = 0L) {
         val n = _now.value
-        if (n.title == title && n.packageName == "com.saicmotor.radio" && n.art == null) _now.value = n.copy(art = art, artLogo = false)
+        if (n.title == title && n.packageName == "com.saicmotor.radio" && n.art == null) {
+            // Its age is the file's: it goes when that reaches SLIDE_MAX_MS, as a slideshow picture
+            val clock = android.os.SystemClock.elapsedRealtime()
+            slideSig = artSig(art); slideSince = clock - ageMs
+            _now.value = n.copy(art = art, artLogo = false)
+            slideExpiryAt(slideSince + SLIDE_MAX_MS, clock)
+        }
     }
 
-    private fun cachedDabArt(title: String): Bitmap? = try {
+    /** A DAB+ slideshow picture is shown at most this long after it first arrived (14/12, as Radio Dash 1557143). */
+    internal const val SLIDE_MAX_MS = 5 * 60_000L
+    /** The last slideshow picture seen (by its content: the session makes a new bitmap at each publish) and since when. */
+    private var slideSig = 0L
+    private var slideSince = 0L
+    private val slideExpiry = Runnable { expireSlide() }
+
+    /** A picture's content in a number: its size and an 8 x 8 grid of its pixels. */
+    internal fun artSig(b: Bitmap): Long {
+        var h = b.width.toLong() * 31 + b.height
+        for (i in 0 until 8) for (j in 0 until 8) h = h * 1_000_003 + b.getPixel((b.width - 1) * i / 7, (b.height - 1) * j / 7)
+        return h
+    }
+
+    /** When the slideshow picture [b] first arrived: [clock] if it is a new one. */
+    internal fun slideArrived(b: Bitmap, clock: Long): Long {
+        val sig = artSig(b)
+        if (sig != slideSig) { slideSig = sig; slideSince = clock }
+        return slideSince
+    }
+
+    /** The shown slideshow picture taken away at [at] (elapsed realtime) even without a new publish; null: none planned. */
+    private fun slideExpiryAt(at: Long?, clock: Long) {
+        main.removeCallbacks(slideExpiry)
+        if (at != null) main.postDelayed(slideExpiry, (at - clock).coerceAtLeast(0L))
+    }
+
+    /** The kept slideshow picture is too old: the card goes without it (the session's logo comes back with its next publish). */
+    internal fun expireSlide(clock: Long = android.os.SystemClock.elapsedRealtime()) {
+        val n = _now.value
+        if (n.packageName != RADIO || n.analog || n.art == null || n.artLogo) return
+        if (clock - slideArrived(n.art, clock) < SLIDE_MAX_MS) { slideExpiryAt(slideSince + SLIDE_MAX_MS, clock); return }
+        _now.value = n.copy(art = null, artLogo = false)
+        if (current != null && !radioShown && !usbShown) publish()
+    }
+
+    /** The cached file's picture and age, only while it is under [SLIDE_MAX_MS] old (an older one is no longer current). */
+    internal fun freshCachedArt(f: java.io.File, now: Long = System.currentTimeMillis()): Pair<Bitmap, Long>? {
+        if (!f.canRead()) return null
+        val age = (now - f.lastModified()).coerceAtLeast(0L)
+        if (age >= SLIDE_MAX_MS) return null
+        return android.graphics.BitmapFactory.decodeFile(f.path)?.let { it to age }
+    }
+
+    private fun cachedDabArt(title: String): Pair<Bitmap, Long>? = try {
         val db = android.database.sqlite.SQLiteDatabase.openDatabase(
             "/data/data/com.saicmotor.radio/databases/RadioDatabase", null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
         val (id, name) = db.use { d ->
@@ -1822,8 +1912,7 @@ object MediaHub {
         fun norm(t: String) = t.uppercase().replace("DAB+", "").replace(Regex("[^A-Z0-9]"), "")
         val a = norm(name); val b = norm(title)
         if (a.isEmpty() || !(b.startsWith(a) || a.startsWith(b))) null
-        else java.io.File("/data/data/com.saicmotor.radio/files/dab_$id.jpg").takeIf { it.canRead() }
-            ?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+        else freshCachedArt(java.io.File("/data/data/com.saicmotor.radio/files/dab_$id.jpg"))
     } catch (e: Exception) {
         Log.w(TAG, "cached DAB image: ${e.message}"); null
     }
@@ -1853,10 +1942,22 @@ object MediaHub {
         return bmp to (bmp != null && logo)
     }
 
-    /** Picture shown: the new one, else the previous one while the track stays the same, with its logo flag. */
-    internal fun keptArt(bmp: Bitmap?, logo: Boolean, before: NowPlaying, sameTrack: Boolean): Pair<Bitmap?, Boolean> = when {
+    /**
+     * Whether the previous picture may stay while the session shows none. DAB: the station (title) alone, as the
+     * radio text (artist) changes with each song and the radio drops the picture until the new song's slideshow
+     * arrives, a few seconds later: the logo stays meanwhile instead of an empty square. Elsewhere the same track.
+     */
+    internal fun samePicture(pkg: String, analog: Boolean, before: NowPlaying, title: String, artist: String, lastKey: String?): Boolean =
+        if (pkg == RADIO && !analog) before.packageName == RADIO && !before.analog && title.isNotBlank() && before.title == title
+        else lastKey == "$title|$artist"
+
+    /**
+     * Picture shown: the new one, else the previous one while the track stays the same, with its logo flag. A DAB+
+     * slideshow picture kept [slideAge] ms after it first arrived: not past [SLIDE_MAX_MS] (14/12); a logo stays.
+     */
+    internal fun keptArt(bmp: Bitmap?, logo: Boolean, before: NowPlaying, sameTrack: Boolean, slideAge: Long = 0L): Pair<Bitmap?, Boolean> = when {
         bmp != null -> bmp to logo
-        sameTrack && before.art != null -> before.art to before.artLogo
+        sameTrack && before.art != null && (before.artLogo || slideAge < SLIDE_MAX_MS) -> before.art to before.artLogo
         else -> null to false
     }
 

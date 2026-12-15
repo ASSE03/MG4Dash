@@ -564,6 +564,31 @@ object CarBridge {
         }
     }
 
+    private val towingProbe = DeclaredProbe("byte", "towing config")
+
+    /** Towing mode offered ([TowingMode], parking sensors fitted): the byte stable over [DeclaredProbe.STABLE_MS], kept. All firmwares. */
+    private fun detectTowing() {
+        if (BuildConfig.MOCK) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!towingProbe.due(now)) return
+        val ctx = appContext ?: return
+        if (app.mg4dash.system.Maintenance.blocks(ctx, "TowingMode")) return
+        val byte = TowingMode.fromBytes(CarProps.readBytes(TowingMode.CONFIG))
+        towingProbe.step(now, byte, byte)?.let { v ->
+            val sp = app.mg4dash.system.Prefs(ctx).raw
+            if (sp.getInt(TowingMode.PREF, -1) != v) { sp.edit().putInt(TowingMode.PREF, v).apply(); Log.i(TAG, "towing config kept: $v") }
+            TowingMode.kept(v)
+        }
+    }
+
+    /** For the compatibility report: the towing (PDC) byte now and kept, the RDA byte, PDC and RDA readings. */
+    fun towingText(): String {
+        fun bytes(id: Int) = (try { CarProps.readBytes(id)?.joinToString(",") { (it.toInt() and 0xff).toString() } } catch (_: Exception) { null }) ?: "—"
+        return "byte ${bytes(TowingMode.CONFIG)}, kept ${TowingMode.value() ?: "—"}, rda byte ${bytes(TowingMode.RDA_CONFIG)}, " +
+            "pdc ${CarProps.getInt(TowingMode.PDC) ?: "—"}, rda ${CarProps.getInt(TowingMode.RDA) ?: "—"}" +
+            (if (TowingMode.legacy()) ", switch ${LegacyCar.towingSwitch() ?: "—"}" else "")
+    }
+
     /** For the compatibility report: the one-pedal byte now and kept, and whether it is offered. */
     fun onePedalText(): String {
         val now = try { CarProps.readBytes(OnePedalConfig.ID)?.joinToString(",") { (it.toInt() and 0xff).toString() } } catch (_: Exception) { null }
@@ -749,7 +774,7 @@ object CarBridge {
     }
 
     private fun refreshHvac() {
-        if (hvac != null) { detectTempRange(); detectHeatEquipment(); detectLaneConfig(); detectOnePedal() }
+        if (hvac != null) { detectTempRange(); detectHeatEquipment(); detectLaneConfig(); detectOnePedal(); detectTowing() }
         val h = hvac ?: run {
             if (Firmware.family != Firmware.Family.A9) {
                 val reading = _state.begin()
@@ -1048,6 +1073,8 @@ object CarBridge {
             Log.i(TAG, "SET $label (old SDK) → $ok")
             // #112 (lopezjm2001, SWI165): a command of ours (intermittent A/C resumed at start…) can open the page again
             if (ok) watchPageFor(OWN_COMMAND_WATCH_MS, "after a climate command from MG4Dash")
+            // #215: which SAIC windows that command brought over home
+            android.os.Handler(android.os.Looper.getMainLooper()).post { app.mg4dash.ui.Fullscreen.afterClimateAction("after climate command $label") }
             delay(300); refreshHvac(); keepFront(front)
             delay(700); refreshHvac(); keepFront(front)
             delay(1000); keepFront(front)
@@ -1211,7 +1238,8 @@ object CarBridge {
         logHvacWindow("shown")
         val ctx = appContext ?: return true
         if (!app.mg4dash.system.Prefs(ctx).hideSaicClimate) return true
-        return SaicHvacPage.close(ctx)   // back to the previous screen, as asked by lopezjm2001 (#62)
+        // Back to the previous screen, as asked by lopezjm2001 (#62); SAIC's dock it brought back hidden again (#215)
+        return SaicHvacPage.close(ctx).also { if (it) android.os.Handler(android.os.Looper.getMainLooper()).post { app.mg4dash.ui.Fullscreen.afterSaicPage("SAIC climate page closed") } }
     }
 
     private fun watchSaicClimate(ctx: Context) {

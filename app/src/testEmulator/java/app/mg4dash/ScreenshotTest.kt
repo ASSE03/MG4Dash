@@ -336,12 +336,17 @@ class ScreenshotTest {
         lines(true, "settings_updates_available_fr_light.png", theme = 2)
     }
 
-    /** Settings tabs in English, for the README. */
+    /** Settings tabs in English, for the README: on a simulated SWI69, the author's firmware, not "UNKNOWN". */
     @Test fun settingsTabsEn() {
-        for (t in 0..5) {
-            org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("mg4launcher", android.content.Context.MODE_PRIVATE).edit().putBoolean("settings_tabs_v2", true).putInt("settings_tab", t).commit()
-            shoot(SettingsActivity::class.java, "settings_en_tab$t.png")
-        }
+        val cached = app.mg4dash.system.Firmware::class.java.getDeclaredField("cached").apply { isAccessible = true }
+        val raw = app.mg4dash.system.Firmware::class.java.getDeclaredField("raw").apply { isAccessible = true }
+        cached.set(app.mg4dash.system.Firmware, app.mg4dash.system.Firmware.Gen.SWI69); raw.set(app.mg4dash.system.Firmware, "SWI69-12345-1300R45")
+        try {
+            for (t in 0..5) {
+                org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("mg4launcher", android.content.Context.MODE_PRIVATE).edit().putBoolean("settings_tabs_v2", true).putInt("settings_tab", t).commit()
+                shoot(SettingsActivity::class.java, "settings_en_tab$t.png")
+            }
+        } finally { cached.set(app.mg4dash.system.Firmware, null); raw.set(app.mg4dash.system.Firmware, null) }
     }
 
     /** Update popup: still there after home is rebuilt (light / dark change). */
@@ -615,9 +620,9 @@ class ScreenshotTest {
     @Test fun compatReport() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         val report = app.mg4dash.settings.Compat.report(activity)
-        val url = app.mg4dash.settings.Compat.issueUrl(report)
+        val url = app.mg4dash.settings.Compat.qrUrl(report)
         println(report); println("URL length: ${url.length}")
-        org.junit.Assert.assertTrue("URL trop longue pour un QR code", url.length < 2500)
+        org.junit.Assert.assertTrue("URL too long for a QR code", url.length <= app.mg4dash.settings.Compat.QR_MAX)
         app.mg4dash.settings.Compat.show(activity)
         repeat(3) { shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS) }
         val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
@@ -1355,6 +1360,21 @@ class ScreenshotTest {
     }
     @Test fun shortcutsMenuLight() = shortcutsMenu(2, "shortcuts_menu_light.png")
     @Test fun shortcutsMenuHalf() = shortcutsMenu(2, "shortcuts_menu_half.png", release = false)
+
+    /** Towing mode tile (#214) in the shortcuts menu: off, on and locked by a trailer, dark and light, in French. */
+    @Test @Config(qualifiers = "fr-w1920dp-h720dp-land-mdpi") fun towingTile() {
+        val sp = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("mg4launcher", android.content.Context.MODE_PRIVATE)
+        sp.edit().putString("shortcut_tiles", "fog,power,esp,aids,defrost,mode,towing").commit()
+        try {
+            for ((state, locked, tag) in listOf(Triple(false, false, "off"), Triple(true, false, "on"), Triple(true, true, "locked"))) {
+                for ((theme, look) in listOf(1 to "dark", 2 to "light")) {
+                    app.mg4dash.car.TowingMode.setForTest(0, rda = false)
+                    app.mg4dash.car.TowingMode.stateForTest = state; app.mg4dash.car.TowingMode.lockedForTest = locked
+                    shortcutsMenu(theme, "towing_${tag}_$look.png")
+                }
+            }
+        } finally { app.mg4dash.car.TowingMode.setForTest(null) }
+    }
 
     private fun shortcutsMenu(theme: Int, name: String, release: Boolean = true) {
         val sp = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("mg4launcher", android.content.Context.MODE_PRIVATE)

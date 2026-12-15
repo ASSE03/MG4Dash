@@ -367,6 +367,9 @@ class Prefs(context: Context) {
     fun setRadarRepeat(kind: app.mg4dash.radar.RadarAlert.Kind, v: Int) = sp.edit().putInt("radar_rep_" + kind.key, v).apply()
     /** No OpenStreetMap download on the car's 4G: the tiles already kept only. */
     var radarWifiOnly by bool("radar_wifi_only", false)
+    /** Camera sources: OpenStreetMap (on by default) and the official French list (off by default). */
+    var radarSourceOsm by bool("radar_src_osm", true)
+    var radarSourceFrance by bool("radar_src_fr", false)
 
     /**
      * Heating / cooling on the climate card, its page and the Keep climate screen (#34, set in the card's long-press
@@ -605,6 +608,9 @@ class Prefs(context: Context) {
      * (FogOverlay, from the head unit's next start) and gives back the top left corner it kept free. Off: as before (button in its place, no menu).
      */
     var shortcutsMenu by bool("shortcuts_menu", true)
+
+    /** Towing mode tile added to the shortcuts menu (#214): shared by every profile, unlike the other tiles. */
+    var towingTile by bool("towing_tile", false)
 
     /** Tiles shown in the shortcuts menu, in order (ids of [app.mg4dash.ui.ShortcutTiles.Tile]); null = the default first row. */
     var shortcutTiles: List<String>?

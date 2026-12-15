@@ -2,6 +2,55 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.2-beta11 (2026-12-14)
+
+## What's new
+
+- **Guidance widget in the tall slots (#216)**: in the tall slot of the home screen, and in the tall slot of Large display, the guidance now takes all the height that the route's stops leave free. With the destination alone or one charging stop, the arrow and the distance are large and centred; with three charging stops, a little smaller; with more, the usual size. When not all the stops fit, the list ends with "⋯ N more stops" and then the destination, which is no longer cut off. The other slots are unchanged.
+- **Take the radio back from the stock radio (trial)**: on the older firmwares, with Radio Dash installed, a new switch just under "Switch off the stock radio (trial)" in Settings lets Radio Dash take the sound back when the stock radio takes it (SAIC's home widget or card, the source key, voice), at most once every 10 seconds, and bring its own screen back in front of the stock one. Off by default, and off in maintenance mode. Works with Radio Dash 1.6.5-beta.10 or later.
+- **DAB pictures**: a DAB station keeps its picture while the radio text changes, until the new song's slideshow arrives, instead of showing no picture for a few seconds in between.
+- **Engine sound with MG4Zorst**: MG4Dash no longer crashes when the volume slider is let go, in the shortcuts menu's window or on the Sound page. A setting changed there (volume, engine, forced induction and its style, lift-off, profiles) shows at once and stays for up to a second while MG4Zorst confirms it, instead of jumping back to the old value for an instant.
+
+## 1.9.2-beta10 (2026-12-14)
+
+## What's new
+
+- **Guidance widget in the tall slots (#216)**: in the tall slot of the home screen, and in the tall slot of Large display, the guidance now takes all the height that the route's stops leave free. With the destination alone or one charging stop, the arrow and the distance are large and centred; with three charging stops, a little smaller; with more, the usual size. When not all the stops fit, the list ends with "⋯ N more stops" and then the destination, which is no longer cut off. The other slots are unchanged.
+- **DAB pictures**: a DAB station keeps its picture while the radio text changes, until the new song's slideshow arrives, instead of showing no picture for a few seconds in between.
+- **Engine sound with MG4Zorst**: MG4Dash no longer crashes when the volume slider is let go, in the shortcuts menu's window or on the Sound page. A setting changed there (volume, engine, forced induction and its style, lift-off, profiles) shows at once and stays for up to a second while MG4Zorst confirms it, instead of jumping back to the old value for an instant.
+
+## 1.9.2-beta9 (2026-12-14)
+
+## What's new
+
+- **Engine sound with MG4Zorst (MG4Zorst #1)**: with MG4Zorst 0.2.10 or later, MG4Dash can switch its engine sound on and off and set it. A new "Engine sound" tile in the shortcuts menu (not shown by default: add it with a long press on the menu) switches it on or off with a tap, and a long press opens its controls: engine, volume, forced induction and its style, lift-off. A steering-wheel star can switch it on or off too, and the Sound page has an "Engine sound" panel. MG4Zorst must allow it first: in MG4Zorst, Startup > Allow external app control. During a call it can be switched off, not on. Nothing is shown without MG4Zorst 0.2.10, or in maintenance mode.
+- **Towing mode on the older firmwares (#214)**: on SWI68, SWI133 and SWI165, the tile now sets the car's own towing mode switch, as Settings > MG Pilot does, and the car then switches off the parking sensors and limits the driving aids itself. Before, it only switched off the parking sensors there. The tile reads its state from that switch, and the compatibility report shows it. Other firmwares unchanged.
+- **Speed cameras: the official French list**: Settings > Speed cameras has one switch per source: OpenStreetMap (on) and the official list of fixed speed cameras in France (off by default; Ministère de l'Intérieur, data.gouv.fr, Licence Ouverte). The official list is downloaded with the same network rule as the zones (Wi-Fi only respected), checked once a month and used offline. A camera in both lists is announced once, with the official speed limit when OpenStreetMap has none; an official camera alone is announced in both directions.
+- **Fog light button and climate popup at start**: they could be missing for a whole trip after a pre-heat or a quick start. When the car's system interface starts too close to MG4Dash's overlays, MG4Dash now reloads it at once (once per start, never in maintenance mode), and a failed read at start no longer switches the climate popup off. The climate popup's set point is drawn again after a pre-heat or a cold start.
+- **Android Auto music**: the Android Auto source stays on the media card while Android Auto plays music, even when Android Auto's status says no phone is connected (seen after its service was restarted).
+- **Older firmwares (#215)**: on SWI68 R46, SAIC's left dock and top bar no longer stay over the home screen at start and after MG4Dash closes SAIC's climate page (full screen).
+
+## 1.9.2-beta8 (2026-12-13)
+
+## What's new
+
+- **Towing mode (#214)**: a new tile in the shortcuts menu (swipe down from the top of the screen). It is not shown by default: add it with a long press on the menu, and it is then in every profile. Like the car's own settings, it switches off the parking sensors, and the rear drive assist where fitted; the car's own service then limits the driving aids as it does for its towing mode. The tile shows the state read back from the car, so it is still on after a restart if the car kept the mode. It is offered on the same cars as the stock switch, and greyed while the car handles an attached trailer itself. The compatibility report has a new "Towing" line.
+- **Profiles in towing mode**: while towing mode is on, a profile applies all its driving aids except the lane keeping mode and the collision warning, which towing mode manages, and their settings (sensitivity, sound, vibration). When the tile switches towing mode off, the current profile's lane keeping and collision warning are sent again. At start, a profile waits until the car says whether towing mode is on (2 minutes at most).
+- **Fixes**: three texts name the right settings tab again (end of the gesture tour, layouts, Home Assistant token after a restore); the compatibility QR code holds the whole report again.
+
+## 1.9.2-beta7 (2026-12-13)
+
+## What's new
+
+- **Maps stops on the guidance card**: when MG4Link sends the stops Google Maps plans, the guidance card shows them under the guidance, with the battery on arrival and at departure, the charging time and the arrival times. Tall place: every stop. Medium place: the next charger, a line for the stops left out, and the destination. Small place: the next stop. A touch on the small or medium card opens the whole route. Needs the MG4Link version with route stops.
+- **Updates while driving**: updates of MG4Dash, MG4Link and Radio Dash are no longer blocked while driving; only maintenance mode blocks them.
+- **Media card**: an app chosen on the card (web app, Spotify…) no longer switches back to the car's source after 6 s.
+- **Lane warning in profiles (#209)**: once the car confirms the profile's value, MG4Dash no longer writes it again, so a change you make during the drive stays.
+- **Climate**: the set temperature no longer stays on a test value (15.5 or 31.5 °C) when a climate key interrupts the temperature range check.
+- **Rain radar**: no new download each time you come back to the home screen (at most every 10 minutes), and a growing wait after network errors.
+- **Trips (#205)**: a restart of MG4Dash while driving no longer splits the trip in two when the odometer is read late.
+- **Other fixes**: the detection of the start-up race with the system bar works again; maintenance mode writes nothing more; the FM country is checked less often; overlays install one at a time; update offers also for unusual installed version names.
+
 ## 1.9.2-beta6 (2026-12-12)
 
 - One-pedal driving is hidden on cars whose configuration says they don't have it: driving card, Vehicle page, long press on the home regeneration gauge, the One pedal shortcut (greyed) and profiles (a profile with one-pedal applies Strong regeneration instead). A manual choice in the driving card's options (long press): Auto / Yes / No. The value is in the compatibility report (#213).

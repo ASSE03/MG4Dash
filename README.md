@@ -18,7 +18,7 @@
 
 > [!CAUTION]
 > **MG4Launcher users: do not install MG4Dash next to MG4Launcher.**
-> With both apps installed, the head unit can stay stuck on the MG logo at the next cold start, with no known way back except the dealer (see [issue #222](https://github.com/Skittle6938/MG4Dash/issues/222)). MG4Launcher's start-up screen is copied from MG4Dash's code and rewritten in Java: Android opens it before the session is unlocked, and with two of them, Android most likely opens neither. MG4Dash's Rescue cannot help, since it only starts once Android has finished starting. On top of that, with its default settings, MG4Launcher forces itself back as the main launcher each time it starts, and recent versions also after every app install or update, even when another launcher was chosen.
+> With both apps installed, the head unit can stay stuck on the MG logo at the next cold start, and only Android's safe mode can get it back without the dealer (see [Recovery](#recovery-head-unit-stuck-on-the-mg-logo) and [issue #222](https://github.com/Skittle6938/MG4Dash/issues/222)). MG4Launcher's start-up screen is copied from MG4Dash's code and rewritten in Java: Android opens it before the session is unlocked, and with two of them, Android most likely opens neither. MG4Dash's Rescue cannot help, since it only starts once Android has finished starting. On top of that, with its default settings, MG4Launcher forces itself back as the main launcher each time it starts, and recent versions also after every app install or update, even when another launcher was chosen.
 > If you use MG4Launcher, uninstall it first with its own Uninstall menu, then install MG4Dash. If both are already installed, uninstall one of them now, before switching the car off.
 
 
@@ -53,6 +53,7 @@ It runs on every known MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI
 18. [Build and propose a home card (widget)](#build-and-propose-a-home-card-widget)
 19. [Build MG4Dash from source](#build-mg4dash-from-source)
 20. [Credits, support and licence](#credits-support-and-licence)
+21. [Recovery: head unit stuck on the MG logo](#recovery-head-unit-stuck-on-the-mg-logo)
 
 ## Before you install
 
@@ -846,3 +847,15 @@ MG4Dash recognises the battery from its voltage at rest after a few readings; a 
 For range, rely on the "0 % shown" values: they are the ones MG4Dash uses by default. Your own can be set on the Energy page › battery.
 
 </details>
+
+## Recovery: head unit stuck on the MG logo
+
+If the screen stays on the MG logo at every start, Android never finishes starting, so nothing installed can help: neither MG4Dash Rescue, nor its USB stick, nor the two stars. This happened with MG4Launcher and MG4Dash installed together (see [issue #222](https://github.com/Skittle6938/MG4Dash/issues/222)). Android's **safe mode** gets the screen back: for one start, it turns off every app you installed.
+
+1. Plug a USB keyboard that has a **Volume down** key into the USB-A port (the larger, rectangular one).
+2. Restart the screen by holding the car's **Home** button.
+3. As soon as it restarts, press the keyboard's **Volume down** key again and again, quickly, for about 30 seconds. If Volume down shares its key with another function (often F2 or F3), hold **Fn** at the same time.
+4. *Safe mode* should then show at the bottom left of the screen. If it doesn't, try again, then with another keyboard.
+5. In safe mode, open Android's settings the same way as for the [first install](#install-mg4dash), uninstall MG4Launcher or MG4Dash, then restart the car normally.
+
+Only the keyboard's media key works: the head unit ignores the letter keys of USB keyboards (so S does nothing), and the car's own volume buttons are not read by Android at that point of the start.

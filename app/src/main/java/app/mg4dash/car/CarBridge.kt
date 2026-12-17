@@ -294,6 +294,8 @@ object CarBridge {
                 if (tick % 3 == 0L) refreshEnergy()
                 // Every firmware, old SDK included (no HVAC service there: SWI68/133/165/181 are the 64s and 77s)
                 detectBatteryByVoltage()
+                detectOnePedal()
+                detectTowing()
             } catch (e: Exception) {
                 Log.w(TAG, "poll: ${e.message}")
             }
@@ -566,9 +568,13 @@ object CarBridge {
 
     private val towingProbe = DeclaredProbe("byte", "towing config")
 
-    /** Towing mode offered ([TowingMode], parking sensors fitted): the byte stable over [DeclaredProbe.STABLE_MS], kept. All firmwares. */
+    /**
+     * Towing mode offered ([TowingMode], parking sensors fitted): the byte stable over [DeclaredProbe.STABLE_MS], kept.
+     * Not on the older firmwares (LEGACY): SWI68 R46 reads 255 there, which would hide the tile, while towing mode goes
+     * through the switch (setTowingModeSwitch, #214); the tile stays offered.
+     */
     private fun detectTowing() {
-        if (BuildConfig.MOCK) return
+        if (BuildConfig.MOCK || !towingDetected(TowingMode.legacy())) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (!towingProbe.due(now)) return
         val ctx = appContext ?: return
@@ -580,6 +586,9 @@ object CarBridge {
             TowingMode.kept(v)
         }
     }
+
+    /** Whether the towing byte is read and kept on this firmware family: not on LEGACY ([detectTowing]). */
+    internal fun towingDetected(legacy: Boolean): Boolean = !legacy
 
     /** For the compatibility report: the towing (PDC) byte now and kept, the RDA byte, PDC and RDA readings. */
     fun towingText(): String {
@@ -774,7 +783,7 @@ object CarBridge {
     }
 
     private fun refreshHvac() {
-        if (hvac != null) { detectTempRange(); detectHeatEquipment(); detectLaneConfig(); detectOnePedal(); detectTowing() }
+        if (hvac != null) { detectTempRange(); detectHeatEquipment(); detectLaneConfig() }
         val h = hvac ?: run {
             if (Firmware.family != Firmware.Family.A9) {
                 val reading = _state.begin()
@@ -873,6 +882,14 @@ object CarBridge {
     internal fun restoreAfterProbe(read: Float?, testValues: Collection<Float>, driverTemp: Boolean): Boolean =
         !driverTemp && read != null && testValues.any { Math.abs(read - it) <= 0.51f }
 
+    /**
+     * After the test, stopped or done: the driver's set point written again only when the car still reads one of the
+     * test's values and not already the driver's own ([orig]). At a normal end the set point is back and the climate
+     * switched off: nothing more is sent, so it is not switched on again.
+     */
+    internal fun putBackAfterProbe(read: Float?, orig: Float, tested: Collection<Float>, driverTemp: Boolean): Boolean =
+        read != null && Math.abs(read - orig) > 0.51f && restoreAfterProbe(read, tested, driverTemp)
+
     private suspend fun probe(legacy: Boolean, orig: Float) {
         val tested = mutableListOf<Float>()
         fun write(v: Float) {
@@ -886,14 +903,14 @@ object CarBridge {
         }
         fun read(): Float? = if (legacy) LegacyCar.drvTempRaw()?.takeIf { it > 0 }?.toFloat()
             else safe { hvac?.driverTemperature }?.takeIf { !it.isNaN() && it > 0f }
-        try { probeSteps(legacy, orig, ::send, ::read) } finally {
+        try { probeSteps(legacy, orig, ::send, ::write, ::read) } finally {
             // Stopped or done: the driver's set point back unless the driver chose one meanwhile
             val r = read()
-            if (restoreAfterProbe(r, tested, driverTempSinceProbe())) { write(orig); Log.i(TAG, "set point limits test: $orig put back (read $r)") }
+            if (putBackAfterProbe(r, orig, tested, driverTempSinceProbe())) { write(orig); Log.i(TAG, "set point limits test: $orig put back (read $r)") }
         }
     }
 
-    private suspend fun probeSteps(legacy: Boolean, orig: Float, send: (Float) -> Unit, read: () -> Float?) {
+    private suspend fun probeSteps(legacy: Boolean, orig: Float, send: (Float) -> Unit, write: (Float) -> Unit, read: () -> Float?) {
         Log.i(TAG, "set point limits test (${if (legacy) "old SDK" else "A9"}), set point $orig")
         suspend fun limit(low: Boolean): Float? {
             // From a set point in the middle, so that any change read is the car's answer
@@ -912,7 +929,7 @@ object CarBridge {
         }
         val lo = limit(true)
         val hi = limit(false)
-        if (!driverSinceProbe()) send(orig)
+        if (!driverSinceProbe()) write(orig)
         delay(PROBE_WAIT_MS)
         // A set point sent turns the climate on: off again, as before the test
         val on = if (legacy) LegacyCar.powerOn() else safe { hvac?.hvacPowerStatus }

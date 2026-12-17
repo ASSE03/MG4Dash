@@ -31,6 +31,21 @@ import kotlinx.coroutines.launch
  * the seasons reads month by month).
  */
 object EnergyMonitor {
+    /** What one pass of the trip loop does: the saved trip resumed, a new trip, its odometer start set late, or nothing. */
+    internal enum class TripStep { RESUME, NEW, START_KM, NONE }
+
+    /**
+     * [started]: a trip is open since MG4Dash started; [slept]: a long pause (car in standby); [waitKm]: still waiting
+     * for the odometer before the first trip; [resumable]: the saved trip can go on. A trip opened without the odometer
+     * gets its start at the first reading, never a second trip.
+     */
+    internal fun tripStep(started: Boolean, slept: Boolean, waitKm: Boolean, resumable: Boolean, km: Int?, startKm: Int): TripStep = when {
+        resumable && km != null -> TripStep.RESUME
+        !waitKm && (slept || !started) -> TripStep.NEW
+        startKm < 0 && km != null -> TripStep.START_KM
+        else -> TripStep.NONE
+    }
+
     private const val TAG = "EnergyMon"
     private const val SLEEP_GAP_MS = 10 * 60_000L
     /** #205: how long the first pass waits for the odometer before deciding the trip without it. */
@@ -199,6 +214,7 @@ object EnergyMonitor {
             var tripTick = last
             var tripSoc: Int? = null
             var tripSave = 0
+            var tripStarted = false
             val stops = app.mg4dash.system.DataFiles.Stops()
             while (true) {
                 delay(1000)
@@ -223,13 +239,15 @@ object EnergyMonitor {
 
                 // #205: first pass with the odometer not read yet: the saved trip is neither resumed nor closed until it
                 // is (at most [KM_WAIT_MS]), so a restart during a drive does not cut the trip in two
-                val waitKm = startKm < 0 && dt <= SLEEP_GAP_MS && km == null &&
+                val waitKm = !tripStarted && dt <= SLEEP_GAP_MS && km == null &&
                     waitForKm(kmWaitFrom.takeIf { it >= 0 }, tick).also { if (kmWaitFrom < 0) kmWaitFrom = tick }
                 // New start: long pause (car in standby) or first pass
-                val resumed = if (waitKm) null else if (startKm < 0 && dt <= SLEEP_GAP_MS)
+                val resumed = if (waitKm) null else if (!tripStarted && dt <= SLEEP_GAP_MS)
                     TripLog.resumable(TripLog.saved(hist), now, now - tick, km) else null
-                if (resumed != null && km != null) {
+                val step = tripStep(tripStarted, dt > SLEEP_GAP_MS, waitKm, resumed != null, km, startKm)
+                if (step == TripStep.RESUME && resumed != null && km != null) {
                     // #205: MG4Dash restarted during the drive: the same trip goes on (energy without its breakdown)
+                    tripStarted = true
                     Log.i(TAG, "trip resumed after a restart (${resumed.km} km so far)")
                     startKm = resumed.startKm; tripSoc = resumed.startSoc ?: soc
                     tripTick = tick - (now - resumed.start).coerceAtLeast(0L)
@@ -239,16 +257,19 @@ object EnergyMonitor {
                     _tripStartSoc.value = tripSoc
                     tripStartedAt = resumed.start; tripStartedTick = tripTick
                     tripSeq++
-                } else if (!waitKm && (dt > SLEEP_GAP_MS || startKm < 0)) {
+                } else if (step == TripStep.NEW) {
                     // The trip before it goes to the list (also after a restart of MG4Dash during it)
+                    tripStarted = true
                     TripLog.closeCurrent(hist)
                     tripTick = tick; tripSoc = soc
-                    if (km != null) startKm = km
+                    startKm = km ?: -1
                     tripDist.restart(); window.clear(); _lastKm.value = null
                     _sinceStart.value = Totals()
                     _tripStartSoc.value = soc
                     tripStartedAt = now; tripStartedTick = tick
                     tripSeq++
+                } else if (step == TripStep.START_KM && km != null) {
+                    startKm = km
                 }
                 if (_tripStartSoc.value == null && soc != null) {
                     _tripStartSoc.value = soc

@@ -1566,6 +1566,10 @@ object MediaHub {
 
     private fun connectBrowser(component: ComponentName) {
         val ctx = appContext ?: return
+        // Already back by itself (a retry posted before it reconnected): kept, since cutting the car's Bluetooth player
+        // could stop the music (#10)
+        val old = browsers[component.packageName]
+        if (old != null && (try { old.isConnected } catch (_: Exception) { false })) return
         var browser: MediaBrowser? = null
         browser = MediaBrowser(ctx, component, object : MediaBrowser.ConnectionCallback() {
             override fun onConnected() {
@@ -1583,6 +1587,7 @@ object MediaHub {
                 main.postDelayed({ connectBrowser(component) }, 30_000)
             }
         }, null)
+        browsers.remove(component.packageName)?.let { try { it.disconnect() } catch (_: Exception) {} }
         browsers[component.packageName] = browser
         try { browser.connect() } catch (e: Exception) { Log.w(TAG, "connecting ${component.packageName}: ${e.message}") }
     }

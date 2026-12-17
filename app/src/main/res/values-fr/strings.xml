@@ -320,6 +320,7 @@
     <string name="temp_cal_reset">Remettre à 0</string>
     <string name="st_valet_msg">L’accueil SAIC d’origine va être réactivé et redevenir l’écran d’accueil. MG4Dash reste installé mais ne fait plus rien ; pour y revenir, glissez trois doigts vers le bas depuis le haut de l’écran. Si la voiture a sa propre radio à côté de Radio Dash, Radio Dash est désactivé pendant ce temps. Continuer ?</string>
     <string name="activate">Activer</string>
+    <string name="st_boot_screen_conflict">Un autre lanceur (%1$s) a aussi un écran de démarrage. L\'animation de démarrage de MG4Dash est coupée pour que la voiture finisse de démarrer.</string>
     <string name="st_home_changed">Accueil modifié</string>
     <string name="st_failed">Échec (voir le journal)</string>
     <string name="st_current_home">Accueil actuel : %1$s</string>
@@ -791,6 +792,7 @@
     <string name="st_clock_12">12 h (sans AM / PM)</string>
     <string name="st_panel_fade">Estompé (style tableau de bord)</string>
     <string name="st_panel_full">Complet</string>
+    <string name="st_panel_none">Aucun</string>
     <string name="map_app_pick">Appli dans la carte Application</string>
     <string name="map_app_osm">Carte OpenStreetMap (par défaut)</string>
     <string name="map_app_unavailable">Ce firmware ne permet pas d\'afficher une autre appli dans la carte Application</string>

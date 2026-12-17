@@ -169,13 +169,77 @@ object Fullscreen {
     @Volatile private var startDone = false
     internal const val AFTER_PAGE_MS = 600L
 
+    /**
+     * #215 (15/12 log, R46): at start the bars were hidden again before SystemUI had put its dock up (no SystemUI
+     * window 2 s later), so it may come afterwards and stay. Looked for at these times after start, and hidden again
+     * only when SAIC's dock is really on screen: never forced blind (where the dock is already hidden, forcing the
+     * flags could show it for an instant).
+     */
+    internal val START_CHECK_MS = longArrayOf(5_000L, 15_000L, 30_000L, 60_000L, 120_000L)
+
+    /** A window on screen in a window dump. */
+    internal data class Win(val title: String, val pkg: String, val type: String, val size: String) {
+        override fun toString() = "$title $type $size"
+        val sysui get() = pkg == "com.android.systemui"
+    }
+
+    /** SAIC's dock (SystemUI's NavigationBar window) among the windows on screen. */
+    internal fun dockShown(windows: List<Win>) = windows.any { it.sysui && it.title == "NavigationBar" }
+
+    /** #215: the windows on screen that are not MG4Dash's, "title package type size" (what a left-over bar really is). */
+    internal fun othersLine(windows: List<Win>): String =
+        windows.filter { it.pkg != "app.mg4dash" }.joinToString(" | ") { "${it.title} ${it.pkg} ${it.type} ${it.size}" }.ifEmpty { "none" }
+
+    /** At a start check: hide again only when wanted, the dock is on screen and home has the focus. */
+    internal fun startRedo(wanted: Boolean, dock: Boolean, focused: Boolean) = wanted && dock && focused
+
+    /** The windows on screen (tests: replaced). */
+    @androidx.annotation.VisibleForTesting
+    internal var windowsReader: () -> List<Win> = {
+        val p = Runtime.getRuntime().exec(arrayOf("dumpsys", "window", "windows"))
+        val lines = p.inputStream.bufferedReader().readLines(); p.waitFor()
+        parseWindows(lines)
+    }
+
+    /** One start check on [activity]: SystemUI's windows read off the main thread, the decision on it. */
+    internal fun startCheck(activity: Activity, at: Long) {
+        if (activity.isFinishing || activity.isDestroyed || !redoWanted(activity)) return
+        Thread({
+            val wins = try { windowsReader() } catch (e: Throwable) { emptyList() }
+            val dock = dockShown(wins)
+            // Always one line (#215): what is on screen besides MG4Dash, the dock or not
+            Log.i("Bars", "start +${at / 1000} s: on screen besides MG4Dash: ${othersLine(wins)}")
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                if (startRedo(redoWanted(activity), dock, activity.hasWindowFocus())) {
+                    Log.i("Bars", "start +${at / 1000} s: SAIC dock on screen, hidden again"); force(activity)
+                } else if (dock) Log.i("Bars", "start +${at / 1000} s: SAIC dock on screen, home without the focus, left")
+            }
+        }, "bars-start").start()
+    }
+
+    /** #215: after SAIC's climate page, home may get the focus back late (the dock's panel still on): waited for up to this. */
+    internal const val FOCUS_WAIT_MS = 4_000L
+    internal const val FOCUS_POLL_MS = 250L
+    /** #215: one more "Bars" line this long after SAIC's climate page closed, read only. */
+    internal const val AFTER_PAGE_LOOK_MS = 5_000L
+
+    internal enum class PageStep { REDO, WAIT, GIVE_UP }
+
+    /** After SAIC's page, [waited] ms past [AFTER_PAGE_MS]: hide again once home has the focus, else wait, then give up. */
+    internal fun pageStep(focused: Boolean, waited: Long): PageStep =
+        if (focused) PageStep.REDO else if (waited + FOCUS_POLL_MS <= FOCUS_WAIT_MS) PageStep.WAIT else PageStep.GIVE_UP
+
     /** Home has the focus: remembered; the first time in this process, the bars hidden again at once where wanted. */
     fun homeFocused(activity: Activity) {
         home = java.lang.ref.WeakReference(activity)
         if (startDone) return
         startDone = true
         logBars(activity, "start", delayMs = 2_000L)
-        if (redoWanted(activity)) { Log.i("Bars", "start on an older firmware: SAIC bars hidden again"); force(activity) }
+        if (!redoWanted(activity)) return
+        Log.i("Bars", "start on an older firmware: SAIC bars hidden again"); force(activity)
+        val decor = activity.window.decorView
+        START_CHECK_MS.forEach { at -> decor.postDelayed({ startCheck(activity, at) }, at) }
     }
 
     /** A climate command of MG4Dash's sent (older firmwares): one "Bars" line once SAIC's windows have had time to show. */
@@ -188,11 +252,20 @@ object Fullscreen {
     /** SAIC's climate page just closed by MG4Dash: once it is gone and home has the focus back, the bars hidden again. */
     fun afterSaicPage(why: String) {
         val a = home?.get() ?: return
-        a.window.decorView.postDelayed({
-            if (a.isFinishing || a.isDestroyed) return@postDelayed
-            logBars(a, why)
-            if (redoWanted(a) && a.hasWindowFocus()) { Log.i("Bars", "$why: SAIC bars hidden again"); force(a) }
-        }, AFTER_PAGE_MS)
+        val decor = a.window.decorView
+        fun check(waited: Long) {
+            if (a.isFinishing || a.isDestroyed) return
+            if (waited == 0L) logBars(a, why)
+            if (!redoWanted(a)) return
+            when (pageStep(a.hasWindowFocus(), waited)) {
+                PageStep.REDO -> { Log.i("Bars", "$why: SAIC bars hidden again${if (waited > 0) " (focus back after ${waited + AFTER_PAGE_MS} ms)" else ""}"); force(a) }
+                PageStep.WAIT -> decor.postDelayed({ check(waited + FOCUS_POLL_MS) }, FOCUS_POLL_MS)
+                PageStep.GIVE_UP -> Log.i("Bars", "$why: home without the focus, bars left")
+            }
+        }
+        decor.postDelayed({ check(0L) }, AFTER_PAGE_MS)
+        // Read only (#215): is SAIC's dock still there a while after the page?
+        logBars(a, "$why +${AFTER_PAGE_LOOK_MS / 1000} s", delayMs = AFTER_PAGE_LOOK_MS)
     }
 
     /** As [restore], without asking Android whether the bars are shown (on these firmwares it does not say). */
@@ -223,25 +296,27 @@ object Fullscreen {
 
     /** "title type WxH" of each visible SystemUI window in "dumpsys window windows". */
     private fun systemUiWindows(): String {
-        val p = Runtime.getRuntime().exec(arrayOf("dumpsys", "window", "windows"))
-        val lines = p.inputStream.bufferedReader().readLines(); p.waitFor()
-        return parseSystemUiWindows(lines).ifEmpty { listOf("none") }.joinToString(" | ")
+        return windowsReader().filter { it.sysui }.map { it.toString() }.ifEmpty { listOf("none") }.joinToString(" | ")
     }
 
     private val WINDOW = Regex("""Window #\d+ Window\{\w+ u\d+ (.+)\}:""")
+    private val PKG = Regex("""\bpackage=([\w.]+)""")
     private val TYPE = Regex("""\bty=(\w+)""")
     private val FRAME = Regex("""mFrame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)]""")
 
     /** The visible windows of com.android.systemui in a window dump: title, type and size. */
-    internal fun parseSystemUiWindows(lines: List<String>): List<String> {
-        val out = mutableListOf<String>()
-        var title: String? = null; var sysui = false; var type = "?"; var size = "?"; var visible = false
-        fun flush() { if (title != null && sysui && visible) out += "$title $type $size"; title = null; sysui = false; type = "?"; size = "?"; visible = false }
+    internal fun parseSystemUiWindows(lines: List<String>): List<String> = parseWindows(lines).filter { it.sysui }.map { it.toString() }
+
+    /** Every window on screen in a window dump: title, package, type and size. */
+    internal fun parseWindows(lines: List<String>): List<Win> {
+        val out = mutableListOf<Win>()
+        var title: String? = null; var pkg = "?"; var type = "?"; var size = "?"; var visible = false
+        fun flush() { title?.let { if (visible) out += Win(it, pkg, type, size) }; title = null; pkg = "?"; type = "?"; size = "?"; visible = false }
         for (raw in lines) {
             val l = raw.trim()
             WINDOW.find(l)?.let { flush(); title = it.groupValues[1]; return@let }
             if (title == null) continue
-            if (l.contains("package=com.android.systemui")) sysui = true
+            PKG.find(l)?.let { pkg = it.groupValues[1] }
             TYPE.find(l)?.let { type = it.groupValues[1] }
             FRAME.find(l)?.let { m ->
                 val (x1, y1, x2, y2) = m.destructured.toList().map(String::toInt)

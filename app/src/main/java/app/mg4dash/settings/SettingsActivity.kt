@@ -259,8 +259,8 @@ class SettingsActivity : AppCompatActivity() {
         // the night row and today's times under it
         val auto = prefs.themeMode == 0
         listOf(theme.getChildAt(theme.childCount - 2), theme.getChildAt(theme.childCount - 1)).forEach { it.alpha = if (auto) 1f else 0.4f; it.isEnabled = auto }
-        dropdown(theme, getString(R.string.st_panel_outline), listOf(R.string.st_panel_fade, R.string.st_panel_full).map { getString(it) }, { if (prefs.panelFade) 0 else 1 }) {
-            if (prefs.panelFade != (it == 0)) { prefs.panelFade = it == 0; recreate() }
+        dropdown(theme, getString(R.string.st_panel_outline), listOf(R.string.st_panel_fade, R.string.st_panel_full, R.string.st_panel_none).map { getString(it) }, { prefs.panelOutline }) {
+            if (prefs.panelOutline != it) { prefs.panelOutline = it; recreate() }
         }
         // Background and button colour side by side
         val colors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -291,6 +291,13 @@ class SettingsActivity : AppCompatActivity() {
         // ── Car home screen and startup ──
         val valet = panel(sysL, getString(R.string.st_home))
         homeState = text(valet, "", R.color.text_sub)
+        // Another launcher's startup screen ties with ours before the unlock: ours is off, said here (#222)
+        if (!BuildConfig.MOCK || app.mg4dash.system.BootScreenGuard.demo != null) {
+            val others = app.mg4dash.system.BootScreenGuard.demo ?: app.mg4dash.system.BootScreenGuard.conflicting(this).map { p ->
+                try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() } catch (_: Exception) { p }
+            }
+            if (others.isNotEmpty()) text(valet, getString(R.string.st_boot_screen_conflict, others.joinToString()), R.color.accent_danger)
+        }
         explain(valet, R.string.st_home, getString(R.string.st_home_desc) + "\n\n" + getString(R.string.st_rescue_note))
         row(valet,
             button(getString(R.string.st_replace)) { confirmReplace() },

@@ -428,11 +428,11 @@ class SimpleHome(private val a: AppCompatActivity) {
     }
 
     private fun renderBattery(s: VehicleState) {
-        val pct = s.batteryPercent
+        val pct = app.mg4dash.system.TrueSocStore.shownPercent(s)
         battery.text = VehicleState.socLabel(s) ?: "— %"
         battery.setTextColor(kit.color(R.color.text_value))
         gauge.soc = pct?.toFloat() ?: 0f
-        gauge.tripStart = app.mg4dash.energy.EnergyMonitor.tripStartSoc.value?.toFloat()
+        gauge.tripStart = app.mg4dash.system.TrueSocStore.tripStart()
         gauge.charging = VehicleState.isCharging(s.chargeStatus)
         range.text = s.rangeKm?.let { app.mg4dash.system.Units.distText(a, it.toFloat()) } ?: "— ${app.mg4dash.system.Units.distUnit(a)}"
         val remain = s.chargeRemainMin

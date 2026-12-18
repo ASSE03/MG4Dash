@@ -27,7 +27,7 @@ object Profiles {
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
         "theme_mode", "theme_bg", "theme_accent", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
-        "fx_sound", "fx_volume", "power_va", "power_fx_on",
+        "fx_sound", "fx_volume", "power_va", "power_fx_on", "instant_cons",
         // Bar: at the bottom or vertical, side, wide, the Android Auto button's app
         "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot",
         // Shortcuts menu: its tiles and the brightness bar (the menu itself stays shared, for MG's fog button)
@@ -61,7 +61,7 @@ object Profiles {
     val SHARED = setOf(
         // The car
         "storage_clean_at", "clean_car_logs", "version", "paint", "roof", "wheel", "three_quarter", "rhd", "livery", "last_official",   // its look on the pages (CarLook, own file)
-        "stock_radio_off", "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower",
+        "stock_radio_off", "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower", "true_soc",
         "rhd_cached", "force_rhd", "popup_frame", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
         "cap_samples", "soh_drop", "soh_km", "soh_kwh", "last_soc", "ref_km", "ref_low", "ref_soc", "power_cons_source", "power_scale_kw",
         // The shortcuts menu itself (MG's fog button), its aids memory

@@ -894,6 +894,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 reserveConnections(strip, true); connFrame = strip
             }
         }
+        // A station logo on the right of the media card starts below the bar there (#230)
+        mediaStyle?.bar = if (connFrame?.fill == HomeSlots.Fill.Media && row.parent != null) row else null
         // The energy card's charge line follows the bar (#29)
         placeChargeOnBar(VehicleState.isPlugged(CarBridge.state.value.chargeStatus))
     }
@@ -1323,7 +1325,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private fun powerOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup {
         powerBuiltXpower = prefs.xpower
         val fx = app.mg4dash.ui.PowerFx
-        popup.toggle(getString(R.string.st_xpower), getString(R.string.st_xpower_desc), { prefs.xpower }) { prefs.xpower = it }
+        popup.toggle(getString(R.string.st_instant_cons), getString(R.string.st_instant_cons_desc), { prefs.instantCons }) { prefs.instantCons = it }
+            .toggle(getString(R.string.st_xpower), getString(R.string.st_xpower_desc), { prefs.xpower }) { prefs.xpower = it }
             .note(getString(R.string.st_power_fx_desc))
         listOf(fx.LIGHTNING to R.string.fx_lightning, fx.FLAMES to R.string.fx_flames, fx.HYPERSPACE to R.string.fx_hyperspace).forEach { (v, name) ->
             popup.check(getString(name), { v in prefs.powerFxSet }) { on ->
@@ -1538,13 +1541,14 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private var gaugeHeight = 0
 
     private fun renderEnergy(s: VehicleState, avg: Float?) {
-        val pct = s.batteryPercent
+        // The % shown (true SOC with its option on), the trip's start in the same scale
+        val shown = app.mg4dash.system.TrueSocStore.shown(s)
         val batteryText = VehicleState.socLabel(s) ?: "— %"
         b.batteryGauge.currentBubble = false   // the large % is just above
-        b.batteryGauge.soc = pct?.toFloat() ?: 0f
-        b.batteryGauge.tripStart = app.mg4dash.energy.EnergyMonitor.tripStartSoc.value?.toFloat()
+        b.batteryGauge.soc = shown ?: 0f
+        b.batteryGauge.tripStart = app.mg4dash.system.TrueSocStore.tripStart()
         b.batteryGauge.charging = VehicleState.isCharging(s.chargeStatus)
-        blinkPlug(s.batteryPercent)
+        blinkPlug(app.mg4dash.system.TrueSocStore.shownPercent(s))
         val rangeText = s.rangeKm?.let { app.mg4dash.system.Units.distText(this, it.toFloat()) } ?: "— ${app.mg4dash.system.Units.distUnit(this)}"
         // Power card (#29): units half the size of the numbers
         b.battery.put(if (cardPower) halfUnit(batteryText) else batteryText)
@@ -1629,7 +1633,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             val btnH = b.chargeAction.layoutParams.height
             rowV.visibility = View.GONE
             // The room under the bar kept: the trip start marker stays (#29, 23/11)
-            b.batteryGauge.tripStart = app.mg4dash.energy.EnergyMonitor.tripStartSoc.value?.toFloat()
+            b.batteryGauge.tripStart = app.mg4dash.system.TrueSocStore.tripStart()
             (b.batteryGauge.layoutParams as LinearLayout.LayoutParams).let { g -> if (gaugeHeight != 0 && g.height != gaugeHeight) { g.height = gaugeHeight; b.batteryGauge.layoutParams = g } }
             // Over the bar: an overlay in the place, above the icons
             val box = f!!.box
@@ -2474,6 +2478,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val left = statColumn(getString(R.string.sw_drawn), "—", 38f)
         powerValue = left.getChildAt(0) as TextView; powerLabel = left.getChildAt(1) as TextView
+        // A long label ("INSTANT CONSUMPTION", #224) smaller rather than cut
+        powerLabel?.let { it.layoutParams = LinearLayout.LayoutParams(-1, -2); app.mg4dash.ui.FitText.apply(it, 18f, 14f) }
         val right = statColumn(getString(R.string.sw_trip_avg), "—", 38f)
         powerAvg = right.getChildAt(0) as TextView
         row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -2687,17 +2693,20 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private fun carImpliedCons(): Float? {
         val s = CarBridge.state.value
         val km = s.rangeKm?.takeIf { it > 5 } ?: return null
-        val left = energyLeft(s) ?: return null
+        // The car's range counts on the car's %
+        val left = energyLeft(s, shown = false) ?: return null
         return left / km * 100f
     }
 
     private var sohAt = 0L
     private var sohPercent: Float? = null
 
-    /** Energy left (kWh): charge level × estimated health × new usable capacity, as on the Vehicle page. */
-    private fun energyLeft(s: VehicleState): Float? {
-        val soc = s.socPrecise?.takeIf { v -> s.batteryPercent == null || kotlin.math.abs(v - s.batteryPercent) < 1.5f }
-            ?: s.batteryPercent?.toFloat() ?: return null
+    /**
+     * Energy left (kWh): charge level × estimated health × new usable capacity, as on the Vehicle page. The level
+     * [shown] (the true SOC with its option on) for MG4Dash's own range, the car's for what the car's range assumes.
+     */
+    private fun energyLeft(s: VehicleState, shown: Boolean = true): Float? {
+        val soc = (if (shown) app.mg4dash.system.TrueSocStore.shown(s) else app.mg4dash.system.TrueSocStore.car(s)) ?: return null
         val now = android.os.SystemClock.uptimeMillis()
         if (sohAt == 0L || now - sohAt > 60_000L) { sohAt = now; sohPercent = app.mg4dash.energy.BatteryCapacity.health(this)?.percent }
         return soc / 100f * (sohPercent ?: 100f) / 100f * app.mg4dash.energy.BatteryCapacity.nominal(this)
@@ -2797,6 +2806,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private var maxChargeAmps: Float? = null
     private var wasCharging = false
 
+    /** The instant consumption's last seconds (#224). */
+    private val instantCons = app.mg4dash.energy.InstantCons()
+
     /** Battery power (voltage × current): positive = drawn, negative = recovered. */
     private suspend fun updatePower() {
         if (simpleMode) return
@@ -2827,9 +2839,14 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             if (!isShown(Card.POWER)) return
         }
         val regen = kw != null && kw < -0.05f && !plugged
-        powerValue?.put(kw?.let { String.format(Locale.getDefault(), "%.1f kW", kotlin.math.abs(it)) } ?.let { if (cardPower) scaleUnit(it) else it } ?: "—")
+        // Instant consumption instead of the power, when chosen (#224): above 10 km/h only, the power below
+        val cons = if (!prefs.instantCons || plugged) { instantCons.clear(); null }
+            else instantCons.add(android.os.SystemClock.elapsedRealtime(), kw, app.mg4dash.energy.InstantCons.speedNow())
+        val shown = cons?.let { app.mg4dash.energy.InstantCons.text(it, app.mg4dash.system.Units.miles(this)) }
+            ?: kw?.let { String.format(Locale.getDefault(), "%.1f kW", kotlin.math.abs(it)) }
+        powerValue?.put(shown?.let { if (cardPower) scaleUnit(it) else it } ?: "—")
         powerValue?.setTextColor(color(if (regen) R.color.accent_energy else R.color.text_value))
-        powerLabel?.put(getString(when { plugged -> R.string.sw_charging; regen -> R.string.sw_recovering; else -> R.string.sw_drawn }))
+        powerLabel?.put(getString(when { plugged -> R.string.sw_charging; cons != null -> R.string.sw_instant; regen -> R.string.sw_recovering; else -> R.string.sw_drawn }))
         powerBar?.kw = if (plugged) 0f else kw ?: 0f
         val bar = powerBar; val under = powerExtra
         if (bar != null && under != null) powerFx?.let { fx ->

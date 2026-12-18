@@ -113,7 +113,10 @@ object BatteryCapacity {
     @Synchronized
     fun flush(context: Context) {
         if (!loaded) return
-        app.mg4dash.system.DataFiles.live(context).edit().putFloat("soh_kwh", accKwh).putFloat("soh_drop", accDrop).putFloat("soh_km", accKm).apply()
+        val e = app.mg4dash.system.DataFiles.live(context).edit().putFloat("soh_kwh", accKwh).putFloat("soh_drop", accDrop).putFloat("soh_km", accKm)
+        // True SOC's bands in the same write (no write of their own); whatever happens there, the health sums are kept
+        try { app.mg4dash.system.TrueSocStore.save(context, e) } catch (t: Throwable) { Log.w(TAG, "true soc not saved: $t") }
+        e.apply()
     }
 
     /** Start a new health estimate with the same model and reference capacity. */

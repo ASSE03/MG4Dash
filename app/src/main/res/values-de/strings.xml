@@ -469,6 +469,7 @@
     <string name="sw_power">LEISTUNG LIVE</string>
     <string name="sw_drawn">VERBRAUCH</string>
     <string name="sw_recovering">ZURÜCKGEWONNEN</string>
+    <string name="sw_instant">MOMENTANVERBRAUCH</string>
     <string name="sw_charging">LADEN</string>
     <string name="sw_trip_avg">FAHRT-SCHNITT</string>
     <string name="sw_phone">TELEFON</string>
@@ -845,6 +846,8 @@
     <string name="projection_no_phone">Kein Telefon für Android Auto oder CarPlay verbunden</string>
     <string name="st_power_va">Spannung und Strom unter der Leistungsleiste</string>
     <string name="st_power_va_desc">Aktuell, Minimum und Maximum der Fahrt. Aus: Leistung und Durchschnittsverbrauch größer.</string>
+    <string name="st_instant_cons">Momentanverbrauch statt Leistung</string>
+    <string name="st_instant_cons_desc">Über 10 km/h der aktuelle Verbrauch, über 3 s gemittelt, negativ bei Rekuperation. Darunter die Leistung.</string>
     <string name="en_clear_curve">Kurve löschen</string>
     <string name="en_clear_confirm">Kurve „%1$s“ und ihre Summen (kWh, km) löschen?</string>
     <string name="st_cc_stopped">Verbrauchskurve: auch im Stand</string>
@@ -1980,4 +1983,23 @@
     <string name="sc_cut_phone">Anrufe und Musik vom Telefon werden getrennt.</string>
     <string name="sc_cut_projection">Android Auto oder CarPlay wird getrennt.</string>
     <string name="sc_radio_refused">Android hat die Änderung abgelehnt.</string>
+    <string name="tsoc_option">True SOC (Test)</string>
+    <string name="tsoc_option_desc" formatted="false">Der Batterie-% als Anteil der wirklich verbleibenden Energie, beim Fahren gelernt. Aus: der % des Autos. Lade- und V2L-Grenze bleiben in % des Autos.</string>
+    <string name="tsoc_details">Details</string>
+    <string name="tsoc_axis_car" formatted="false">% Auto</string>
+    <string name="tsoc_axis_true">True SOC</string>
+    <string name="tsoc_now">Jetzt: %1$s Auto → %2$s echt</string>
+    <string name="tsoc_col_band" formatted="false">% Auto</string>
+    <string name="tsoc_col_kwh" formatted="false">kWh pro %</string>
+    <string name="tsoc_col_drop">Gemessener Abfall</string>
+    <string name="tsoc_col_source">Quelle</string>
+    <string name="tsoc_src_measured">gemessen</string>
+    <string name="tsoc_src_voltage">Spannung</string>
+    <string name="tsoc_src_mix">Mischung</string>
+    <string name="tsoc_capacity">Verwendete Kapazität: %1$s kWh</string>
+    <string name="tsoc_updated">Letzte Aktualisierung: %1$s</string>
+    <string name="tsoc_never">Noch nichts gemessen: die Tabelle stammt aus der Spannung</string>
+    <string name="tsoc_reset">Tabelle zurücksetzen</string>
+    <string name="tsoc_reset_confirm" formatted="false">Die Tabelle wird beim Fahren neu gelernt. Der % des Autos ändert sich nicht.</string>
+    <string name="tsoc_car_suffix" formatted="false">(% Auto)</string>
 </resources>

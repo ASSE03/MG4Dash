@@ -132,8 +132,8 @@ object Themes {
     /** Tests: the car ready or not; null = the real state. */
     @Volatile internal var readyForTest: Boolean? = null
 
-    /** Tests: the stabilised state forgotten (a new start). */
-    internal fun resetNight() { stableNight = null; pendingSince = 0L }
+    /** Tests: the stabilised state forgotten (a new start), and the menus another test left open: they held the theme change back. */
+    internal fun resetNight() { stableNight = null; pendingSince = 0L; popups.clear() }
     @Volatile private var stableNight: Boolean? = null
     @Volatile private var pendingSince = 0L
 
@@ -307,6 +307,7 @@ object Themes {
 
     fun recreateSmooth(activity: Activity) {
         // Always the smooth transition (24/11: its setting is gone)
+        recreateForTest?.let { it(activity); return }
         if (recreating) return
         recreating = true
         val v = activity.window.decorView
@@ -323,6 +324,10 @@ object Themes {
     }
 
     @Volatile private var recreating = false
+    /** A screen is already being built again. */
+    internal val changing: Boolean get() = recreating
+    /** Tests: called instead of building the screen again (no copy of the pixels there). */
+    @Volatile internal var recreateForTest: ((Activity) -> Unit)? = null
 
     /** Old image window placed, then recreation once it is drawn. */
     private fun overlayThenRecreate(activity: Activity, shot: android.graphics.Bitmap) {
@@ -425,6 +430,7 @@ object Themes {
         // Every change of look comes here: the climate pop-up's panel, made ahead, follows at once
         PopupLeds.themeChanged()
         VolumeBar.themeChanged()
+        LyricsOverlay.themeChanged()
     }
 
     /** The theme's colours for MG4Dash Rescue's update screen (#132), which cannot read MG4Dash's resources meanwhile. */

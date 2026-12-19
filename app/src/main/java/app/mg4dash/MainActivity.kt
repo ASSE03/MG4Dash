@@ -95,6 +95,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 CarBridge.state.collect { if (CarBridge.heatingKey(this@MainActivity) != builtHeating) recreate() }
             }
         }
+        followTheme()
         if (prefs.homeStyle == 1) {
             // Simple home: same HOME activity, other content
             simpleMode = true
@@ -794,6 +795,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             letterSpacing = b.chipAc.letterSpacing
             setOnClickListener { startActivity(Intent(this@MainActivity, ClimateActivity::class.java)) }
             powerRow.addView(this, LinearLayout.LayoutParams(b.chipAc.layoutParams as LinearLayout.LayoutParams))
+            val side = (10 * resources.displayMetrics.density).toInt(); setPadding(side, 0, side, 0)   // a long word never touches the edges
             climatePlus = this; Soft.button(this)
         }
         plus.visibility = if (quarter) View.VISIBLE else View.GONE
@@ -1055,6 +1057,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         if (!BuildConfig.MOCK) app.mg4dash.ui.CallBanner.attach(this)
         if (closedForMaintenance) { super.onResume(); return }
         super.onResume()
+        app.mg4dash.system.StartPage.homeShown(this)
         app.mg4dash.system.Profiles.onSwitch(onProfileSwitch)
         CarBridge.setForeground(true)
         // The speed camera alerter, on every home style: this profile's switch (its card no longer decides)
@@ -2129,6 +2132,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        app.mg4dash.system.StartPage.homeTouched()
         if (panelOver() || app.mg4dash.ui.ShortcutsPanel.covers(this)) {
             // The card gestures under it end there
             if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) { pressFrame = null; handler.removeCallbacks(longPressed); restFrame = null }
@@ -2866,6 +2870,31 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
 
     // ── Watching the data sources ────────────────────────────────────────────
 
+    /** The look changed (day / night, a profile): this screen built again, unless a window is open over it. True if so. */
+    private fun followLook(): Boolean {
+        if (isFinishing || app.mg4dash.ui.Themes.signature(this) == themeSig || app.mg4dash.ui.Themes.changing || app.mg4dash.ui.Themes.popupOpen(this)) return false
+        // A panel drawn in home's own window (climate hold, an alert, the tutorial, the shortcuts menu) would go with it
+        if (panelOver() || app.mg4dash.ui.ShortcutsPanel.covers(this)) return false
+        app.mg4dash.ui.Themes.publish(this)
+        // A profile switch goes straight to the new layout; a theme change (day / night) keeps its fade
+        if (app.mg4dash.system.Profiles.generation(this) != builtGeneration) recreate() else app.mg4dash.ui.Themes.recreateSmooth(this)
+        return true
+    }
+
+    /** Day / night followed while home is in sight, whichever home it is (Standard or Simple). */
+    private fun followTheme() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Startup (#64): home is built with the last known theme; as soon as the car answers, the lights state is
+                // read and the theme changed at once, without waiting for the 5 s loop. Never at once: coming back to home
+                // is onResume's, and each request builds the screen again
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                do delay(100) while (!app.mg4dash.car.CarProps.ready && android.os.SystemClock.elapsedRealtime() - t0 < 15_000)
+                while (!isFinishing && !followLook()) delay(5_000)
+            }
+        }
+    }
+
     private fun observe() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -2892,26 +2921,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 // DiAuto guidance: banner on the map (not on the shortcuts)
                 launch { app.mg4dash.map.NavRepo.nav.collect { n -> navBanner?.show(app.mg4dash.ui.NavBanner.shown(n, isShown(Card.MAP), prefs.mapGuidance)) } }
                 launch { while (true) { updatePower(); delay(1_000) } }
-                // Startup (#64): home is built with the last known theme; as soon as the car
-                // answers, the lights state is read and the theme changed at once, without waiting for the 5 s loop
-                launch {
-                    val t0 = android.os.SystemClock.elapsedRealtime()
-                    while (!app.mg4dash.car.CarProps.ready && android.os.SystemClock.elapsedRealtime() - t0 < 15_000) delay(100)
-                    if (!isFinishing && app.mg4dash.ui.Themes.signature(this@MainActivity) != themeSig && !app.mg4dash.ui.Themes.popupOpen(this@MainActivity)) {
-                        app.mg4dash.system.Log.i("Theme", "lights read at start: theme changed right away")
-                        app.mg4dash.ui.Themes.publish(this@MainActivity); app.mg4dash.ui.Themes.recreateSmooth(this@MainActivity)
-                    }
-                }
                 launch {
                     while (true) {
                         if (isFinishing) return@launch
-                        if (app.mg4dash.ui.Themes.signature(this@MainActivity) != themeSig && !app.mg4dash.ui.Themes.popupOpen(this@MainActivity)) {
-                            app.mg4dash.ui.Themes.publish(this@MainActivity)
-                            // A profile switch goes straight to the new layout; a theme change (day / night) keeps its fade
-                            if (app.mg4dash.system.Profiles.generation(this@MainActivity) != builtGeneration) recreate()
-                            else app.mg4dash.ui.Themes.recreateSmooth(this@MainActivity)
-                            return@launch
-                        }
                         refreshCards()
                         val recircNow = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             app.mg4dash.car.CarProps.readAny(354419976).let { v -> when (v) { "true", "1" -> true; "false", "0" -> false; else -> null } }

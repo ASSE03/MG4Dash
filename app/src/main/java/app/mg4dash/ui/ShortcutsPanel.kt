@@ -163,7 +163,8 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
                     // From the top band of the screen (taller than the strip's): a slide down there is the menu's, the
                     // widgets' swipes start below. In full screen the strip (above this window) takes its own 12 px
                     candidate = (open == null && e.y <= SCREEN_EDGE_PX && e.pointerCount == 1 && enabled(activity)) ||
-                        (open != null && !open.editMode && open.dialogShown.not() && open.inSheet(e.rawX, e.rawY))
+                        (open != null && !open.editMode && open.dialogShown.not() && open.inSheet(e.rawX, e.rawY) &&
+                            !open.scrollsAt(e.rawX, e.rawY))
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> if (dragging == null) candidate = false
                 MotionEvent.ACTION_MOVE -> {
@@ -232,6 +233,21 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
         private val shade = View(ctx).apply { setBackgroundColor(0x73000000); alpha = 0f }
         private val sheet = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; isClickable = true }
         private val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        /**
+         * The tiles scroll when they do not all fit the screen (choosing them, on a car that has most of them). When they
+         * do fit, the touches between the tiles stay the panel's (long press: choose the tiles).
+         */
+        private val scroll = object : android.widget.ScrollView(ctx) {
+            private var from = 0f
+            /** At the end of the tiles, going up: left to the menu, which a slide up closes. */
+            private fun past(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) from = e.rawY
+                return !editing && e.actionMasked == MotionEvent.ACTION_MOVE && e.rawY < from && !canScrollVertically(1)
+            }
+            override fun onInterceptTouchEvent(e: MotionEvent) = !past(e) && super.onInterceptTouchEvent(e)
+            @android.annotation.SuppressLint("ClickableViewAccessibility")
+            override fun onTouchEvent(e: MotionEvent) = (canScrollVertically(1) || canScrollVertically(-1)) && (past(e) || super.onTouchEvent(e))
+        }.apply { isScrollbarFadingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(grid, FrameLayout.LayoutParams(-1, -2)) }
         private val headTitle = TextView(ctx)
         private val headRight = TextView(ctx)
         /** Title row: only while editing (its title and Done); the menu itself has none, to stay short (17/11). */
@@ -272,7 +288,8 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
             head.addView(headRight, LinearLayout.LayoutParams(-2, kit.dp(52)))
             sheet.addView(head, LinearLayout.LayoutParams(-1, kit.dp(52)).apply { bottomMargin = kit.dp(10); leftMargin = kit.dp(6) })
             headRow = head
-            sheet.addView(grid, LinearLayout.LayoutParams(-1, -2))
+            // As tall as its tiles, or what the screen leaves under the title and above the handle
+            sheet.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
             // Handle: the panel can be slid back up
             val handle = View(ctx).apply {
                 background = GradientDrawable().apply { setColor(c(R.color.text_disabled)); cornerRadius = kit.dp(4).toFloat() }
@@ -302,6 +319,12 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
         fun inSheet(x: Float, y: Float): Boolean {
             val at = IntArray(2).also { sheet.getLocationOnScreen(it) }
             return x >= at[0] && x <= at[0] + sheet.width && y >= at[1] && y <= at[1] + sheet.height
+        }
+
+        /** Tiles are left below at ([x], [y]): a slide up there scrolls to them before it closes the menu. */
+        fun scrollsAt(x: Float, y: Float): Boolean {
+            val at = IntArray(2).also { scroll.getLocationOnScreen(it) }
+            return scroll.canScrollVertically(1) && y >= at[1] && y <= at[1] + scroll.height && x >= at[0] && x <= at[0] + scroll.width
         }
 
         fun setProgress(p: Float) {
@@ -474,7 +497,7 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
 
         private fun edit(on: Boolean) {
             if (editing == on) return
-            editing = on; Log.i(TAG, "edit mode $on"); render()
+            editing = on; Log.i(TAG, "edit mode $on"); render(); scroll.scrollTo(0, 0)
         }
 
         private fun touched(tile: Tile) {
@@ -1303,7 +1326,7 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
             override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
                 val p = panel ?: return false
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; dragging = false; candidate = !p.editMode && !p.dialogShown && p.inSheet(e.rawX, e.rawY) }
+                    MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; dragging = false; candidate = !p.editMode && !p.dialogShown && p.inSheet(e.rawX, e.rawY) && !p.scrollsAt(e.rawX, e.rawY) }
                     MotionEvent.ACTION_MOVE -> if (candidate) {
                         val dy = e.rawY - downY; val dx = e.rawX - downX
                         if (dy < -slop * 2 && -dy > Math.abs(dx) * 1.5f) { dragging = true; started = p.progress; downY = e.rawY; return true }

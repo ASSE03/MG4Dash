@@ -7,6 +7,7 @@ import android.os.SystemClock
 import app.mg4dash.car.CarProps
 import app.mg4dash.R
 import app.mg4dash.car.CarBridge
+import app.mg4dash.car.CruiseMode
 import app.mg4dash.car.DriveSettings
 import app.mg4dash.car.VehicleState
 import app.mg4dash.ui.Toasts
@@ -24,6 +25,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
     REGEN(ProfileCategory.DRIVING, R.string.dv_regen, 0, 1, 2, 3, 6),
     STEERING(ProfileCategory.DRIVING, R.string.vh_steering, 0, 1, 2),
     PEDAL(ProfileCategory.DRIVING, R.string.vh_brake, 0, 1, 2),
+    CRUISE(ProfileCategory.AIDS, R.string.vh_cruise, *CruiseMode.CHOICES),
     LANE(ProfileCategory.AIDS, R.string.vh_lane, *DriveSettings.LANE_MODES),
     LANE_SENSITIVITY(DriveSettings.Assist.LANE_SENSITIVITY, R.string.pf_lane_sensitivity),
     LANE_SOUND(DriveSettings.Assist.LANE_SOUND, R.string.pf_lane_sound),
@@ -59,7 +61,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
     }
 
     // A lane warning the car reports as unknown (#209) is offered: the profile writes it as the stock settings app does
-    fun availableIn(s: VehicleState) = supported() && (assist?.isLaneWarning != true || assist in s.assist || assist in s.assistUnknown)
+    fun availableIn(s: VehicleState) = supported() && (this != CRUISE || s.cruiseMode != null) && (assist?.isLaneWarning != true || assist in s.assist || assist in s.assistUnknown)
 
     fun options(): List<Int> = if (this == TEMPERATURE) (0 until CarBridge.tempSlots).map {
         (CarBridge.tempForSlot(it, CarBridge.tempSlots) * 2).roundToInt()
@@ -76,6 +78,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
         MODE -> VehicleState.driveModeLabel(v)
         REGEN -> if (v == 5) c.getString(R.string.st_off) else VehicleState.regenLabel(v, null)
         STEERING, PEDAL -> c.getString(listOf(R.string.cf_comfort, R.string.dm_normal, R.string.dm_sport)[v])
+        CRUISE -> CruiseMode.label(v)
         LANE -> VehicleState.lasLabel(v)
         FCW -> c.getString(listOf(R.string.st_off, R.string.alert, R.string.aeb_alert_brake)[v])
         LANE_SENSITIVITY, FCW_SENSITIVITY, DROWSINESS_SENSITIVITY ->
@@ -98,6 +101,8 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
             ECONOMY -> s.enduranceMode?.takeIf { DriveSettings.enduranceSettable }
             STEERING -> DriveSettings.customIndex(DriveSettings.Custom.STEERING, s.steeringMode)
             PEDAL -> DriveSettings.customIndex(DriveSettings.Custom.PEDAL, s.brakePedalMode)
+            // With SWI133's limiter on, neither ACC nor ICA is: a profile set to off leaves the limiter alone
+            CRUISE -> s.cruiseMode?.let { if (it == CruiseMode.LIMITER) CruiseMode.OFF else it }
             LANE -> s.lasMode
             FCW -> when (s.fcwState) { 1 -> 0; 2 -> s.fcwBrakeMode?.takeIf { it in 1..2 }; else -> null }
             SIGNS -> s.tsr
@@ -166,6 +171,7 @@ enum class PresetField(val category: ProfileCategory, val title: Int, val assist
             REGEN -> if (v == DriveSettings.REGEN_ONE_PEDAL) CarBridge.setOnePedal() else CarBridge.setRegenLevel(v)
             STEERING -> CarBridge.setSteering(v)
             PEDAL -> CarBridge.setBrakePedal(v)
+            CRUISE -> CarBridge.setCruiseMode(v)
             LANE -> CarBridge.setLaneMode(v)
             FCW -> CarBridge.setFcw(v)
             SIGNS -> CarBridge.setTsr(v == 1)
@@ -202,6 +208,10 @@ object ProfileVehicle {
     private var pending: Runnable? = null
     private var commands: kotlinx.coroutines.CompletableJob? = null
     @Volatile private var activation = 0L
+    /** Aids the driver switched (a star, the menu, a page) since the activation given: the profile no longer sends its own. */
+    private val driverChose = java.util.concurrent.ConcurrentHashMap<PresetField, Long>()
+    internal fun chosenByDriver(f: PresetField) { driverChose[f] = activation }
+    internal fun isDriversChoice(f: PresetField): Boolean = driverChose[f] == activation
     /** Tests: sees every write in order; false keeps it from the car (a refusal). */
     @androidx.annotation.VisibleForTesting internal var sendHook: ((PresetField, Int) -> Boolean)? = null
     /** READY now (tests replace it). */
@@ -298,16 +308,16 @@ object ProfileVehicle {
     // ── Towing mode (#214) ──
 
     /**
-     * The aids towing mode itself writes (stock VehicleSettingService.openOrCloseTowingMode: the lane keeping mode and
-     * the collision warning, put back to 5 or 3 and 2 when it ends): a profile does not write them while it is on.
+     * The aids towing mode itself writes (stock VehicleSettingService.openOrCloseTowingMode: the cruise control, the lane
+     * keeping mode and the collision warning, put back to 1, to 5 or 3 and to 2 when it ends): a profile does not write them while it is on.
      */
-    internal val TOWING_CUT = setOf(PresetField.LANE, PresetField.FCW)
+    internal val TOWING_CUT = setOf(PresetField.CRUISE, PresetField.LANE, PresetField.FCW)
 
     /**
      * Held with them: their settings, judged on them ([appliesWith]: lane sensitivity, sound and vibration with a lane
      * mode on, FCW sensitivity with the warning on), sent right after them. Every other aid applies as usual.
      */
-    internal val TOWING_HELD = listOf(PresetField.LANE, PresetField.LANE_SENSITIVITY, PresetField.LANE_SOUND, PresetField.LANE_VIBRATION,
+    internal val TOWING_HELD = listOf(PresetField.CRUISE, PresetField.LANE, PresetField.LANE_SENSITIVITY, PresetField.LANE_SOUND, PresetField.LANE_VIBRATION,
         PresetField.FCW, PresetField.FCW_SENSITIVITY)
 
     /** Whether [f] is written now: [towing] on, or not read yet (null, the car link starting), holds [TOWING_HELD]. */
@@ -335,13 +345,23 @@ object ProfileVehicle {
      * Sends the profile [id]'s held aids, in order (lane mode, its settings, then the warning and its sensitivity),
      * each only if it applies with the profile's own values, while [still] holds (profile current, no valet mode).
      */
-    internal fun sendTowingAids(c: Context, id: String, still: () -> Boolean) {
+    internal fun sendTowingAids(c: Context, id: String, keepDrivers: Boolean = false, still: () -> Boolean) {
         val v = towingAids(c, id)
-        val s = CarBridge.state.value
-        for (f in TOWING_HELD) {
+        var s = CarBridge.state.value
+        // The cruise mode not told yet (a start): after the others, once the car gives it
+        val late = PresetField.CRUISE.takeIf { it in v && it.read(s) == null }
+        for (f in TOWING_HELD.filter { it != late } + listOfNotNull(late)) {
             val x = v[f] ?: continue
+            if (f == late) {
+                var waited = 0L
+                while (f.read(CarBridge.state.value) == null && waited < CRUISE_WAIT_MS && still()) { Thread.sleep(CRUISE_STEP_MS); waited += CRUISE_STEP_MS }
+                s = CarBridge.state.value
+                if (f.read(s) == null) { Log.i("Profiles", "CRUISE: not given by the car, not sent"); continue }
+            }
             if (!still()) { Log.i("Profiles", "towing aids: profile $id no longer current, stopped"); return }
             if (!appliesWith(c, f, v, s)) continue
+            // Switched by the driver while towing mode was awaited: theirs
+            if (keepDrivers && isDriversChoice(f)) continue
             Log.i("Profiles", "towing mode off: ${f.name} $x sent")
             if (sendHook?.invoke(f, x) == false) continue
             f.send(x)
@@ -351,6 +371,9 @@ object ProfileVehicle {
 
     /** Waits for the settings that follow a lane mode or warning just written. */
     internal var TOWING_GAP_MS = 500L
+    /** A cruise mode not told yet is waited for this long: the driving settings are read every 15 s at the slowest. */
+    internal var CRUISE_WAIT_MS = 20_000L
+    private const val CRUISE_STEP_MS = 250L
     internal const val TOWING_SETTLE_MS = 2_000L
     private const val TOWING_WAIT_MS = 120_000L
 
@@ -367,7 +390,7 @@ object ProfileVehicle {
         val id = Profiles.current(c).id
         val still = stillFor(c, id, activation)
         Thread {
-            try { Thread.sleep(TOWING_SETTLE_MS); sendTowingAids(c, id, still) } catch (e: Exception) { Log.w("Profiles", "after towing: ${e.message}") }
+            try { Thread.sleep(TOWING_SETTLE_MS); sendTowingAids(c, id, still = still) } catch (e: Exception) { Log.w("Profiles", "after towing: ${e.message}") }
         }.start()
     }
 
@@ -380,7 +403,7 @@ object ProfileVehicle {
         val still = stillFor(c, id, epoch)
         Thread {
             try {
-                if (awaitTowing(::towingNow, still, TOWING_WAIT_MS, TOWING_STEP_MS) { Thread.sleep(it) }) sendTowingAids(c, id, still)
+                if (awaitTowing(::towingNow, still, TOWING_WAIT_MS, TOWING_STEP_MS) { Thread.sleep(it) }) sendTowingAids(c, id, keepDrivers = true, still = still)
             } catch (e: Exception) { Log.w("Profiles", "towing wait: ${e.message}") }
         }.start()
     }
@@ -462,6 +485,7 @@ object ProfileVehicle {
         fun write(f: PresetField): Boolean {
             val s = state()
             val v = targets.getValue(f)
+            if (isDriversChoice(f)) return true
             if (gateUnknown(f, targets, s)) return false
             if (!appliesWith(c, f, targets, s)) return true
             // #209: "unknown" on the car (not unreadable), lane keeping on: written as the stock settings app does
@@ -475,8 +499,8 @@ object ProfileVehicle {
             // (MG4Control), so the beep is always written after them, whatever it read before
             val afterSigns = f == PresetField.OVERSPEED_SOUND && PresetField.SIGNS in sentAt && targets[PresetField.SIGNS] == 1
             if (actual == v && !afterSigns) return true
-            // An unreadable aid is never sent blind (#209)
-            if (actual == null && f.assist != null) return false
+            // An unreadable aid is never sent blind (#209), nor the cruise mode on a car that does not give it
+            if (actual == null && (f.assist != null || f == PresetField.CRUISE)) return false
             // Not read yet (an aid asleep at wake-up): wait a little for it; a toggle never goes blind
             if (actual == null && (f in toggles || SystemClock.uptimeMillis() - started < WAIT_KNOWN_MS)) return false
             // One-pedal (29/11): strong regeneration first, so that if the car refuses one-pedal (battery too
@@ -536,6 +560,7 @@ object ProfileVehicle {
                     val now = SystemClock.uptimeMillis()
                     for (f in late.toList()) {
                         val v = targets.getValue(f)
+                        if (isDriversChoice(f)) { late.remove(f); continue }
                         if (gateUnknown(f, targets, s)) continue
                         if (!appliesWith(c, f, targets, s)) { late.remove(f); continue }
                         if (carUnknown(f, s)) {
@@ -577,6 +602,8 @@ object ProfileVehicle {
                     }
                     if (late.isEmpty() && blind.isEmpty()) { pending = null; lateJob.complete(); return }
                     if (now > until) {
+                        // A car without it never tells it: nothing to send again at each READY
+                        if (late.remove(PresetField.CRUISE)) Log.i("Profiles", "CRUISE: not given by this car, left alone")
                         if (late.isNotEmpty())
                             Log.i("Profiles", "profile $id: ${late.joinToString { it.name }} not told by the car in ${LATE_MS / 1000} s, sent again at the next READY")
                         endBlind(); if (late.isNotEmpty()) resendAtReady = id
@@ -595,7 +622,7 @@ object ProfileVehicle {
             if (!current()) return
             val s = state()
             val refused = targets.keys.filter { f ->
-                f !in blind && !unchecked(f, targets[f]) && appliesWith(c, f, targets, s) && f.read(s).let { it != null && it != targets[f] }
+                f !in blind && !isDriversChoice(f) && !unchecked(f, targets[f]) && appliesWith(c, f, targets, s) && f.read(s).let { it != null && it != targets[f] }
             }
             val ms = SystemClock.uptimeMillis() - started
             if (refused.isNotEmpty() && readyAtStart && readyNow() == false) {
@@ -623,7 +650,7 @@ object ProfileVehicle {
             var retried = false
             for ((f, at) in sentAt.entries.toList()) {
                 val v = targets.getValue(f)
-                if (!appliesWith(c, f, targets, s)) continue
+                if (!appliesWith(c, f, targets, s) || isDriversChoice(f)) continue
                 // One-pedal never sent again; strong regeneration once more if the car is on neither
                 if (f == PresetField.REGEN && v == app.mg4dash.car.DriveSettings.REGEN_ONE_PEDAL) {
                     val regen = s.regenLevel
@@ -660,7 +687,7 @@ object ProfileVehicle {
                 val written = write(next)
                 if (written || now - started > WAIT_KNOWN_MS) {
                     queue.remove(next)
-                    if (!written && next.assist != null) {
+                    if (!written && (next.assist != null || next == PresetField.CRUISE)) {
                         late += next
                         Log.i("Profiles", "${next.name}: not told by the car yet, waiting for it")
                     }

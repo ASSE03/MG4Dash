@@ -337,7 +337,7 @@ Settings › **Car** › *Steering wheel stars* › *MG4Dash joystick and climat
 
 ### Volume bar
 
-The bar at the top when the volume changes is MG4Dash's own: half as high as the car's, with its theme and colours; a finger slides it. The car's bar is kept shut meanwhile, and the car's quick panel at the top no longer opens either. Only with MG4Dash as the home screen and where it was tried (SystemUI 1.0.0.222, as on SWI69 R45); elsewhere the car's bar stays. Settings › **Car** › *Steering wheel stars* › *MG4Dash volume bar* (on by default) turns it off and gives both back.
+The bar at the top when the volume changes is MG4Dash's own: half as high as the car's, with its theme and colours; a finger slides it. The car's bar is emptied meanwhile by an overlay of SystemUI. Only with MG4Dash as the home screen, and on the SystemUI versions whose bar is known (SWI69 R45, SWI132 R43, SWI173, SWI86 R14, SWI131 R27, SWI165, SWI68 R46 and R73, SWI133 R42); elsewhere the car's bar stays, and the compatibility report gives what is needed to add it. Turning it on or off can make the car's bars blink for a second. Settings › **Car** › *Steering wheel stars* › *MG4Dash volume bar* (on by default).
 
 ### Keep climate on
 
@@ -508,7 +508,7 @@ Choose one of up to five profiles at the top of **Settings** or from the *Profil
 - **Dashboard** includes the layout, widgets, shortcuts, appearance (background pictures included), media and radar preferences. Leave it off to keep the dashboard already on screen.
 - Dash applies **Driving aids** first, then **Driving**, **Dashboard** and **Comfort**. *Keep current* leaves an individual setting alone. *Read from the car…* copies selected readings into the editor. **Reapply profile** restores the saved values.
 - **Copy from…** copies selected categories and keeps the destination’s switches. **Duplicate profile** copies the categories and their switches. You can then associate the new profile with its own phone.
-- In **Settings › Car › Steering wheel stars**, assign a short, long or double press on **★ left** or **☆ right** to a profile, a Dash page, *Toggle Android Auto*, opening, closing or stopping all the windows, the heated seats or wheel (equipped cars), a Home Assistant action if you’ve configured Home Assistant, or on SWI69 the [climate pop-up](#climate-pop-up-on-the-steering-wheel-swi69) (short press only).
+- In **Settings › Car › Steering wheel stars**, assign a short, long or double press on **★ left** or **☆ right** to a profile, a Dash page, *Toggle Android Auto*, opening, closing or stopping all the windows, the heated seats or wheel (equipped cars), ACC / TJA in turn, the next lane keeping mode, a Home Assistant action if you’ve configured Home Assistant, or on SWI69 the [climate pop-up](#climate-pop-up-on-the-steering-wheel-swi69) (short press only).
 
 ![Profile window](docs/screenshots/profile_window.png)
 
@@ -801,11 +801,11 @@ Release builds are shrunk, optimised and renamed with R8; what is looked up by n
   - `settings/`: the Settings page, profiles, Home Assistant window, compatibility report
   - `ui/`: home screen pieces, windows (`Windows`, `Rows`, `OptionsPopup`), themes
   - `system/`: firmware detection, updates, Rescue link, backup, maintenance mode
-- `app/src/car/`: car manifest (`sharedUserId=android.uid.system`) and the embedded `rescue.apk`, `web.apk`, `overlay_nofog.apk`, `overlay_hvacpopup.apk`
+- `app/src/car/`: car manifest (`sharedUserId=android.uid.system`) and the embedded `rescue.apk`, `web.apk`, `overlay_nofog.apk`, `overlay_hvacpopup.apk`, `overlay_volume_*.apk`
 - `app/src/emulator/`: build without the system uid, with simulated data
 - `rescue/`: MG4Dash Rescue, the safety net
 - `web/`: MG4Dash Web, which shows the web app card's page on the car
-- `overlay/`: the SystemUI overlays that hide MG's fog light button and restyle the climate pop-up, each built apart by its own `build.sh` (`overlay/nofog/`, `overlay/hvacpopup/`) into `app/src/car/assets/`
+- `overlay/`: the SystemUI overlays that hide MG's fog light button, restyle the climate pop-up and empty the car's volume bar, each built apart by its own `build.sh` (`overlay/nofog/`, `overlay/hvacpopup/`, `overlay/volume/`) into `app/src/car/assets/`
 - `i18n/`: translations (`strings.psv`) and their generator
 - `keys/`: the AOSP platform test certificate
 

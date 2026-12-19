@@ -1428,6 +1428,11 @@ object CarBridge {
 
     /** Pending choices: field → (value asked, time it is given up). */
     private val pending = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val refusals = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** How many choices of [field] were given up so far. */
+    internal fun refusals(field: String): Int = refusals[field] ?: 0
+    /** What was shown before a waiting choice: put back if the car never answers about it. */
+    private val before = java.util.concurrent.ConcurrentHashMap<String, Int>()
     /** A choice is shown as made this long unless the car confirms it or reads otherwise after the command (26/11: 4 s was short). */
     internal const val PENDING_MS = 7000L
     /** Quick taps on the same setting: only the last one is sent, this long after it. */
@@ -1442,13 +1447,14 @@ object CarBridge {
 
     private fun VehicleState.drive(field: String): Int? = when (field) {
         "driveMode" -> driveMode; "regenLevel" -> regenLevel; "onePedal" -> onePedal; "steeringMode" -> steeringMode
-        "brakePedalMode" -> brakePedalMode; "lasMode" -> lasMode; "fcwState" -> fcwState; "fcwBrakeMode" -> fcwBrakeMode; "enduranceMode" -> enduranceMode; "tsr" -> tsr; "udw" -> udw; "overSpeedSound" -> overSpeedSound
+        "brakePedalMode" -> brakePedalMode; "cruiseMode" -> cruiseMode; "lasMode" -> lasMode; "fcwState" -> fcwState; "fcwBrakeMode" -> fcwBrakeMode; "enduranceMode" -> enduranceMode; "tsr" -> tsr; "udw" -> udw; "overSpeedSound" -> overSpeedSound
         else -> assist[DriveSettings.Assist.byName[field]]
     }
 
     private fun VehicleState.drive(field: String, v: Int?): VehicleState = when (field) {
         "driveMode" -> copy(driveMode = v); "regenLevel" -> copy(regenLevel = v); "onePedal" -> copy(onePedal = v)
         "steeringMode" -> copy(steeringMode = v); "brakePedalMode" -> copy(brakePedalMode = v); "lasMode" -> copy(lasMode = v)
+        "cruiseMode" -> copy(cruiseMode = v)
         "fcwState" -> copy(fcwState = v); "fcwBrakeMode" -> copy(fcwBrakeMode = v); "enduranceMode" -> copy(enduranceMode = v)
         "tsr" -> copy(tsr = v); "udw" -> copy(udw = v); "overSpeedSound" -> copy(overSpeedSound = v)
         else -> DriveSettings.Assist.byName[field]?.let { option ->
@@ -1456,7 +1462,7 @@ object CarBridge {
         } ?: this
     }
 
-    private val driveFields = listOf("driveMode", "regenLevel", "onePedal", "steeringMode", "brakePedalMode", "lasMode", "fcwState", "fcwBrakeMode", "tsr", "udw", "overSpeedSound", "enduranceMode") + DriveSettings.Assist.byName.keys
+    private val driveFields = listOf("driveMode", "regenLevel", "onePedal", "steeringMode", "brakePedalMode", "cruiseMode", "lasMode", "fcwState", "fcwBrakeMode", "tsr", "udw", "overSpeedSound", "enduranceMode") + DriveSettings.Assist.byName.keys
 
     /** A driving setting the car may decline on its own (one-pedal driving, by the battery's charge): never reported. */
     internal fun quietlyRefused(key: String) = key == "onePedal"
@@ -1484,9 +1490,9 @@ object CarBridge {
             val p = pending[f]
             s = when {
                 p == null -> s.drive(f, got ?: s.drive(f))
-                got == p.first -> { pending.remove(f); s.drive(f, got) }
+                got == p.first -> { pending.remove(f); before.remove(f); s.drive(f, got) }
                 now < p.second -> s.drive(f, p.first)
-                else -> { pending.remove(f); refused = f; s.drive(f, got ?: s.drive(f)) }
+                else -> { pending.remove(f); refused = f; refusals.merge(f, 1, Int::plus); val was = before.remove(f); s.drive(f, got ?: was ?: s.drive(f)) }
             }
         }
         return s.copy(assistUnknown = read.assistUnknown) to refused
@@ -1499,7 +1505,9 @@ object CarBridge {
 
     /** For the tests: a choice waiting for the car until [until]. */
     internal fun setPending(field: String, value: Int, until: Long) { pending[field] = value to until; _drivePending.value = pending.keys.toSet() }
-    internal fun clearPending() { pending.clear(); _drivePending.value = emptySet() }
+    /** [value] was the one shown for [field] before the choice now waiting. */
+    internal fun keepBefore(field: String, value: Int?) { if (value != null) before[field] = value else before.remove(field) }
+    internal fun clearPending() { pending.clear(); before.clear(); _drivePending.value = emptySet() }
 
     /**
      * A driving setting command: [targets] shown at once, the command off the main thread, then rereads until the car
@@ -1515,6 +1523,7 @@ object CarBridge {
     }
 
     private fun drive(label: String, targets: Map<String, Int>, action: () -> Boolean) {
+        if (!BuildConfig.MOCK && driveSink == null) _state.value.let { s -> targets.keys.forEach { f -> if (!pending.containsKey(f)) keepBefore(f, s.drive(f)) } }
         _state.write { st -> targets.entries.fold(st) { a, (f, v) -> a.drive(f, v) } }
         driveSink?.let { it(targets.keys.sorted().joinToString(), action); return }
         if (BuildConfig.MOCK) return
@@ -1528,7 +1537,7 @@ object CarBridge {
         driveJobs[group] = scope.launch {
             delay(DRIVE_DEBOUNCE_MS)
             if (stillRequested != null && !stillRequested()) {
-                targets.keys.forEach { pending.remove(it) }
+                targets.keys.forEach { pending.remove(it); before.remove(it) }
                 refreshDrive()
                 return@launch
             }
@@ -1569,6 +1578,12 @@ object CarBridge {
 
     /** Energy saving (Range+) on / off, where the car gives a command for it ([DriveSettings.enduranceSettable]). */
     fun setEndurance(on: Boolean) = drive("energy saving $on", mapOf("enduranceMode" to if (on) 1 else 0)) { DriveSettings.setEndurance(on) }
+
+    /** Cruise control ([CruiseMode]): ACC, TJA or off; through [AidSwitch] where towing mode must be checked first. */
+    fun setCruiseMode(mode: Int) {
+        if (mode !in CruiseMode.CHOICES) return
+        drive("cruise control $mode", mapOf("cruiseMode" to mode)) { DriveSettings.setCruiseMode(mode) }
+    }
 
     /** Lane keeping: 1 off, 2 warning, 3 assist, 5 emergency. */
     fun setLaneMode(mode: Int) = drive("lane keeping $mode", mapOf("lasMode" to mode)) { DriveSettings.setLaneMode(mode) }

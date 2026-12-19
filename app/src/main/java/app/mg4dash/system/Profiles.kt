@@ -23,7 +23,7 @@ object Profiles {
     /** The settings that follow the profile, by name. */
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
-        "home_style", "simple_pages", "simple_start", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
+        "home_style", "simple_pages", "simple_start", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
         "theme_mode", "theme_bg", "theme_accent", "theme_style", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
@@ -64,7 +64,7 @@ object Profiles {
         // The car
         "storage_clean_at", "clean_car_logs", "version", "paint", "roof", "wheel", "three_quarter", "rhd", "livery", "last_official",   // its look on the pages (CarLook, own file)
         "stock_radio_off", "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower", "true_soc",
-        "rhd_cached", "force_rhd", "popup_frame", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
+        "rhd_cached", "force_rhd", "popup_frame", "volume_signal_taken_back", "volume_overlay_refused", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
         "cap_samples", "soh_drop", "soh_km", "soh_kwh", "last_soc", "ref_km", "ref_low", "ref_soc", "power_cons_source", "power_scale_kw",
         // The shortcuts menu itself (MG's fog button), its aids memory
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode", "towing_tile",
@@ -251,6 +251,9 @@ object Profiles {
     /** The start profile waits for the car link: the paired phone's profile comes after it, never during (05/12). */
     @Volatile var startPending = false
         internal set
+
+    /** A switch underway: the settings shown are still the previous profile's. */
+    fun switching(c: Context): Boolean = store(c).contains("switching")
 
     /** The car link is ready for a profile: connected, its driving mode read (05/12). */
     internal fun linkReady(s: app.mg4dash.car.VehicleState): Boolean = s.connected && s.driveMode != null

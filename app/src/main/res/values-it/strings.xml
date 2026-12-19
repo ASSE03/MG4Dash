@@ -826,6 +826,8 @@
     <string name="st_home_style">Stile della home</string>
     <string name="st_pictures">Immagini</string>
     <string name="st_at_startup">All\'avvio</string>
+    <string name="st_start_page">Pagina aperta all\'avvio</string>
+    <string name="st_start_page_desc">Per questo profilo · il tasto Home non cambia</string>
     <string name="st_comfort">Comfort e guida</string>
     <string name="st_energy_services">Energia, multimedia e servizi</string>
     <string name="st_energy_charging">Energia e ricarica</string>
@@ -1858,7 +1860,7 @@
     <string name="vol_ringtone">Suoneria</string>
     <string name="vol_voice">Voce</string>
     <string name="wh_volume_bar">Barra del volume MG4Dash</string>
-    <string name="wh_volume_bar_desc">Una barra più sottile in alto quando cambia il volume, nello stile di MG4Dash. Finché è attiva, il pannello rapido dell\'auto in alto non si apre più. Disattivato: la barra dell\'auto e il suo pannello rapido.</string>
+    <string name="wh_volume_bar_desc">Una barra più sottile in alto quando cambia il volume, nello stile di MG4Dash, al posto di quella dell\'auto. Cambiando questa opzione, le barre dell\'auto possono lampeggiare per un secondo.</string>
     <string name="st_air_neutral">Colore dell\'aria sempre neutro</string>
     <string name="st_media_hide_art">Nascondi la copertina</string>
     <string name="st_media_lyrics">Pulsante dei testi</string>
@@ -2077,4 +2079,15 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostica</string>
     <string name="ph_hangup">Riaggancia</string>
+    <string name="vh_cruise">Cruise control</string>
+    <string name="cr_acc">ACC</string>
+    <string name="cr_tja">TJA</string>
+    <string name="cr_ica">ICA</string>
+    <string name="cr_limiter">Limitatore</string>
+    <string name="cr_now">%1$s: %2$s</string>
+    <string name="cr_towing">Non disponibile in modalità traino</string>
+    <string name="vh_cruise_s">Cruise</string>
+    <string name="vh_lane_s">Corsia</string>
+    <string name="wh_cruise">ACC / TJA</string>
+    <string name="wh_lane">Assist. corsia · modalità successiva</string>
 </resources>

@@ -826,6 +826,8 @@
     <string name="st_home_style">Home style</string>
     <string name="st_pictures">Pictures</string>
     <string name="st_at_startup">At startup</string>
+    <string name="st_start_page">Page opened at startup</string>
+    <string name="st_start_page_desc">For this profile · the Home button does not change</string>
     <string name="st_comfort">Comfort and driving</string>
     <string name="st_energy_services">Energy, media and services</string>
     <string name="st_energy_charging">Energy and charging</string>
@@ -1858,7 +1860,7 @@
     <string name="vol_ringtone">Ringtone</string>
     <string name="vol_voice">Voice</string>
     <string name="wh_volume_bar">MG4Dash volume bar</string>
-    <string name="wh_volume_bar_desc">A slimmer bar at the top when the volume changes, in MG4Dash\'s style. While it is on, the car\'s quick panel at the top no longer opens. Off: the car\'s own bar and its quick panel.</string>
+    <string name="wh_volume_bar_desc">A slimmer bar at the top when the volume changes, in MG4Dash\'s style, in place of the car\'s. Switching it can make the car\'s bars blink for a second.</string>
     <string name="st_air_neutral">Air colour always neutral</string>
     <string name="st_media_hide_art">Hide the album art</string>
     <string name="st_media_lyrics">Lyrics button</string>
@@ -2077,4 +2079,15 @@
     <string name="sc_wifi">Wi-Fi</string>
     <string name="sc_diag">Diagnostic</string>
     <string name="ph_hangup">Hang up</string>
+    <string name="vh_cruise">Cruise control</string>
+    <string name="cr_acc">ACC</string>
+    <string name="cr_tja">TJA</string>
+    <string name="cr_ica">ICA</string>
+    <string name="cr_limiter">Limiter</string>
+    <string name="cr_now">%1$s: %2$s</string>
+    <string name="cr_towing">Not available in towing mode</string>
+    <string name="vh_cruise_s">Cruise</string>
+    <string name="vh_lane_s">Lane</string>
+    <string name="wh_cruise">ACC / TJA</string>
+    <string name="wh_lane">Lane keeping · next mode</string>
 </resources>

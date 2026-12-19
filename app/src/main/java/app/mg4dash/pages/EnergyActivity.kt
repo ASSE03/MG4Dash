@@ -16,6 +16,11 @@ import app.mg4dash.system.Apps
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.LineChart
 import app.mg4dash.ui.PageActivity
+import app.mg4dash.ui.Soft
+import app.mg4dash.ui.caps
+import app.mg4dash.ui.corners
+import app.mg4dash.ui.edge
+import app.mg4dash.ui.titleSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,7 +93,7 @@ class EnergyActivity : PageActivity() {
     /** What is sent to the car stays in the car's %: said beside the charge and V2L limits while True SOC is on. */
     private fun carScaleTitles() {
         val tag = if (app.mg4dash.system.TrueSocStore.on) " " + getString(R.string.tsoc_car_suffix) else ""
-        limitTitle?.text = getString(R.string.en_limit) + tag.uppercase(java.util.Locale.getDefault())
+        limitTitle?.text = getString(R.string.en_limit) + tag.caps(this)
         v2lStopTitle?.text = getString(R.string.en_v2l_stop_at) + tag
     }
     private var packKw: Float? = null
@@ -175,7 +180,7 @@ class EnergyActivity : PageActivity() {
         }.apply { textSize = 18f; setPadding(kit.dp(20), 0, kit.dp(20), 0) }, kit.lp(-2, kit.dp(52), r = 12))
         header.addView(kit.text(getString(R.string.en_stock), 19f, R.color.accent_action).apply {
             setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12))
-            setBackgroundResource(R.drawable.bg_button)
+            setBackgroundResource(R.drawable.bg_button); Soft.onPage(this, R.drawable.bg_button)
             // Stock Energy app, or its charging page on SWI165 (#60); button hidden if neither exists
             val stock = listOf(Apps.ENERGY, Apps.ENERGY_SWI165).firstOrNull { Apps.available(this@EnergyActivity, it) }
             setOnClickListener { stock?.let { Apps.open(this@EnergyActivity, it, "SAIC") } }
@@ -211,12 +216,12 @@ class EnergyActivity : PageActivity() {
         center.addView(heatLine, android.widget.FrameLayout.LayoutParams(kit.dp(2), 0))
         center.addView(heating, android.widget.FrameLayout.LayoutParams(-2, kit.dp(52)))
         val bottom = kit.column()
-        action = kit.toggleTile("—") { onMainAction() }.apply { textSize = 19f; letterSpacing = .08f }
+        action = kit.toggleTile("—") { onMainAction() }.apply { textSize = 19f; titleSpacing = .08f; Soft.button(this); Soft.onPage(this) }
         val actRow = kit.row()
         actRow.addView(action, kit.lp(0, kit.dp(60), 1f))
         gunLock = kit.toggleTile(getString(R.string.en_gun_unlock)) {
             CarBridge.toggleChargeLock(); gunLock.postDelayed({ refreshProps() }, 1500)
-        }.apply { textSize = 16f; setPadding(kit.dp(18), 0, kit.dp(18), 0); visibility = android.view.View.GONE }
+        }.apply { textSize = 16f; setPadding(kit.dp(18), 0, kit.dp(18), 0); visibility = android.view.View.GONE; Soft.onPage(this) }
         actRow.addView(gunLock, kit.lp(-2, kit.dp(60), l = 10))
         bottom.addView(actRow, kit.lp(-1, -2))
         val chips = kit.row().apply { isBaselineAligned = false }
@@ -244,6 +249,7 @@ class EnergyActivity : PageActivity() {
             lRow.children().forEachIndexed { i, v ->
                 (v as TextView).setPadding(kit.dp(2), kit.dp(3), kit.dp(2), kit.dp(3))
                 app.mg4dash.ui.FitText.apply(v, 20f, 12f, lines = 1)
+                Soft.onPage(v)
                 if (i == limits.lastIndex) (v.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { it.weight = 1.35f; v.layoutParams = it }
             }
             lim.addView(lRow, kit.lp(-1, -2, t = 6))
@@ -259,12 +265,12 @@ class EnergyActivity : PageActivity() {
         }
         setCurrent = cSet
         currentRow = cRow
-        fitChips(cRow)
+        fitChips(cRow); for (i in 0 until cRow.childCount) Soft.onPage(cRow.getChildAt(i))
         cur.addView(cRow, kit.lp(-1, -2, t = 6))
         chips.addView(cur, kit.lp(0, -2, 1f))
         bottom.addView(chips, kit.lp(-1, -2, t = 12))
         // During V2L (mock-up): an orange banner instead of the button, and what is left before the automatic stop
-        v2lBanner = kit.toggleTile("", heat = true) {}.apply { isSelected = true; isClickable = false; textSize = 17f; letterSpacing = .03f; visibility = android.view.View.GONE }
+        v2lBanner = kit.toggleTile("", heat = true) {}.apply { isSelected = true; isClickable = false; textSize = 17f; titleSpacing = .03f; visibility = android.view.View.GONE }
         bottom.addView(v2lBanner, 0, kit.lp(-1, kit.dp(60)))
         v2lBox = kit.column().apply { visibility = android.view.View.GONE }
         v2lBox.addView(sk.label(getString(R.string.sr_v2l_before), 16f))
@@ -281,7 +287,7 @@ class EnergyActivity : PageActivity() {
         // ── Battery (24/11): health and settings, a line under the car ──
         // Beside the charge current's title (#141): under the car it took the height the car now has
         val batteryHint = kit.text("", 17f, R.color.text_title).apply {   // a little bigger (27/11)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(kit.color(R.color.panel_raised)); cornerRadius = kit.dp(20).toFloat(); setStroke(1, kit.color(R.color.panel_border)) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(kit.color(R.color.panel_raised)); corners(this@EnergyActivity, kit.dp(20).toFloat()); edge(this@EnergyActivity, 1, kit.color(R.color.panel_border)) }
             setPadding(kit.dp(16), kit.dp(8), kit.dp(16), kit.dp(8)); isSingleLine = true
         }
         fun showBattery() {
@@ -294,7 +300,7 @@ class EnergyActivity : PageActivity() {
             batteryHint.text = all
         }
         showBattery()
-        batteryHint.setOnClickListener { batteryOptions { showBattery(); carScaleTitles() } }
+        batteryHint.setOnClickListener { app.mg4dash.cards.CardWindows.battery(this) { showBattery(); carScaleTitles() } }
         // Side bar: under the car, where there is room for it. Bottom bar: beside the charge current's title, or with
         // the charge limit's column (old SDK, the current's one then too narrow) a line of its own above both
         if (app.mg4dash.ui.Dock.vertical(this)) {
@@ -385,7 +391,7 @@ class EnergyActivity : PageActivity() {
         totalRow.addView(consTotal, kit.lp(-2, -2))
         val recovered = kit.column()
         totalRow.addView(recovered, kit.lp(0, -2, 1f, l = 16))
-        regenLabel = kit.text(getString(R.string.en_regen_short).uppercase(), 17f, R.color.text_sub).apply { letterSpacing = 0.1f }
+        regenLabel = kit.text(getString(R.string.en_regen_short).caps(this), 17f, R.color.text_sub).apply { titleSpacing = 0.1f }
         recovered.addView(regenLabel, kit.lp(-1, -2))
         c3.addView(totalRow, kit.lp(-1, -2, t = 14))
         // Breakdown ring on the left, the detail on the right
@@ -457,7 +463,7 @@ class EnergyActivity : PageActivity() {
             setOnClickListener { app.mg4dash.ui.ChargeCard.open(this@EnergyActivity) }
         }
         val txt = kit.column()
-        liveTitle = kit.text("", 16f).apply { letterSpacing = .12f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+        liveTitle = kit.text("", 16f).apply { titleSpacing = .12f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
         liveKw = kit.text("", 30f)
         liveSub = kit.text("", 18f, R.color.text_sub)
         txt.addView(liveTitle); txt.addView(liveKw, kit.lp(-2, -2, t = 4)); txt.addView(liveSub, kit.lp(-2, -2, t = 2))
@@ -465,12 +471,12 @@ class EnergyActivity : PageActivity() {
         liveChart = app.mg4dash.ui.ChargeChart(this, mini = true)
         liveBox.addView(liveChart, kit.lp(0, kit.dp(84), 1f, l = 12))
         box.addView(liveBox, kit.lp(-1, -2, b = 12))
-        box.addView(kit.title(getString(R.string.chg_recent).uppercase()), kit.lp(-1, -2))
+        box.addView(kit.title(getString(R.string.chg_recent).caps(this)), kit.lp(-1, -2))
         recentList = kit.column()
         box.addView(recentList, kit.lp(-1, 0, 1f, t = 6))
         box.addView(kit.toggleTile(getString(R.string.chg_all_history) + " ›") {
             startActivity(android.content.Intent(this, ChargeHistoryActivity::class.java))
-        }.apply { textSize = 16f; letterSpacing = .06f }, kit.lp(-1, kit.dp(54), t = 8))
+        }.apply { textSize = 16f; titleSpacing = .06f }, kit.lp(-1, kit.dp(54), t = 8))
         return box
     }
 
@@ -481,7 +487,7 @@ class EnergyActivity : PageActivity() {
         if (live != null) {
             val c = app.mg4dash.ui.ChargeChart.color(this, live.kind)
             liveBox.background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = kit.dp(14).toFloat(); setColor((c and 0x00FFFFFF) or (0x1E shl 24)); setStroke(1, (c and 0x00FFFFFF) or (0x70 shl 24))
+                corners(this@EnergyActivity, kit.dp(14).toFloat()); setColor((c and 0x00FFFFFF) or (0x1E shl 24)); edge(this@EnergyActivity, 1, (c and 0x00FFFFFF) or (0x70 shl 24))
             }
             liveTitle.setTextColor(c)
             // Plugged in but paused or done: the car's state, not "in progress" (01/12/2026)
@@ -504,7 +510,7 @@ class EnergyActivity : PageActivity() {
         val r = kit.row().apply { setOnClickListener { app.mg4dash.ui.ChargeCard.open(this@EnergyActivity, s.id) } }
         r.addView(kit.text(app.mg4dash.ui.ChargeText.badge(s.kind), 14f).apply {
             setTextColor(c); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = kit.dp(7).toFloat(); setColor((c and 0x00FFFFFF) or (0x22 shl 24)); setStroke(1, (c and 0x00FFFFFF) or (0x66 shl 24)) }
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = kit.dp(7).toFloat(); setColor((c and 0x00FFFFFF) or (0x22 shl 24)); edge(this@EnergyActivity, 1, (c and 0x00FFFFFF) or (0x66 shl 24)) }
         }, kit.lp(kit.dp(40), kit.dp(24)))
         val t = kit.column()
         t.addView(kit.text(app.mg4dash.ui.ChargeText.title(this, s), 17f).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })
@@ -751,50 +757,6 @@ class EnergyActivity : PageActivity() {
             s.chargeCtrl == 1 -> CarBridge.stopCharge()
             else -> CarBridge.startCharge()
         }
-    }
-
-    /**
-     * The battery's settings (24/11): its model (the reference of the estimated health) and the new capacity used
-     * for the health, with what MG4Dash measured. [closed] once it goes.
-     */
-    private fun batteryOptions(closed: () -> Unit) {
-        val prefs = app.mg4dash.system.Prefs(this)
-        val bc = app.mg4dash.energy.BatteryCapacity
-        val f = { v: Float -> String.format(java.util.Locale.getDefault(), "%.1f", v) }
-        val models = bc.MODELS.map { it.first }
-        fun measured() = bc.fromCar()?.let { getString(R.string.st_cap_car, f(it)) }
-            ?: bc.estimate(this)?.let { getString(R.string.st_cap_est, f(it.first), it.second) }
-            ?: bc.progress(this).provisional?.let { getString(R.string.st_cap_est_current, f(it)) }
-            ?: getString(R.string.st_cap_none)
-        val popup = app.mg4dash.ui.OptionsPopup(this, getString(R.string.vh_battery), R.drawable.ic_battery)
-            .choice(getString(R.string.en_battery_model), getString(R.string.en_battery_model_desc),
-                models.map { "$it kWh" }, { models.indexOf(prefs.batteryModel).coerceAtLeast(0) }) { prefs.batteryModel = models[it] }
-            .choice(getString(R.string.st_new_cap).trimEnd(' ', ':', '\u00a0', '\u202f'), getString(R.string.en_new_cap_desc),
-                listOf(getString(R.string.st_new_cap_default, f(bc.modelNominal(this))), getString(R.string.st_new_cap_item_custom)),
-                { if (prefs.batteryNewKwh > 0f) 1 else 0 }) { choice ->
-                if (choice == 0) prefs.batteryNewKwh = 0f
-                else app.mg4dash.ui.Ask.show(this, getString(R.string.st_new_cap_title), if (prefs.batteryNewKwh > 0f) prefs.batteryNewKwh.toString() else "", secret = false, number = true) { typed ->
-                    typed.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 30f..120f }?.let { prefs.batteryNewKwh = Math.round(it * 10f) / 10f }
-                    closed()
-                }
-            }
-            .note(::measured)
-            // True SOC (trial, 17/12): off by default, its details beside it
-            .toggle(getString(R.string.tsoc_option), getString(R.string.tsoc_option_desc), getString(R.string.tsoc_details) + " ›",
-                { app.mg4dash.ui.TrueSocDetails.show(this) }, { app.mg4dash.system.TrueSocStore.on }) { on ->
-                app.mg4dash.system.TrueSocStore.setOn(this, on)
-            }
-        val reset = getString(R.string.vh_soh_reset)
-        popup.action(getString(R.string.vh_soh), null, reset, dismiss = false) {
-            app.mg4dash.ui.Windows.confirm(this, reset, getString(R.string.vh_soh_reset_confirm), reset) {
-                lifecycleScope.launch {
-                    withContext(Dispatchers.IO) { bc.resetHealth(this@EnergyActivity) }
-                    popup.refresh()
-                    closed()
-                }
-            }
-        }
-        popup.show { closed() }
     }
 
     /** Touching the time: hour / minute wheels, like "climate at a set time". */

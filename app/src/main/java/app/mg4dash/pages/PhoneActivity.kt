@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import app.mg4dash.ui.Soft
 import app.mg4dash.BuildConfig
 import app.mg4dash.R
 import app.mg4dash.car.VehicleState
@@ -187,12 +188,12 @@ class PhoneActivity : PageActivity() {
         header.addView(deviceLabel, kit.lp(-2, -2, r = 16))
         header.addView(kit.text(getString(R.string.ph_sync), 19f, R.color.text_value).apply {
             setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12))
-            setBackgroundResource(R.drawable.bg_button)
+            setBackgroundResource(R.drawable.bg_button); Soft.onPage(this, R.drawable.bg_button)
             setOnClickListener { sync(this@PhoneActivity, manual = true) }
         }, kit.lp(-2, -2, r = 12))
         header.addView(kit.text(getString(R.string.ph_stock), 19f, R.color.text_sub).apply {
             setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12))
-            setBackgroundResource(R.drawable.bg_button)
+            setBackgroundResource(R.drawable.bg_button); Soft.onPage(this, R.drawable.bg_button)
             setOnClickListener { Apps.open(this@PhoneActivity, if (Apps.available(this@PhoneActivity, Apps.BT_PHONE)) Apps.BT_PHONE else Apps.BT_CALL, "SAIC") }
         })
 
@@ -351,8 +352,7 @@ class PhoneActivity : PageActivity() {
     }
 
     private fun filterContacts(q: String) {
-        fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").lowercase()
+        fun norm(t: String) = app.mg4dash.system.SearchText.key(t)
         val words = norm(q).split(' ').filter { it.isNotBlank() }
         contactAdapter.items = if (words.isEmpty()) contacts else contacts.filter { e ->
             val key = norm(e.name) + " " + e.number.filter { it.isDigit() }

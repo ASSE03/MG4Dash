@@ -25,13 +25,20 @@ import app.mg4dash.databinding.ActivityMainBinding
  * Without a cover, the media card's background: the other cards' outline and, over a home picture, their see-through
  * fill at the opacity chosen (#36, 04/12; none with the plain colours, as before).
  */
-internal fun noCoverBackground(a: android.content.Context) = FadeOutline(a.resources.displayMetrics.density,
+internal fun noCoverBackground(a: android.content.Context): android.graphics.drawable.Drawable = if (Soft.on(a)) GradientDrawable().apply {
+    cornerRadius = FadeOutline.radius(a)
+    setColor(FadeOutline.cardFill(a).takeIf { it != 0 } ?: Themes.color(a, R.color.panel))
+} else FadeOutline(a.resources.displayMetrics.density,
     Themes.color(a, R.color.text_sub), app.mg4dash.system.Prefs(a).panelFade, FadeOutline.cardFill(a),
     !app.mg4dash.system.Prefs(a).panelNone)
 
 class MediaStyle private constructor(
     private val a: Activity, private val play: ImageView, private val progress: android.widget.ProgressBar?,
+    /** The Simple home's card (18/12): larger texts and buttons, previous / play / next in this order. */
+    private val large: Boolean = false,
 ) {
+    /** The corner's button. */
+    internal val cornerDp = if (large) 96 else CORNER_DP
     private val d = a.resources.displayMetrics.density
     private fun dp(v: Int) = (v * d).toInt()
     private lateinit var frame: FrameLayout
@@ -62,15 +69,51 @@ class MediaStyle private constructor(
     /** The light look's texts for the background chosen (dark text on a white card, whatever the current look). */
     private fun lightPalette(): Palette {
         if (Themes.isLight(a)) return paletteOf(a)
-        val bgs = Themes.BACKGROUNDS_LIGHT
-        return paletteOf(android.view.ContextThemeWrapper(a, R.style.Theme_MG4Launcher).apply {
-            theme.applyStyle(bgs.getOrElse(app.mg4dash.system.Prefs(a).themeBackground) { bgs[0] }, true)
-        })
+        return paletteOf(android.view.ContextThemeWrapper(a, R.style.Theme_MG4Launcher).apply { Themes.lay(theme, a, light = true) })
     }
     /** The card's panel, whose outline is only shown without an image (#36). */
     private var panel: LinearLayout? = null
     private lateinit var radioLine: TextView
     private lateinit var lowerSpace: View
+
+    /** A round button at the top right of the card ([corner]), and whether it is wanted now ([showCorner]). */
+    private var cornerView: View? = null
+    private var cornerWanted = false
+    internal val shown: Boolean get() = ::frame.isInitialized && frame.isShown
+    internal fun corner(v: View) {
+        if (!::frame.isInitialized) return
+        cornerView = v
+        if (Soft.on(a)) softControls()
+        v.visibility = View.GONE
+        frame.addView(v, FrameLayout.LayoutParams(dp(cornerDp), dp(cornerDp), Gravity.TOP or Gravity.END).apply { topMargin = dp(CORNER_GAP_DP); rightMargin = dp(CORNER_GAP_DP) })
+    }
+    internal fun showCorner(on: Boolean) { if (on != cornerWanted) { cornerWanted = on; placeCorner() } }
+
+    /**
+     * The corner's button, under the connection bar where that one reaches it, the source's name ending before it. On a
+     * short card the texts end before it too; without the room above the progress bar and the buttons, it is not shown.
+     */
+    private fun placeCorner() {
+        val v = cornerView ?: return
+        val w = frame.width; val h = frame.height
+        if (w == 0 || h == 0) return
+        val gap = dp(CORNER_GAP_DP); val size = dp(cornerDp)
+        val top = if (cornerWanted) belowBar((w - gap - size).toFloat(), (w - gap).toFloat(), gap.toFloat())?.toInt() ?: gap else gap
+        val bottom = top + size
+        val row = play.parent as View
+        val on = cornerWanted && w >= dp(CORNER_MIN_WIDTH_DP) && bottom + dp(CORNER_TEXT_GAP_DP) <= h - dp(16) - row.height - dp(28)
+        val lp = v.layoutParams as FrameLayout.LayoutParams
+        if (lp.topMargin != top) { lp.topMargin = top; v.layoutParams = lp }
+        v.visibility = if (on) View.VISIBLE else View.GONE
+        val room = if (on) size + dp(CORNER_TEXT_GAP_DP) else 0
+        (headTitle?.parent as? View)?.let { endRoom(it, room) }
+        val besideTexts = if (h - (top - gap) < dp(CORNER_TALL_DP)) room else 0
+        (texts + radioLine).forEach { endRoom(it, besideTexts) }
+    }
+    private fun endRoom(v: View, px: Int) {
+        val lp = v.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (lp.rightMargin != px) { lp.rightMargin = px; v.layoutParams = lp }
+    }
 
     private fun detach(v: View) = v.apply { (parent as? ViewGroup)?.removeView(this) }
 
@@ -92,20 +135,24 @@ class MediaStyle private constructor(
         info.orientation = LinearLayout.HORIZONTAL
         // The player covers the whole panel, frame included, at the cards' corners (#15): the panel's outline,
         // taken in by its width, stays under it, even under a dark image
-        frame = RoundedFrame(a, radiusDp = FadeOutline.RADIUS)
+        frame = RoundedFrame(a, radiusDp = FadeOutline.radiusDp(a))
         picture = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_END }
         frame.addView(picture, FrameLayout.LayoutParams(-1, -1))
         fade = View(a)
         frame.addView(fade, FrameLayout.LayoutParams(0, -1).apply { gravity = Gravity.START })
-        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeFade() }
+        frame.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            placeFade()
+            if (r - l != or - ol || b - t != ob - ot) frame.post { placeCorner() }
+        }
         shade = View(a).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x22000000, 0x44000000, 0xC0000000.toInt()))
+            background = shadeOf(Color.BLACK)
         }
         frame.addView(shade, FrameLayout.LayoutParams(-1, -1))
         texts = listOf(title, artist)
         skips = listOf(prev, next)
         // Too little height (a Grand affichage half, 29/11): the frequency under the RDS name goes, then the radio text
-        // on one line, then gone, then the title on one
+        // on one line, then gone, then the title on one,
+        // then both smaller
         val over = FitColumn(a) { step -> fitStep(step) }.apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
         headTitle = (head as? LinearLayout)?.getChildAt(0) as? TextView
         headTitle?.setTextColor(Color.WHITE)
@@ -116,26 +163,34 @@ class MediaStyle private constructor(
         radioLine = TextView(a).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; visibility = View.GONE }
         over.addView(radioLine, LinearLayout.LayoutParams(-1, -2))
         progress?.let {
-            over.addView(it, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(12) })
+            over.addView(it, LinearLayout.LayoutParams(-1, dp(if (large) 10 else 6)).apply { topMargin = dp(if (large) 20 else 12) })
             it.progressBackgroundTintList = ColorStateList.valueOf(0x55FFFFFF)
         }
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        play.setPadding(dp(24), dp(20), dp(24), dp(20))
+        if (large) play.setPadding(dp(30), dp(30), dp(30), dp(30)) else play.setPadding(dp(24), dp(20), dp(24), dp(20))
         play.clearColorFilter()
         play.imageTintList = ColorStateList.valueOf(0xFF1A1A1A.toInt())
-        row.addView(play, LinearLayout.LayoutParams(dp(160), dp(76)))
-        row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         listOf(prev, next).forEach { v ->
             v.background = null
             v.clearColorFilter()
             v.scaleType = ImageView.ScaleType.FIT_CENTER
-            v.setPadding(dp(18), dp(18), dp(18), dp(18))
-            row.addView(v, LinearLayout.LayoutParams(dp(80), dp(80)).apply { leftMargin = dp(20) })
+            val pad = dp(if (large) 30 else 18); v.setPadding(pad, pad, pad, pad)
+        }
+        if (large) {
+            row.addView(prev, LinearLayout.LayoutParams(dp(LARGE_DP), dp(LARGE_DP)))
+            row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(play, LinearLayout.LayoutParams(dp(LARGE_PLAY_DP), dp(LARGE_DP)))
+            row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(next, LinearLayout.LayoutParams(dp(LARGE_DP), dp(LARGE_DP)))
+        } else {
+            row.addView(play, LinearLayout.LayoutParams(dp(160), dp(76)))
+            row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+            listOf(prev, next).forEach { v -> row.addView(v, LinearLayout.LayoutParams(dp(80), dp(80)).apply { leftMargin = dp(20) }) }
         }
         // Without an image (styleTexts), this second space centres the texts between the source and the buttons
         lowerSpace = View(a)
         over.addView(lowerSpace, LinearLayout.LayoutParams(1, 0, 1f))
-        over.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        over.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (large) 22 else 10) })
         frame.addView(over, FrameLayout.LayoutParams(-1, -1))
         info.addView(frame, LinearLayout.LayoutParams(0, -1, 1f))
         update(null)
@@ -209,8 +264,13 @@ class MediaStyle private constructor(
     private fun paintShade(c: Int) {
         if (c == shadeColour) return
         shadeColour = c
+        shade.background = shadeOf(c)
+    }
+    /** Darker towards the buttons; Soft: an even veil over the whole picture. */
+    private fun shadeOf(c: Int): android.graphics.drawable.Drawable {
+        if (c == Color.BLACK && Soft.on(a)) return android.graphics.drawable.ColorDrawable(SOFT_VEIL)
         val rgb = c and 0xFFFFFF
-        shade.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x22 shl 24 or rgb, 0x44 shl 24 or rgb, 0xC0 shl 24 or rgb))
+        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x22 shl 24 or rgb, 0x44 shl 24 or rgb, 0xC0 shl 24 or rgb))
     }
 
     /**
@@ -255,10 +315,10 @@ class MediaStyle private constructor(
             field?.removeOnLayoutChangeListener(barMoved)
             field = v
             v?.addOnLayoutChangeListener(barMoved)
-            if (::frame.isInitialized) placeFade()
+            if (::frame.isInitialized) { placeFade(); placeCorner() }
         }
     private val barMoved = View.OnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-        if (l != ol || t != ot || r != or || b != ob) frame.post { placeFade() }
+        if (l != ol || t != ot || r != or || b != ob) frame.post { placeFade(); placeCorner() }
     }
 
     /**
@@ -331,12 +391,13 @@ class MediaStyle private constructor(
     private fun styleTexts(bare: Boolean) {
         if (plain == bare) return
         plain = bare
+        fullSize()
         val (title, artist) = texts
         val main = if (bare) Themes.color(a, R.color.text_value) else Color.WHITE
         val sub = if (bare) Themes.color(a, R.color.text_sub) else 0xFFE6E6E6.toInt()
         val shadow = if (bare) 0 else 0x99000000.toInt()
-        title.setTextColor(main); title.textSize = if (bare) 48f else 30f; title.maxLines = 1; title.setShadowLayer(8f, 0f, 2f, shadow)
-        artist.setTextColor(sub); artist.textSize = if (bare) 26f else 22f; artist.maxLines = if (bare) 2 else 1; artist.setShadowLayer(8f, 0f, 2f, shadow)
+        title.setTextColor(main); title.textSize = if (large) 44f else if (bare) 48f else 30f; title.maxLines = if (large) 2 else 1; title.setShadowLayer(8f, 0f, 2f, shadow)
+        artist.setTextColor(sub); artist.textSize = if (large) 32f else if (bare) 26f else 22f; artist.maxLines = if (bare) 2 else 1; artist.setShadowLayer(8f, 0f, 2f, shadow)
         headTitle?.setTextColor(if (bare) Themes.color(a, R.color.text_title) else Color.WHITE)
         skips.forEach { it.imageTintList = ColorStateList.valueOf(main) }
         shade.visibility = if (bare) View.GONE else View.VISIBLE
@@ -370,7 +431,9 @@ class MediaStyle private constructor(
         val artist = texts[1]
         val p = palette ?: if (bare) paletteOf(a) else null
         val sub = p?.sub ?: 0xFFE6E6E6.toInt()
-        artist.textSize = if (bare) (if (analog) 21f else 26f) else (if (analog) 18f else 22f)
+        val size = (if (bare) (if (analog) 21f else 26f) else (if (analog) 18f else 22f)) * a.resources.displayMetrics.scaledDensity
+        // Called at each progress step: a line made smaller for room stays so, without a new layout
+        if (fitSizes?.second != size) { fullSize(); artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size) }
         artist.setTextColor(if (analog && p != null) p.disabled else sub)
         // FM / AM: the RDS name is the title and the frequency the line under it, as in 1.8.1-beta3; it only goes where
         // the card has no room for it (29/11: a Grand affichage half), measured by the column ([fitStep])
@@ -512,15 +575,49 @@ class MediaStyle private constructor(
 
     private var paintedAccent: Int? = null
 
+    /** Soft's round of the text's colour at [alpha] behind a button. */
+    internal fun softRound(alpha: Float, ink: Int = Color.WHITE) = GradientDrawable().apply {
+        cornerRadius = dp(cornerDp).toFloat(); setColor((ink and 0x00FFFFFF) or ((alpha * 255).toInt() shl 24))
+    }
+
+    /** Soft: the player's buttons in the texts' colour, whatever the cover's; white on a picture. */
+    private fun softControls() {
+        val ink = palette?.value ?: if (plain == true) Themes.color(a, R.color.text_value) else Color.WHITE
+        play.background = softRound(SOFT_PLAY, ink); play.imageTintList = ColorStateList.valueOf(ink)
+        skips.forEach { it.background = softRound(SOFT_SKIP, ink) }
+        progress?.progressTintList = ColorStateList.valueOf((ink and 0x00FFFFFF) or ((SOFT_PROGRESS * 255).toInt() shl 24))
+        (cornerView as? ImageView)?.let { it.background = softRound(SOFT_CORNER, ink); it.imageTintList = ColorStateList.valueOf(ink) }
+    }
+
     private fun paintAccent() {
+        if (Soft.on(a)) { softControls(); return }
         if (paintedAccent == accent) return
         paintedAccent = accent
-        play.background = GradientDrawable().apply { cornerRadius = dp(38).toFloat(); setColor(accent) }
+        play.background = GradientDrawable().apply { cornerRadius = dp(if (large) LARGE_DP / 2 else 38).toFloat(); setColor(accent) }
         progress?.progressTintList = ColorStateList.valueOf(accent)
     }
 
     companion object {
         private const val LINE_GAP_DP = 10
+        /** Soft: rgba(18, 15, 22, .46) over the picture, the buttons' rounds and the progress in the texts' colour. */
+        internal const val SOFT_VEIL = 0x75120F16
+        private const val SOFT_PLAY = .24f
+        private const val SOFT_SKIP = .10f
+        internal const val SOFT_CORNER = .16f
+        private const val SOFT_PROGRESS = .88f
+        /** The title's sizes on a card too short for its own, and the smallest artist line then. */
+        private val FIT_TITLE_SP = floatArrayOf(42f, 36f, 30f, 26f, 22f)
+        private const val FIT_ARTIST_SP = 18f
+        /** The corner's button: its size, its distance to the card's edges and to the texts, the narrowest card that has it. */
+        internal const val CORNER_DP = 72
+        /** The Simple home's buttons: previous and next, the play button's width. */
+        internal const val LARGE_DP = 118
+        internal const val LARGE_PLAY_DP = 214
+        private const val CORNER_GAP_DP = 14
+        private const val CORNER_TEXT_GAP_DP = 10
+        private const val CORNER_MIN_WIDTH_DP = 320
+        /** From this height, the texts always stay below the corner's button. */
+        private const val CORNER_TALL_DP = 370
         /** Just inside the card's outline (1.5 dp line): a see-through logo never covers it. */
         private const val OUTLINE_INSET_DP = 3
         /** A logo's size: this share of the largest that fits (12/12: 50 %, was 70 %). */
@@ -539,10 +636,10 @@ class MediaStyle private constructor(
             }
         } catch (e: Exception) { app.mg4dash.system.Log.w("Media", "player style: ${e.message}"); null }
 
-        /** Simple mode: same Immersive player, without a progress bar. */
+        /** Simple home: the same player, larger. */
         fun immersive(a: Activity, card: LinearLayout, head: View, info: LinearLayout, title: TextView, artist: TextView,
-                      prev: ImageView, play: ImageView, next: ImageView): MediaStyle? = try {
-            MediaStyle(a, play, null).apply { buildImmersive(card, head, info, title, artist, prev, next) }
+                      prev: ImageView, play: ImageView, next: ImageView, progress: android.widget.ProgressBar): MediaStyle? = try {
+            MediaStyle(a, play, progress, large = true).apply { buildImmersive(card, head, info, title, artist, prev, next) }
         } catch (e: Exception) { app.mg4dash.system.Log.w("Media", "simple player: ${e.message}"); null }
 
         /**
@@ -687,6 +784,7 @@ class MediaStyle private constructor(
         val artist = texts[1]
         when (step) {
             0 -> {
+                fullSize()
                 radioLine.maxLines = 2; title.maxLines = 2; fitHidden = false
                 radioLine.visibility = if (radioLine.text.isNullOrBlank()) View.GONE else View.VISIBLE
                 artist.visibility = if (analog && artist.text.isNullOrBlank()) View.GONE else View.VISIBLE
@@ -695,10 +793,32 @@ class MediaStyle private constructor(
             1 -> { if (!analog || artist.visibility != View.VISIBLE) return fitStep(2); artist.visibility = View.GONE; fitHidden = true }
             2 -> { if (radioLine.visibility != View.VISIBLE || radioLine.lineCount <= 1) return fitStep(3); radioLine.maxLines = 1 }
             3 -> { if (radioLine.visibility != View.VISIBLE) return fitStep(4); radioLine.visibility = View.GONE; fitHidden = true }
-            4 -> { if (title.maxLines <= 1) return false; title.maxLines = 1 }
+            4 -> { if (title.maxLines <= 1) return fitStep(5); title.maxLines = 1 }
+            // Then smaller texts (18/12: without a cover the large title cut the buttons on Grand affichage)
+            in 5 until 5 + FIT_TITLE_SP.size -> {
+                val sp = a.resources.displayMetrics.scaledDensity
+                val size = FIT_TITLE_SP[step - 5] * sp
+                if (title.textSize <= size) return fitStep(step + 1)
+                if (fitSizes == null) fitSizes = title.textSize to artist.textSize
+                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
+                val under = maxOf(size * 0.7f, FIT_ARTIST_SP * sp)
+                if (artist.textSize > under) artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, under)
+                fitTo = title.textSize to artist.textSize
+            }
             else -> return false
         }
         return true
+    }
+
+    /** The title's and artist's sizes before [fitStep] made them smaller, and the ones it gave them. */
+    private var fitSizes: Pair<Float, Float>? = null
+    private var fitTo: Pair<Float, Float>? = null
+    /** Back to the full sizes, except for a text given another size since. */
+    private fun fullSize() {
+        val (title, artist) = fitSizes ?: return
+        if (texts[0].textSize == fitTo?.first) texts[0].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title)
+        if (texts[1].textSize == fitTo?.second) texts[1].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, artist)
+        fitSizes = null; fitTo = null
     }
 
     /** FM or AM now: the title is the RDS name (or the frequency) and the artist line the frequency. */

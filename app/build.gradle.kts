@@ -1,4 +1,7 @@
-﻿plugins {
+﻿import com.sun.management.OperatingSystemMXBean
+import java.lang.management.ManagementFactory
+
+plugins {
     id("com.android.application")
 }
 
@@ -12,8 +15,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 36001
-        versionName = "1.9.2-beta17-fork.1"
+        versionCode = 36101
+        versionName = "1.9.2-beta18-fork.1"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -55,7 +58,7 @@ android {
     // Only the app's own languages kept from the libraries' resources (09/12, size pass): the others would show a
     // library's few strings in a language the rest of MG4Dash does not speak
     androidResources {
-        localeFilters += listOf("en", "cs", "de", "es", "fr", "it", "nl", "tr")
+        localeFilters += listOf("en", "cs", "de", "es", "fr", "it", "nl", "tr", "el")
     }
 
     buildFeatures {
@@ -77,6 +80,14 @@ android {
             it.inputs.dir("src/car/assets")
             // The suite keeps memory from test to test: 2 GB filled up around the S/T classes and the GC thrashed (29/11)
             it.forkEvery = 80L
+            // Several classes at once: half the cores, as far as the free memory allows (about 1.5 GB each)
+            val os = ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean
+            it.maxParallelForks = minOf(os.availableProcessors / 2, (os.freeMemorySize / 1_500_000_000L).toInt()).coerceAtLeast(1)
+            // The pictures the checks also save (Pictures.kt)
+            it.systemProperty("mg4dash.pictures", (project.hasProperty("pictures") || project.hasProperty("allTests")).toString())
+            // No test asks a real site (the lyrics of a test song…): a proxy that is not there; Robolectric's own downloads pass
+            for (k in listOf("http", "https")) { it.systemProperty("$k.proxyHost", "127.0.0.1"); it.systemProperty("$k.proxyPort", "9") }
+            it.systemProperty("http.nonProxyHosts", "localhost|127.*|[::1]|*.maven.org|*.sonatype.org|maven.google.com")
             // Screens rendered to images (category Screenshot): apart, slow (-Pscreenshots: them only; -PallTests: everything)
             it.useJUnit {
                 when {

@@ -1,5 +1,6 @@
 package app.mg4dash.shortcuts
 
+import app.mg4dash.ui.windowTextSize
 import app.mg4dash.ui.Toasts as ToastsUi
 import android.app.Activity
 import android.app.AlertDialog
@@ -9,7 +10,6 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -28,7 +28,7 @@ import kotlin.concurrent.thread
 /**
  * Home shortcuts: 4 × 2 slots, each empty, an app or an action
  * Home Assistant. Toucher = lancer ; appui long = modifier.
- * Storage: "sc_<n>" = "app|<component>" or "ha|<entity_id>|<label>".
+ * Storage: "sc_<n>" = "app|<component>", "ha|<entity_id>|<label>", "adb" or "call|<number>|<name>".
  */
 object Shortcuts {
     const val COLS = 4
@@ -38,20 +38,30 @@ object Shortcuts {
     sealed class Slot {
         object Empty : Slot()
         data class App(val component: ComponentName) : Slot()
-        data class Ha(val entityId: String, val label: String) : Slot() {
-            fun encode() = "ha|$entityId|$label"
+        /**
+         * [ask]: asked first or not, this shortcut's own choice (18/12: the same command may ask on a star and not on the
+         * screen); null: kept before that, it follows the old list by command ([asksFirst]). Written after the label, so
+         * that an older version still runs the command.
+         */
+        data class Ha(val entityId: String, val label: String, val ask: Boolean? = null) : Slot() {
+            fun encode() = "ha|$entityId|$label" + when (ask) { null -> ""; true -> "${ASK}1"; false -> "${ASK}0" }
 
             companion object {
                 fun decode(value: String?): Ha? {
                     if (value?.startsWith("ha|") != true) return null
                     val parts = value.split('|', limit = 3)
                     if (parts.size != 3 || parts[1].isBlank()) return null
-                    return Ha(parts[1], parts[2])
+                    val mark = parts[2].lastIndexOf(ASK)
+                    if (mark < 0) return Ha(parts[1], parts[2])
+                    return Ha(parts[1], parts[2].substring(0, mark), parts[2].substring(mark + 1) == "1")
                 }
+                private const val ASK = '\u001f'
             }
         }
         /** Turns ADB on, as the adbutil app (instead of launching it), with its state. */
         object Adb : Slot()
+        /** Calls a contact (18/12), kept with its name: callable with the phone's book not read yet. Never logged. */
+        data class Call(val number: String, val name: String) : Slot()
     }
 
     fun get(prefs: Prefs, i: Int): Slot {
@@ -61,6 +71,7 @@ object Shortcuts {
             "app" -> ComponentName.unflattenFromString(p.getOrElse(1) { "" })?.let { Slot.App(it) } ?: Slot.Empty
             "ha" -> Slot.Ha.decode(v) ?: Slot.Empty
             "adb" -> Slot.Adb
+            "call" -> v.split('|', limit = 3).let { c -> if (c.size == 3 && c[1].isNotBlank()) Slot.Call(c[1], c[2]) else Slot.Empty }
             else -> Slot.Empty
         }
     }
@@ -71,6 +82,7 @@ object Shortcuts {
             is Slot.App -> "app|" + s.component.flattenToString()
             is Slot.Ha -> s.encode()
             Slot.Adb -> "adb"
+            is Slot.Call -> "call|${s.number.replace("|", "")}|${s.name}"
         }
         // A new action starts with the automatic state (#97)
         prefs.raw.edit().putString("sc_$i", v).remove("sc_state_$i").apply()
@@ -176,13 +188,16 @@ object Shortcuts {
             }
             is Slot.Ha -> {
                 // Marked when it asks first (28/11)
-                label.text = if (asksFirst(prefs, slot.entityId)) "${slot.label} · ${activity.getString(R.string.ha_confirm_short)}" else slot.label
+                label.text = if (asksFirst(prefs, slot)) "${slot.label} · ${activity.getString(R.string.ha_confirm_short)}" else slot.label
                 bindHaState(activity, prefs, i, slot, icon, state)
             }
             Slot.Adb -> {
                 icon.setImageResource(R.drawable.ic_sc_adb); icon.setColorFilter(kit.color(R.color.text_value))
                 label.text = activity.getString(R.string.sc_adb)
                 showAdb(activity, state, null)
+            }
+            is Slot.Call -> {
+                icon.setImageDrawable(InitialDrawable(activity, slot.name)); label.text = slot.name
             }
         }
         cell.addView(icon, LinearLayout.LayoutParams(kit.dp(initial), kit.dp(initial)))
@@ -208,15 +223,16 @@ object Shortcuts {
         }
         cell.setOnClickListener {
             when (slot) {
-                Slot.Empty -> edit(activity, i, refresh)
+                Slot.Empty -> edit(activity, i, refresh = refresh)
                 is Slot.App -> launch(activity, slot.component)
                 is Slot.Ha -> runHa(activity, slot)
                 // Same as the shortcuts menu's tile: on at once on screen, the reading confirms it
                 Slot.Adb -> app.mg4dash.ui.ShortcutTiles.act(activity, app.mg4dash.ui.ShortcutTiles.Tile.ADB, adbShown(activity))
                     ?.let { showAdb(activity, state, it) }
+                is Slot.Call -> app.mg4dash.pages.PhoneActivity.placeCall(activity, slot.number)
             }
         }
-        cell.setOnLongClickListener { edit(activity, i, refresh); true }
+        cell.setOnLongClickListener { edit(activity, i, refresh = refresh); true }
         return cell
     }
 
@@ -238,6 +254,33 @@ object Shortcuts {
             "gate" in s || "portail" in s || "portal" in s || "cancello" in s || "poort" in s -> R.drawable.ic_gate
             else -> R.drawable.ic_ha
         }
+    }
+
+    /** A contact: its initial on a round, in the theme's colours. */
+    class InitialDrawable(context: Context, name: String) : Drawable() {
+        private val initial = name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
+        private val round = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = app.mg4dash.ui.Themes.color(context, R.color.lit) or 0xFF000000.toInt() }
+        private val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = app.mg4dash.ui.Soft.onLit(context, app.mg4dash.ui.Themes.color(context, R.color.panel) or 0xFF000000.toInt()); textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        override fun draw(c: android.graphics.Canvas) {
+            val b = bounds; val r = minOf(b.width(), b.height()) / 2f
+            c.drawCircle(b.exactCenterX(), b.exactCenterY(), r, round)
+            ink.textSize = r * 1.05f
+            c.drawText(initial, b.exactCenterX(), b.exactCenterY() - (ink.ascent() + ink.descent()) / 2, ink)
+        }
+        override fun setAlpha(a: Int) { round.alpha = a; ink.alpha = a }
+        override fun setColorFilter(f: android.graphics.ColorFilter?) { round.colorFilter = f; ink.colorFilter = f }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /** A contact to call: one of the Phone's favourites, or the phone's book when there is none. */
+    private fun pickCall(activity: Activity, onPick: (Slot.Call) -> Unit) {
+        val favs = PhoneFavorites.all(Prefs(activity))
+        if (favs.isEmpty()) { PhoneFavorites.pick(activity) { e -> onPick(Slot.Call(e.number, e.name)) }; return }
+        app.mg4dash.ui.Windows.pick(activity, activity.getString(R.string.sc_call), favs.map { it.name },
+            favs.map { InitialDrawable(activity, it.name) }) { w -> onPick(Slot.Call(favs[w].number, favs[w].name)) }
     }
 
     // ─── Applis ───
@@ -310,7 +353,8 @@ object Shortcuts {
 
     // ─── Editing a slot ───
 
-    fun edit(activity: Activity, i: Int, refresh: () -> Unit) {
+    /** [density]: the number of shortcuts can be chosen (the card; the Simple home has three). */
+    fun edit(activity: Activity, i: Int, density: Boolean = true, refresh: () -> Unit) {
         val prefs = Prefs(activity)
         val ha = get(prefs, i) as? Slot.Ha
         // Fork ASSE03 : sans Home Assistant (Fork.HOME_ASSISTANT)
@@ -319,17 +363,19 @@ object Shortcuts {
             activity.getString(R.string.sc_app),
             activity.getString(R.string.sc_ha).takeIf { haOn },
             activity.getString(R.string.sc_adb),
+            activity.getString(R.string.sc_call),
             ha?.let { activity.getString(R.string.sc_state) },
             activity.getString(R.string.sc_clear),
-            activity.getString(R.string.sw_fav_count),
+            if (density) activity.getString(R.string.sw_fav_count) else null,
             activity.getString(R.string.st_ha_settings).takeIf { haOn },
         ).toTypedArray()
         app.mg4dash.ui.Windows.pick(activity, activity.getString(R.string.sc_edit), choices.toList()) { w ->
                 when (choices[w]) {
                     choices[0] -> pickApp(activity, choices[0]) { cn -> if (cn != null) { set(prefs, i, Slot.App(cn)); refresh() } }
-                    activity.getString(R.string.sc_ha) -> pickHa(activity) { set(prefs, i, it); refresh() }
+                    activity.getString(R.string.sc_ha) -> pickHa(activity, get(prefs, i) as? Slot.Ha) { set(prefs, i, it); refresh() }
                     activity.getString(R.string.sc_clear) -> { set(prefs, i, Slot.Empty); refresh() }
                     activity.getString(R.string.sc_adb) -> { set(prefs, i, Slot.Adb); refresh() }
+                    activity.getString(R.string.sc_call) -> pickCall(activity) { set(prefs, i, it); refresh() }
                     activity.getString(R.string.sw_fav_count) -> pickDensity(activity, refresh)
                     activity.getString(R.string.st_ha_settings) -> app.mg4dash.settings.SettingsActivity.openHa(activity)
                     else -> if (ha != null) pickState(activity, i, ha, refresh)
@@ -384,8 +430,8 @@ object Shortcuts {
 
     private val HA_DOMAINS = listOf("script", "automation", "scene", "button", "input_button", "cover", "switch", "light", "lock", "input_boolean")
 
-    /** Lists Home Assistant's actionable entities and lets the user choose. */
-    internal fun pickHa(activity: Activity, onPick: (Slot.Ha) -> Unit) {
+    /** Lists Home Assistant's actionable entities and lets the user choose; [current]: what the shortcut runs now. */
+    internal fun pickHa(activity: Activity, current: Slot.Ha? = null, onPick: (Slot.Ha) -> Unit) {
         val prefs = Prefs(activity)
         if (!prefs.haConfigured) {
             app.mg4dash.ui.Toasts.show(activity, R.string.ha_not_configured, long = true); return
@@ -409,7 +455,7 @@ object Shortcuts {
                 searchList(activity, activity.getString(R.string.sc_ha), labels) { w ->
                     result[w].let { (id, name) ->
                         val slot = Slot.Ha(id, name.ifBlank { id.substringAfter('.') })
-                        confirmChoice(activity, prefs, slot, onPick)
+                        confirmChoice(activity, prefs, slot, current, onPick)
                     }
                 }
             }
@@ -420,15 +466,15 @@ object Shortcuts {
      * The chosen HA command's last step (28/11): a box "Ask for confirmation first" (for a garage door, a gate…),
      * the shortcut kept only with the usual OK button.
      */
-    private fun confirmChoice(activity: Activity, prefs: Prefs, slot: Slot.Ha, onPick: (Slot.Ha) -> Unit) {
-        var ask = asksFirst(prefs, slot.entityId)
+    private fun confirmChoice(activity: Activity, prefs: Prefs, slot: Slot.Ha, current: Slot.Ha?, onPick: (Slot.Ha) -> Unit) {
+        var ask = asksFirst(prefs, current?.takeIf { it.entityId == slot.entityId } ?: slot)
         val sw = app.mg4dash.ui.SwitchView(activity).apply { on = ask }
         val group = app.mg4dash.ui.Rows.group(activity)
         app.mg4dash.ui.Rows.add(group, app.mg4dash.ui.Rows.row(activity, activity.getString(R.string.ha_send_ask),
             activity.getString(R.string.ha_send_ask_desc), sw) { ask = !ask; sw.on = ask })
         lateinit var d: android.app.AlertDialog
         val ok = app.mg4dash.ui.Rows.actionButton(activity, activity.getString(R.string.sc_done)) {
-            setAsksFirst(prefs, slot.entityId, ask); d.dismiss(); onPick(slot)
+            d.dismiss(); onPick(slot.copy(ask = ask))
         }
         d = app.mg4dash.ui.Windows.show(activity, slot.label, group, buttons = listOf(ok))
     }
@@ -442,8 +488,7 @@ object Shortcuts {
      */
     fun searchList(activity: Activity, title: String, labels: List<String>, onPick: (Int) -> Unit) {
         val kit = Kit(activity)
-        fun norm(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").lowercase()
+        fun norm(t: String) = app.mg4dash.system.SearchText.key(t)
         val keys = labels.map { norm(it) }
         var shown = labels.indices.toList()
         // Close lines: as many as possible stay visible above the keyboard (#93)
@@ -451,7 +496,7 @@ object Shortcuts {
             override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View =
                 (super.getView(position, convertView, parent) as android.widget.TextView).apply {
                     minimumHeight = 0; minHeight = 0
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    windowTextSize(20f)
                     setPadding(kit.dp(8), kit.dp(7), kit.dp(8), kit.dp(7))
                 }
         }
@@ -460,7 +505,7 @@ object Shortcuts {
             hint = activity.getString(R.string.sc_search)
             setTextColor(kit.color(R.color.text_value)); setHintTextColor(kit.color(R.color.text_title))
             setSingleLine()
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            windowTextSize(20f)
             setPadding(kit.dp(8), kit.dp(4), kit.dp(8), kit.dp(8))
         }
         val box = kit.column().apply {
@@ -507,16 +552,11 @@ object Shortcuts {
         else -> "homeassistant/toggle"
     }
 
-    /** Commands sent only after a big confirmation window (28/11: a garage door, a gate). */
+    /** Commands sent only after a big confirmation window (28/11: a garage door, a gate), for the shortcuts kept before 18/12; no longer written. */
     private const val KEY_CONFIRM = "ha_confirm"
 
-    fun asksFirst(prefs: Prefs, entityId: String) = entityId in (prefs.raw.getStringSet(KEY_CONFIRM, null) ?: emptySet())
-
-    fun setAsksFirst(prefs: Prefs, entityId: String, ask: Boolean) {
-        val set = (prefs.raw.getStringSet(KEY_CONFIRM, null) ?: emptySet()).toMutableSet()
-        if (ask) set += entityId else set -= entityId
-        prefs.raw.edit().putStringSet(KEY_CONFIRM, set).apply()
-    }
+    /** This shortcut asks first: its own choice, else the old list's for its command. */
+    fun asksFirst(prefs: Prefs, slot: Slot.Ha) = slot.ask ?: (slot.entityId in (prefs.raw.getStringSet(KEY_CONFIRM, null) ?: emptySet()))
 
     /** Runs an HA command, or first asks with a big window when it is marked so ([asksFirst]). */
     fun runHa(context: Context, slot: Slot.Ha) {
@@ -526,7 +566,7 @@ object Shortcuts {
             ToastsUi.show(app, R.string.ha_not_configured, long = true)
             return
         }
-        if (asksFirst(prefs, slot.entityId)) {
+        if (asksFirst(prefs, slot)) {
             app.startActivity(android.content.Intent(app, HaConfirmActivity::class.java)
                 .putExtra(HaConfirmActivity.EXTRA_ENTITY, slot.entityId).putExtra(HaConfirmActivity.EXTRA_LABEL, slot.label)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

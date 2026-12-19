@@ -1,17 +1,19 @@
 package app.mg4dash.system
 
+import app.mg4dash.ui.PopupLeds
+import app.mg4dash.ui.VolumeBar
 import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
 
 /**
- * MG4Dash's language (29/11): the car's, or one of the eight it is written in, chosen in Settings › General ›
+ * MG4Dash's language (29/11): the car's, or one of the nine it is written in, chosen in Settings › General ›
  * Language and formats. A chosen language no longer follows the car's.
  */
 object AppLanguage {
     /** The languages MG4Dash is written in, with their own names. */
-    val CODES = listOf("en", "fr", "de", "es", "it", "nl", "tr", "cs")
-    val NAMES = listOf("English", "Français", "Deutsch", "Español", "Italiano", "Nederlands", "Türkçe", "Čeština")
+    val CODES = listOf("en", "fr", "de", "es", "it", "nl", "tr", "cs", "el")
+    val NAMES = listOf("English", "Français", "Deutsch", "Español", "Italiano", "Nederlands", "Türkçe", "Čeština", "Ελληνικά")
 
     /** The language chosen ("" = the car's). */
     fun chosen(c: Context): String = try { Prefs(c).appLanguage.takeIf { it in CODES } ?: "" } catch (_: Throwable) { "" }
@@ -44,6 +46,12 @@ object AppLanguage {
     /** The application's own resources (services, toasts, cards drawn with its context) in the chosen language. */
     @Suppress("DEPRECATION")
     fun applyToApp(app: Context) {
+        apply(app)
+        // The climate pop-up's window, made ahead, keeps its words: made again in the new language
+        PopupLeds.themeChanged(); VolumeBar.themeChanged()
+    }
+
+    private fun apply(app: Context) {
         try {
             val locale = chosen(app).ifEmpty { null }?.let { Locale(it) } ?: car()
             Locale.setDefault(locale)

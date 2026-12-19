@@ -28,6 +28,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.mg4dash.ui.Soft
+import app.mg4dash.ui.corners
+import app.mg4dash.ui.edge
+import app.mg4dash.ui.titleSpacing
 import app.mg4dash.ui.put
 import app.mg4dash.ui.putImage
 import app.mg4dash.ui.putTint
@@ -111,6 +115,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             if (savedInstanceState == null) {
                 app.mg4dash.sound.SoundTrigger.onBootOrAppStart(this)
             }
+            openTour(savedInstanceState == null)
             return
         }
         registerReceiver(callChanged, android.content.IntentFilter("android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"))
@@ -118,6 +123,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet
+        Soft.wordsIn(b.root)
+        listOf(b.chipAc, b.chipAuto, b.chipEco).forEach { Soft.button(it) }
+        b.climateCard.setTag(R.id.card_warm, true)
         app.mg4dash.system.StartTimes.mark("home: layout inflated")
         homePicture(b.root)
         b.fanGauge.segments = VehicleState.FAN_MAX
@@ -135,6 +143,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         mapLayout = slotLayout != HomeSlots.Layout.FULL
         builtCardPower = cardPower
         builtCardsOff = prefs.cardsOff
+        builtPowerVa = prefs.powerVa; builtXpower = prefs.xpower; builtHeatedSeats = prefs.heatedSeats
         if (cardPower) buildPowerEnergyCard()
         else if (!mapLayout && !Dock.vertical(this)) compactEnergyCard()
         if (!mapLayout && !Dock.vertical(this)) compactClimateCard(b.climateCard)
@@ -154,6 +163,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         wireClimate()
         wireMedia()
         mediaStyle = app.mg4dash.ui.MediaStyle.apply(this, b)
+        mediaLyrics = mediaStyle?.let { app.mg4dash.cards.MediaLyrics(this, it) }
         wireCards()
         applySlots()
         // Web app detached over home before: detached again once the cards are laid out
@@ -166,8 +176,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         if (savedInstanceState?.getBoolean(KEY_MAP_FULL) == true || mapFullOnRecreate) b.mapCard.post { setMapFullscreen(true) }
         mapFullOnRecreate = false
         // Gesture tutorial: once after a first install, or when asked from the settings
-        if (savedInstanceState == null && intent?.getBooleanExtra(app.mg4dash.ui.Tutorial.EXTRA_SHOW, false) == true) b.root.post { app.mg4dash.ui.Tutorial.show(this) }
-        else if (savedInstanceState == null) app.mg4dash.ui.Tutorial.showIfPending(this)
+        openTour(savedInstanceState == null)
         // Cards' edit mode asked from Settings › Home (#97)
         if (savedInstanceState == null && intent?.getBooleanExtra(app.mg4dash.ui.CardsEditor.EXTRA_EDIT, false) == true) b.root.post { editCards() }
         // Layout changed in the edit mode (#38): back in it over the new grid
@@ -297,7 +306,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b.mapCard.tag = app.mg4dash.ui.FadeOutline.FRONT
         // The map's own clip at the cards' corners: rounder (20 dp), it showed under the card's outline and differed
         // from its detached window (#15)
-        b.mapHolder.radiusDp = app.mg4dash.ui.FadeOutline.RADIUS
+        b.mapHolder.radiusDp = app.mg4dash.ui.FadeOutline.radiusDp(this)
         shortcutsHolder = LinearLayout(this, null, 0, R.style.Panel).apply { orientation = LinearLayout.VERTICAL; background = null; elevation = 0f }
         // Web app (#97): the page itself is only loaded when shown
         val web = app.mg4dash.ui.WebCard(this).also { webCard = it }
@@ -391,6 +400,16 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
      * Gesture tour (#97): each step points at the place its widget has now. The trip, power and phone
      * step goes to their place if it has several cards, otherwise to another place with several (not the map's).
      */
+    /**
+     * The gesture tour asked from the settings, or still to see ([fresh]: home opened, not rebuilt). On a new install the
+     * choice of the home screen comes first, and comes back when home is rebuilt under it.
+     */
+    private fun openTour(fresh: Boolean) {
+        val tour = app.mg4dash.ui.Tutorial
+        if (fresh && intent?.getBooleanExtra(tour.EXTRA_SHOW, false) == true) { window.decorView.post { tour.show(this) }; return }
+        if (fresh || tour.reopen || app.mg4dash.ui.HomeChooser.pending(this)) tour.showIfPending(this)
+    }
+
     override fun tutorialView(id: Int): View? {
         if (simpleMode) return null
         fun place(f: SlotFrame?) = f?.box
@@ -447,12 +466,6 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // Smaller versions in a small place: consumption, map without + and −, one row of shortcuts
         // The contract's cards: their place, in one common shape
         homeCards.forEach { (c, h) -> frameOf(c)?.slot?.size?.let { h.place(app.mg4dash.cards.CardPlace(it)) } }
-        // The alerter works while its card is in a place, shown or not (its alerts go over Android Auto)
-        // Fork ASSE03 (09/12) : la limitation du module de l'écran conducteur vient de l'avertisseur : lancé pour lui
-        // aussi sans la carte, mais alors sans ses alertes
-        val radarCard = frameOf(Card.RADAR) != null
-        val forCluster = !BuildConfig.MOCK && prefs.clusterModule
-        if (radarCard || forCluster) app.mg4dash.radar.RadarRepo.start(this, alerts = radarCard) else app.mg4dash.radar.RadarRepo.stop()
         applyMapButtons()
         placeMapInfo()
         applyFog()
@@ -549,7 +562,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         handler.removeCallbacks(sleep)
         if (awake !== f) {
             awake?.box?.foreground = null
-            f?.box?.foreground = app.mg4dash.ui.FadeOutline.Awake(resources.displayMetrics.density, color(R.color.accent_action), dp(3).toFloat())
+            f?.box?.foreground = app.mg4dash.ui.FadeOutline.Awake(resources.displayMetrics.density, color(R.color.accent_action), dp(3).toFloat(), radius = app.mg4dash.ui.FadeOutline.radius(this))
             awake = f
             floatWeb?.dockOutline(f?.shown == Card.WEB)
             // The App card's window in its card (#98): its outline lit as the web app's, and the map moved with one finger while awake
@@ -775,13 +788,13 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // In a quarter, the heated seats are on the climate page ("More")
         if (CarBridge.heatingShown(this)) b.climHeader.visibility = if (size == HomeSlots.Size.HALF || size == null) View.VISIBLE else View.GONE
         val plus = climatePlus ?: TextView(this).apply {
-            text = getString(R.string.big_more); gravity = Gravity.CENTER; isAllCaps = true
+            text = getString(R.string.big_more); gravity = Gravity.CENTER; isAllCaps = !Soft.on(context)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, b.chipAc.textSize); typeface = b.chipAc.typeface
             setTextColor(b.chipAc.textColors); background = b.chipAc.background.constantState?.newDrawable()?.mutate()
             letterSpacing = b.chipAc.letterSpacing
             setOnClickListener { startActivity(Intent(this@MainActivity, ClimateActivity::class.java)) }
             powerRow.addView(this, LinearLayout.LayoutParams(b.chipAc.layoutParams as LinearLayout.LayoutParams))
-            climatePlus = this
+            climatePlus = this; Soft.button(this)
         }
         plus.visibility = if (quarter) View.VISIBLE else View.GONE
         if (size != HomeSlots.Size.BAND) return
@@ -933,7 +946,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             else app.mg4dash.ui.ClimateFx.intensity(set - out)
         if (k <= 0f && climateFx == null) return
         val fx = climateFx ?: app.mg4dash.ui.ClimateFx.Effect(resources.displayMetrics.density,
-            app.mg4dash.ui.FadeOutline.RADIUS * resources.displayMetrics.density,
+            app.mg4dash.ui.FadeOutline.radius(this),
             if (app.mg4dash.ui.Themes.isLight(this)) 1f else 0.75f).also { climateFx = it; b.climateCard.foreground = it }
         fx.set(shown?.level == 1, k)
     }
@@ -989,38 +1002,16 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             }
     }
 
-    /** The energy card's options (17/11, once in Settings › Home): live power in it, volts and amps, back to it plugged in. */
-    private var energyBuiltWith: Pair<Boolean, Boolean>? = null
+    /** What the energy and power cards were built with: the volts and amps, the power's scale. */
+    private var builtPowerVa = false
+    private var builtXpower = false
 
-    private fun energyOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup {
-        energyBuiltWith = prefs.energyCardPower to prefs.powerVa
-        fun t(res: Int) = getString(res, "").trimEnd(' ', ':', ' ', ' ')
-        return popup
-            .toggle(t(R.string.st_energy_card_power), getString(R.string.st_energy_card_power_desc), { prefs.energyCardPower }) { prefs.energyCardPower = it }
-            .toggle(t(R.string.st_power_va), getString(R.string.st_power_va_desc), { prefs.powerVa }) { prefs.powerVa = it }
-            .toggle(t(R.string.st_stack_auto), null, { prefs.stackAuto }) { prefs.stackAuto = it }
-            // V2L on plugging in (#82, here since 24/11): a warning on enabling, the discharge then starts with no other action
-            .toggle(getString(R.string.st_v2l_auto), getString(R.string.st_v2l_auto_desc), { prefs.v2lAuto }) { on ->
-                if (!on) prefs.v2lAuto = false
-                else app.mg4dash.ui.Windows.confirm(this, getString(R.string.st_v2l_auto), getString(R.string.st_v2l_auto_warning),
-                    getString(R.string.st_v2l_auto_enable), danger = false) { prefs.v2lAuto = true; popup.refresh() }
-            }
-            // Charge and V2L history (01/12/2026): on by default, and the history itself
-            .toggle(getString(R.string.chg_record), getString(R.string.chg_record_desc), { prefs.chargeHistory }) { prefs.chargeHistory = it; renderCharge() }
-            .action(getString(R.string.chg_history_title), null, getString(R.string.chg_open)) {
-                startActivity(android.content.Intent(this, app.mg4dash.pages.ChargeHistoryActivity::class.java))
-            }
-            // On plugging in (#29, 30/11): the Energy page, and the car switched off on a slow charger; both off by default
-            .toggle(getString(R.string.st_plug_energy), getString(R.string.st_plug_energy_desc), { prefs.plugEnergyPage }) { prefs.plugEnergyPage = it }
-            .toggle(getString(R.string.st_plug_off), getString(R.string.st_plug_off_desc), { prefs.plugPowerOff }) { prefs.plugPowerOff = it }
-            // Power shown in this card: there is no Power card, so its options (XPower, full-throttle effects) live here
-            .let { if (cardPower) powerOptions(it) else it }
-    }
+    private fun energyOptions(popup: app.mg4dash.ui.OptionsPopup) =
+        app.mg4dash.cards.CardWindows.energy(this, popup, power = cardPower) { renderCharge() }
 
-    /** The card is built with these two: rebuilt at once when either changed (21/11: V / A did not show until home was built again). */
+    /** The card is built with these: rebuilt at once when one changed (21/11: V / A did not show until home was built again). */
     private fun energyOptionsClosed() {
-        if (energyBuiltWith?.let { it != (prefs.energyCardPower to prefs.powerVa) } == true) app.mg4dash.ui.Themes.recreateSmooth(this)
-        else powerOptionsClosed()
+        if (prefs.energyCardPower != builtCardPower || prefs.powerVa != builtPowerVa || prefs.xpower != builtXpower) app.mg4dash.ui.Themes.recreateSmooth(this)
     }
 
     /**
@@ -1066,6 +1057,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         super.onResume()
         app.mg4dash.system.Profiles.onSwitch(onProfileSwitch)
         CarBridge.setForeground(true)
+        // The speed camera alerter, on every home style: this profile's switch (its card no longer decides)
+        app.mg4dash.radar.RadarWarner.sync(this)
         // As the stock launcher: back in front (Home), the SAIC phone's call shrinks to its floating card (#93)
         if (!BuildConfig.MOCK) app.mg4dash.system.SaicPhone.onHome(this)
         // "policy_control" merged again with MG4Control's apps (#248), CarPlay taken out (#104)
@@ -1077,6 +1070,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // Home layout changed in the settings: rebuild the screen
         if ((prefs.homeStyle == 1) != simpleMode || (!simpleMode && HomeSlots.layoutOf(prefs) != slotLayout) || Dock.vertical(this) != builtVertical || (builtVertical && Dock.rightSide(this) != builtRight) || prefs.shortcutsMenu != builtShortcuts || prefs.hideTitles != builtHideTitles ||
             CarBridge.heatingKey(this) != builtHeating || (!simpleMode && cardPower != builtCardPower) || (!simpleMode && prefs.cardsOff != builtCardsOff) ||
+            (!simpleMode && (prefs.powerVa != builtPowerVa || prefs.xpower != builtXpower)) ||
             prefs.connectionIcons != builtConnections ||
             app.mg4dash.ui.Themes.signature(this) != themeSig) { app.mg4dash.ui.Themes.recreateSmooth(this); return }
         // Map app uninstalled in the meantime (#54): back to the OpenStreetMap map
@@ -1224,14 +1218,16 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         header.gravity = Gravity.CENTER
         val d = resources.displayMetrics.density
         fun chip(icon: Int, mirror: Boolean, onClick: () -> Unit) = android.widget.FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.bg_chip); isClickable = true; isFocusable = true
+            // Soft: heating is lit in its own warm colour
+            val soft = Soft.on(context)
+            setBackgroundResource(if (soft) R.drawable.bg_chip_heat else R.drawable.bg_chip); isClickable = true; isFocusable = true
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(icon); isDuplicateParentStateEnabled = true; if (mirror) scaleX = -1f
-                imageTintList = androidx.core.content.ContextCompat.getColorStateList(this@MainActivity, R.color.chip_text)
+                imageTintList = androidx.core.content.ContextCompat.getColorStateList(this@MainActivity, if (soft) R.color.chip_text_heat else R.color.chip_text)
             }, android.widget.FrameLayout.LayoutParams((36 * d).toInt(), (36 * d).toInt(), Gravity.CENTER))
             // Seat level (1 to 3), small, at the top right
             addView(TextView(this@MainActivity).apply {
-                tag = "level"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(color(R.color.accent_action))
+                tag = "level"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(color(R.color.lit_icon))
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (8 * d).toInt() })
             setOnClickListener { onClick() }
@@ -1317,93 +1313,15 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         homeCards[Card.CLIMATE]?.let { h -> h.options(app.mg4dash.ui.OptionsPopup(this, getString(Card.CLIMATE.label), Card.CLIMATE.icon))?.show { h.optionsClosed() } }
     }
 
-    /** The climate card's options: the temperature calibration (it opens its own window). */
-    /**
-     * The power card's options (24/11, once in Settings): MG4 XPower (the power's scale), the effects of a full
-     * throttle (one or more ticked, one drawn each time; none: none) and their sounds.
-     */
-    private fun powerOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup {
-        powerBuiltXpower = prefs.xpower
-        val fx = app.mg4dash.ui.PowerFx
-        popup.toggle(getString(R.string.st_instant_cons), getString(R.string.st_instant_cons_desc), { prefs.instantCons }) { prefs.instantCons = it }
-            .toggle(getString(R.string.st_xpower), getString(R.string.st_xpower_desc), { prefs.xpower }) { prefs.xpower = it }
-            .note(getString(R.string.st_power_fx_desc))
-        listOf(fx.LIGHTNING to R.string.fx_lightning, fx.FLAMES to R.string.fx_flames, fx.HYPERSPACE to R.string.fx_hyperspace).forEach { (v, name) ->
-            popup.check(getString(name), { v in prefs.powerFxSet }) { on ->
-                prefs.powerFxSet = if (on) prefs.powerFxSet + v else prefs.powerFxSet - v
-                if (on) app.mg4dash.ui.FxSound.play(this, v, prefs.fxVolume)
-            }
-        }
-        var trials = 0
-        return popup.toggle(getString(R.string.st_fx_sound), null, { prefs.fxSound }) { on ->
-            prefs.fxSound = on
-            if (on) app.mg4dash.ui.FxSound.play(this, app.mg4dash.ui.FxSound.trialStyle(prefs.powerFxSet, trials++), prefs.fxVolume)
-        }.slider(getString(R.string.st_fx_volume), 100, { prefs.fxVolume }, { if (it == 0) getString(R.string.st_fx_volume_off) else "$it %" }, { prefs.fxSound }) { v ->
-            prefs.fxVolume = v
-            app.mg4dash.ui.FxSound.play(this, app.mg4dash.ui.FxSound.trialStyle(prefs.powerFxSet, trials++), v)
-        }
-    }
-
-    private var powerBuiltXpower: Boolean? = null
+    private fun powerOptions(popup: app.mg4dash.ui.OptionsPopup) = app.mg4dash.cards.CardWindows.power(this, popup)
 
     /** XPower changes the power's scale: the card is built again. */
-    private fun powerOptionsClosed() {
-        if (powerBuiltXpower?.let { it != prefs.xpower } == true) app.mg4dash.ui.Themes.recreateSmooth(this)
-    }
+    private fun powerOptionsClosed() { if (prefs.xpower != builtXpower) app.mg4dash.ui.Themes.recreateSmooth(this) }
 
-    /** The media card's options (28/11, from Settings › Media and sound): what plays when MG4Dash starts. */
-    internal fun mediaOptions() {
-        val popup = app.mg4dash.ui.OptionsPopup(this, getString(R.string.st_media), R.drawable.ic_music)
-        // By category (12/12): playback, display, then Radio Dash's radio and FM station logos
-        popup.section(getString(R.string.st_media_cat_playback))
-        val sources = listOf(getString(R.string.st_src_auto), getString(R.string.st_src_car), "Radio", "Bluetooth", "USB", "CarPlay / Android Auto")
-        popup.choice(getString(R.string.st_start_source), getString(R.string.st_start_source_desc), sources, { prefs.startSource }) { prefs.startSource = it }
-        popup.choice(getString(R.string.st_start_playback), null,
-            listOf(getString(R.string.st_play_resume), getString(R.string.st_play_pause), getString(R.string.st_play_play)), { prefs.startPlayback }) { prefs.startPlayback = it }
-        popup.toggle(getString(R.string.st_pause_ready), getString(R.string.st_pause_ready_desc), { prefs.pauseOutOfReady }) { prefs.pauseOutOfReady = it }
-        popup.section(getString(R.string.st_media_cat_display))
-        popup.toggle(getString(R.string.st_media_hide_art), null, { prefs.mediaHideArt }) { prefs.mediaHideArt = it; renderMedia(MediaHub.now.value) }
-        // Only for those with Radio Dash: DAB and FM as two home sources; AM where the radio has it (not the SWI69 family)
-        var watch: android.database.ContentObserver? = null
-        if (app.mg4dash.system.RadioDashUpdater.installed(this)) {
-            // Too tall for the screen in one column: Radio Dash's two categories in columns of their own
-            popup.column()
-            popup.section(getString(R.string.st_media_cat_radio))
-            popup.toggle(getString(R.string.st_radio_bands), getString(R.string.st_radio_bands_desc), { prefs.radioDashBands }) { prefs.radioDashBands = it }
-            // FM reception country for the station logos (#210): automatic (with the country found) or any country
-            val fm = app.mg4dash.system.FmCountry
-            val countries = fm.countries()
-            fun auto() = fm.name(fm.current(this) ?: fm.detected(this))?.let { getString(R.string.st_fm_country_auto_found, it) } ?: getString(R.string.st_fm_country_auto)
-            popup.choice(getString(R.string.st_fm_country), { getString(R.string.st_fm_country_desc) }, { listOf(auto()) + countries.map { it.second } },
-                { fm.manual(this).let { m -> if (m.isEmpty()) 0 else countries.indexOfFirst { it.first == m } + 1 } }) { i ->
-                fm.setManual(this, if (i == 0) "" else countries[i - 1].first)
-            }
-            if (app.mg4dash.system.Firmware.family != app.mg4dash.system.Firmware.Family.A9)
-                popup.toggle(getString(R.string.st_radio_am), getString(R.string.st_radio_am_desc), { prefs.radioDashAm }) { prefs.radioDashAm = it; app.mg4dash.ui.Themes.publish(this) }
-            // Trial (MG4Radio #6): the stock radio switched off, the wheel's keys then only reach Radio Dash (LEGACY only)
-            if (app.mg4dash.system.StockRadioSwitch.offered(this))
-                popup.toggle(getString(R.string.st_stock_radio_off), getString(R.string.st_stock_radio_off_desc),
-                    { app.mg4dash.system.StockRadioSwitch.option(this) }) { on -> Thread({ app.mg4dash.system.StockRadioSwitch.setOption(this, on) }, "stock-radio").start() }
-            // Trial: Radio Dash takes the radio back from the stock radio's service (LEGACY only)
-            if (app.mg4dash.system.StockRadioTakeover.offered(this))
-                popup.toggle(getString(R.string.st_stock_radio_takeover), getString(R.string.st_stock_radio_takeover_desc),
-                    { app.mg4dash.system.StockRadioTakeover.option(this) }) { on -> Thread({ app.mg4dash.system.StockRadioTakeover.setOption(this, on) }, "stock-radio").start() }
-            // FM station logos (#210, 12/12): layout, download, what Radio Dash keeps
-            val logos = app.mg4dash.system.FmLogos
-            popup.column()
-            popup.section(getString(R.string.st_media_cat_logos))
-            popup.choice(getString(R.string.st_fm_logo_layout), null, listOf(getString(R.string.st_fm_logo_right), getString(R.string.st_fm_logo_watermark)),
-                { prefs.fmLogoStyle }) { prefs.fmLogoStyle = it; renderMedia(MediaHub.now.value) }
-            popup.toggle(getString(R.string.st_fm_logos_download), getString(R.string.st_fm_logos_download_desc), { prefs.fmLogosDownload }) { logos.setDownload(this, it) }
-            popup.liveAction({ logos.cache(this)?.let { (n, b) -> getString(R.string.st_fm_logos_kept, n, android.text.format.Formatter.formatShortFileSize(this, b)) } },
-                getString(R.string.st_fm_logos_clear)) { logos.clear(this) }
-            // The kept logos' line follows Radio Dash while the window is open
-            watch = object : android.database.ContentObserver(handler) { override fun onChange(self: Boolean) = popup.refresh() }.also {
-                try { contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(logos.KEY_CACHE), false, it) } catch (_: Exception) {}
-            }
-        }
-        popup.show { watch?.let { try { contentResolver.unregisterContentObserver(it) } catch (_: Exception) {} } }
-    }
+    /** The media card's options, here and on the Simple home. */
+    internal fun mediaOptions() = app.mg4dash.cards.CardWindows.media(this,
+        changed = { if (simpleMode) simple?.renderMedia(MediaHub.now.value) else renderMedia(MediaHub.now.value) },
+        lyrics = { if (simpleMode) simple?.mediaLyrics?.refresh() else mediaLyrics?.refresh() })
 
     /** The shortcuts card's options (24/11): Home Assistant, which its shortcuts use. */
     private fun shortcutsOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup =
@@ -1412,28 +1330,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             app.mg4dash.settings.SettingsActivity.openHa(this)
         }
 
-    private fun climateOptions(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup {
-        climateBuiltWith = prefs.heatedSeats
-        // From Settings › Vehicle (24/11): what belongs to the climate is set on its card
-        popup.choice(getString(R.string.st_heated), null, listOf(getString(R.string.st_mode_auto_short), getString(R.string.yes), getString(R.string.no)),
-            { prefs.heatedSeats }) { prefs.heatedSeats = it }
-            .toggle(getString(R.string.st_climhold), getString(R.string.st_climhold_desc), { prefs.climateHoldEnabled }) { prefs.climateHoldEnabled = it }
-            .choice(getString(R.string.st_clim_start), getString(R.string.st_clim_start_desc),
-                listOf(getString(R.string.st_clim_start_nothing), getString(R.string.st_clim_start_last), getString(R.string.st_clim_start_on),
-                    getString(R.string.st_clim_start_off)), { prefs.climateAtStart }) { prefs.climateAtStart = it }
-            .toggle(getString(R.string.st_air_neutral), null, { prefs.airNeutral }) { prefs.airNeutral = it; renderClimate(CarBridge.state.value) }
-        if (app.mg4dash.system.Firmware.family == app.mg4dash.system.Firmware.Family.LEGACY)
-            popup.toggle(getString(R.string.st_hide_saic_climate), getString(R.string.st_hide_saic_climate_desc), { prefs.hideSaicClimate }) { prefs.hideSaicClimate = it }
-        // The fine adjustments right here (24/11, once a menu of their own)
-        return app.mg4dash.ui.TempCalibration.addTo(this, popup) { renderClimate(CarBridge.state.value) }
-    }
-
-    private var climateBuiltWith: Int? = null
+    private fun climateOptions(popup: app.mg4dash.ui.OptionsPopup) = app.mg4dash.cards.CardWindows.climate(this, popup) { renderClimate(CarBridge.state.value) }
 
     /** The seats' and wheel's buttons follow the setting at once. */
-    private fun climateOptionsClosed() {
-        if (climateBuiltWith?.let { it != prefs.heatedSeats } == true) app.mg4dash.ui.Themes.recreateSmooth(this)
-    }
+    private fun climateOptionsClosed() { if (prefs.heatedSeats != builtHeatedSeats) app.mg4dash.ui.Themes.recreateSmooth(this) }
+    private var builtHeatedSeats = 0
 
     /** Press = one step; hold = repeat every 350 ms. */
     private fun repeatOnHold(view: View, action: () -> Unit) {
@@ -1454,7 +1355,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         val on = s.hvacOn == true
         val known = s.connected && s.hvacOn != null
         b.climPower.isSelected = on
-        b.climPower.putTint(color(if (on) R.color.accent_action else R.color.text_sub))
+        b.climPower.putTint(color(if (on) R.color.lit_icon else R.color.idle_icon))
         b.temp.put(if (on || s.driverTemp != null) VehicleState.tempLabel(s.driverTemp) else getString(R.string.no_data))
         b.temp.setTextColor(color(if (on) R.color.text_value else R.color.text_disabled))
         renderClimateFx(s)
@@ -1474,10 +1375,10 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b.fanGauge.onColor = when {
             auto -> color(R.color.text_disabled)
             neutralAir -> neutralColour
-            else -> color(R.color.accent_cold)
+            else -> color(R.color.fan)
         }
         // The spinning fan beside it too (05/12)
-        b.fanIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (neutralAir) neutralColour else color(R.color.accent_cold))
+        b.fanIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (neutralAir) neutralColour else color(R.color.fan_icon))
         b.fanGauge.value = if (on && !auto) (s.fanSpeed ?: 0) else 0
         spinFan(on && (auto || (s.fanSpeed ?: 0) > 0))
         // In AUTO the gauge gives way to "AUTO · flow" centred between the fan and the + (#34): "AUTO"
@@ -1505,7 +1406,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 .joinToString("  ·  ")
             else -> s.fanSpeed?.toString() ?: "—"
         })
-        b.fanValue.setTextColor(color(if (auto) R.color.accent_cold else if (on) R.color.text_value else R.color.text_disabled))
+        b.fanValue.setTextColor(color(if (auto) R.color.fan else if (on) R.color.text_value else R.color.text_disabled))
         b.fanValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (auto) 20f else if (!on) 16f else 20f)
         b.chipAuto.isSelected = s.autoOn == true
         // AUTO flow shows on the fan line: no more bars in the button (#34)
@@ -1701,6 +1602,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     // ── Media ────────────────────────────────────────────────────────────────
 
     private var mediaStyle: app.mg4dash.ui.MediaStyle? = null
+    /** The media card's lyrics button (an option). */
+    private var mediaLyrics: app.mg4dash.cards.MediaLyrics? = null
     private var shownArt: android.graphics.Bitmap? = null
 
     private fun wireMedia() {
@@ -2422,7 +2325,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             })
             addView(TextView(this@MainActivity).apply {
                 text = title; setTextColor(color(R.color.text_title)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                letterSpacing = 0.12f; maxLines = 1; gravity = Gravity.CENTER
+                titleSpacing = 0.12f; maxLines = 1; gravity = Gravity.CENTER; Soft.words(this)
             })
         }
 
@@ -2776,7 +2679,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             setPadding((10 * d).toInt(), 0, (14 * d).toInt(), 0)
             compoundDrawablePadding = (7 * d).toInt()
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 17 * d; setColor(color(R.color.button_idle)); setStroke((1.5f * d).toInt(), color(R.color.panel_border))
+                corners(this@MainActivity, 17 * d); setColor(color(R.color.button_idle)); edge(this@MainActivity, (1.5f * d).toInt(), color(R.color.panel_border))
             }
         }.also { consPill = it }
         pill.animate().cancel()
@@ -2984,6 +2887,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 // Driving choices (#38): one the car did not take is said, discreetly
                 launch { CarBridge.driveRefused.collect { app.mg4dash.ui.Toasts.show(this@MainActivity, R.string.dv_not_confirmed) } }
                 launch { MediaHub.now.collect { renderMedia(it) } }
+                launch { mediaLyrics?.follow() }
                 launch { LocationRepo.location.collect { renderLocation(it, CarBridge.state.value) } }
                 // DiAuto guidance: banner on the map (not on the shortcuts)
                 launch { app.mg4dash.map.NavRepo.nav.collect { n -> navBanner?.show(app.mg4dash.ui.NavBanner.shown(n, isShown(Card.MAP), prefs.mapGuidance)) } }

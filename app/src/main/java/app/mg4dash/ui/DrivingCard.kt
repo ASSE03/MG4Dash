@@ -69,8 +69,9 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     /**
      * COMPACT: small place, mode and regeneration. MEDIUM: + steering and pedal side by side, the aids summed up.
      * FULL: big square or tall place, everything in one column. WIDE: wide band, two columns (front collision in "All").
+     * PANE: the Simple home's pane (18/12), mode, regeneration and lane keeping in large, no title nor padding.
      */
-    enum class Form { COMPACT, MEDIUM, FULL, WIDE }
+    enum class Form { COMPACT, MEDIUM, FULL, WIDE, PANE }
 
     private val d = resources.displayMetrics.density
     private fun dp(v: Int) = (v * d).toInt()
@@ -103,9 +104,10 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     /** Section title, with a note on the right ("in Custom mode", "not available"). */
     private fun section(key: String, label: String, top: Int) = LinearLayout(context).apply {
         orientation = HORIZONTAL; gravity = Gravity.BOTTOM
-        setPadding(0, dp(top), 0, dp(7))
-        addView(tv(label.uppercase(), 14f, R.color.text_title).apply { letterSpacing = 0.1f }, LayoutParams(0, -2, 1f))
-        addView(tv("", 14f, R.color.text_sub).also { notes[key] = it })
+        val pane = form == Form.PANE
+        setPadding(0, dp(top), 0, dp(if (pane) 10 else 7))
+        addView(tv(if (pane) label else label.caps(context), if (pane) 28f else 14f, R.color.text_title).apply { if (!pane) titleSpacing = 0.1f }, LayoutParams(0, -2, 1f))
+        addView(tv("", if (pane) 28f else 14f, R.color.text_sub).also { notes[key] = it })
     }
 
     private fun choices(key: String, labels: List<String>, height: Int, sp: Float, onPick: (Int) -> Unit): LinearLayout {
@@ -115,12 +117,31 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
                 gravity = Gravity.CENTER; isClickable = true
                 // Pressed at once, before the finger leaves
                 foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(color(R.color.text_value) and 0x00FFFFFF or (0x40 shl 24)), null,
-                    GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xFF000000.toInt()) })
+                    GradientDrawable().apply { corners(context, dp(14).toFloat()); setColor(0xFF000000.toInt()) })
                 setOnClickListener { if (isEnabled) onPick(i) }
-            }.also { r.addView(it, LayoutParams(0, dp(height), 1f).apply { if (i > 0) leftMargin = dp(8) }) }
+            }.also {
+                r.addView(it, LayoutParams(0, dp(height), 1f).apply { if (i > 0) leftMargin = dp(8) })
+                // The long words of some languages on a narrow chip
+                if (form == Form.PANE) { it.setPadding(dp(4), 0, dp(4), 0); FitText.apply(it, sp, PANE_MIN_SP) }
+            }
         }
+        // A smaller word must not move its button down
+        if (form == Form.PANE) r.isBaselineAligned = false
         rows[key] = Choices(r, chips)
         return r
+    }
+
+    /** [row] on two lines, the first [n] choices over the others. */
+    private fun twoLines(row: LinearLayout, n: Int) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        val chips = (0 until row.childCount).map { row.getChildAt(it) }
+        row.removeAllViews()
+        listOf(chips.take(n), chips.drop(n)).forEachIndexed { l, part ->
+            addView(LinearLayout(context).apply {
+                orientation = HORIZONTAL; isBaselineAligned = false
+                part.forEachIndexed { i, c -> addView(c, (c.layoutParams as LayoutParams).apply { leftMargin = if (i > 0) dp(8) else 0 }) }
+            }, LayoutParams(-1, -2).apply { if (l > 0) topMargin = dp(8) })
+        }
     }
 
     private fun s(res: Int) = context.getString(res)
@@ -152,7 +173,7 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     /** Title, with "All ›" (the whole card in a window) where the place cannot hold everything. */
     private fun title() = LinearLayout(context).apply {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        addView(tv(s(R.string.vh_driving), 17f, R.color.text_title, medium = true).apply { letterSpacing = 0.12f }, LayoutParams(0, -2, 1f))
+        addView(tv(s(R.string.vh_driving), 17f, R.color.text_title, medium = true).apply { titleSpacing = 0.12f }, LayoutParams(0, -2, 1f))
         if (form != Form.FULL) addView(tv(s(R.string.dv_all), 18f, R.color.text_value, medium = true).apply {
             setPadding(dp(14), dp(6), 0, dp(6)); isClickable = true
             setOnClickListener { DrivingCard.openAll(context) }
@@ -164,7 +185,7 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
 
     private fun build() {
         removeAllViews(); rows.clear(); notes.clear(); summary = null
-        addView(title())
+        if (form == Form.PANE) setPadding(0, 0, 0, 0) else addView(title())
         when (form) {
             Form.COMPACT -> {
                 addView(section("mode", s(R.string.dv_mode), 8)); addView(modeRow(44, 15f))
@@ -187,6 +208,13 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
                 addView(section("pedal", s(R.string.vh_brake), 14)); addView(pedalRow(48, 17f))
                 addView(section("lane", s(R.string.vh_lane), 14)); addView(laneRow(48, 17f))
                 addView(section("fcw", s(R.string.vh_aeb), 14)); addView(fcwRow(48, 17f))
+            }
+            Form.PANE -> {
+                // Spread over the pane's height, whatever it is
+                fun gap() = addView(View(context), LayoutParams(1, 0, 1f))
+                addView(section("mode", s(R.string.vh_drive_mode), 0)); addView(modeRow(PANE_DP, 28f)); gap()
+                addView(section("regen", s(R.string.dv_regen), 0)); addView(twoLines(regenRow(PANE_DP, 28f), 3)); gap()
+                addView(section("lane", s(R.string.vh_lane), 0)); addView(laneRow(PANE_DP, 28f))
             }
             Form.WIDE -> addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL
@@ -216,14 +244,18 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
             // The choice with a light touch of the accent chosen in Settings › Look (a tint, the outline and the
             // text, as the Settings tabs); dashed while the car has not confirmed it; the others neutral
             val accent = Themes.select(context)
-            c.setTextColor(if (!enabled) color(R.color.text_disabled) else if (on) accent else color(R.color.text_value))
+            c.setTextColor(if (!enabled) color(R.color.text_disabled) else if (on) Soft.onLit(context, accent) else color(R.color.text_value))
             c.typeface = Typeface.create(if (on) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
             c.background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(if (on) accent and 0x00FFFFFF or ((if (waiting) 0x18 else 0x30) shl 24) else color(R.color.button_idle))
-                if (on && waiting) setStroke((2 * d).toInt(), accent, dp(6).toFloat(), dp(4).toFloat())
-                else if (on) setStroke((2 * d).toInt(), accent)
-                else setStroke((1.5f * d).toInt().coerceAtLeast(1), color(if (enabled) R.color.text_disabled else R.color.panel_border))
+                corners(context, dp(14).toFloat())
+                setColor(when {
+                    !on -> color(R.color.button_idle)
+                    Soft.on(context) -> color(R.color.lit).let { if (waiting) it and 0x00FFFFFF or (0x99 shl 24) else it }
+                    else -> accent and 0x00FFFFFF or ((if (waiting) 0x18 else 0x30) shl 24)
+                })
+                if (on && waiting) { if (!Soft.on(context)) setStroke((2 * d).toInt(), accent, dp(6).toFloat(), dp(4).toFloat()) }
+                else if (on) edge(context, (2 * d).toInt(), accent)
+                else edge(context, (1.5f * d).toInt().coerceAtLeast(1), color(if (enabled) R.color.text_disabled else R.color.panel_border))
             }
             c.tag = if (on && waiting) PENDING else null
         }
@@ -254,6 +286,9 @@ class DrivingCard(context: Context) : LinearLayout(context), HomeCard {
     companion object {
         /** Tag of a chip whose choice waits for the car's confirmation. */
         const val PENDING = "pending"
+        /** The pane's chips, and the smallest word on them. */
+        private const val PANE_DP = 84
+        private const val PANE_MIN_SP = 17f
 
         /** Row → the vehicle fields it changes (a choice of these not confirmed yet is shown pending). */
         private val fields = mapOf("mode" to listOf("driveMode"), "regen" to listOf("regenLevel", "onePedal"), "steering" to listOf("steeringMode"),

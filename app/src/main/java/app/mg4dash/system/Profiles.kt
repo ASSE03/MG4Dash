@@ -23,10 +23,10 @@ object Profiles {
     /** The settings that follow the profile, by name. */
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
-        "home_style", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
-        "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_usb_shown", "fav_phone_count",
+        "home_style", "simple_pages", "simple_start", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
+        "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
-        "theme_mode", "theme_bg", "theme_accent", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
+        "theme_mode", "theme_bg", "theme_accent", "theme_style", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
         "fx_sound", "fx_volume", "power_va", "power_fx_on", "instant_cons",
         // Bar: at the bottom or vertical, side, wide, the Android Auto button's app
         "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot",
@@ -34,6 +34,8 @@ object Profiles {
         "shortcut_tiles", "shortcuts_brightness",
         // Screen: full screen, top bar during calls, MG4Dash's keyboard; the brightness
         "fullscreen", "call_bar_hidden", "own_keyboard", "bright_auto", "bright_adj", "bright_value", "bright_smart",
+        // Settings: every setting shown, or the everyday ones only
+        "settings_advanced",
         // Media: start source and playback, MG4Radio's bands
         "start_source", "start_playback", "pause_out_of_ready", "radio_dash_bands", "radio_dash_am",
         // Map and web
@@ -45,7 +47,7 @@ object Profiles {
         "units", "pressure_unit", "clock_12", "consumption_period",
         // Speed cameras: sounds, visual alerts, volumes, thresholds
         "radar_sound", "radar_visual", "radar_banner", "radar_percent", "radar_prepare_km", "radar_high", "radar_high_pct", "radar_low", "radar_low_pct",
-        "radar_threshold_mode", "radar_mixed_low", "radar_mixed_low_pct", "radar_mixed_high", "radar_mixed_high_pct",
+        "radar_on", "radar_threshold_mode", "radar_mixed_low", "radar_mixed_low_pct", "radar_mixed_high", "radar_mixed_high_pct",
     )
 
     /** The settings that follow the profile, by family. */
@@ -68,7 +70,7 @@ object Profiles {
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode", "towing_tile",
         // The system: updates, ADB, maintenance mode, Settings' tab, the option of the drive mode per profile
         "update_auto", "update_beta", "update_skipped", "upd_checked_at", "upd_new_app", "upd_new_rd", "radio_dash_pending", "radio_dash_version",
-        "adb_at_start", "saic_log_off", "log_full", "climate_at_start", "climate_restore", "valet_mode", "valet_auto", "settings_tab", "settings_tabs_v2", "settings_tabs_v3", "settings_tabs_v4", "settings_tabs_v5", "app_language", "diag_mode", "radar_prepared_at", "defaults_v1", "fell_back", "stock_home", "alive_at",
+        "adb_at_start", "saic_log_off", "log_full", "climate_at_start", "climate_restore", "valet_mode", "valet_auto", "settings_tab", "settings_tabs_v2", "settings_tabs_v3", "settings_tabs_v4", "settings_tabs_v5", "settings_tabs_v6", "app_language", "diag_mode", "radar_prepared_at", "defaults_v1", "fell_back", "stock_home", "alive_at",
         "warmup_boot", "conn_migrated", "connection_icons", "connection_off", "last_night", "profiles_drive", "mock_offline",
         // The settings backup's two options (#129)
         "backup_history", "backup_token",
@@ -82,8 +84,10 @@ object Profiles {
         "hide_saic_climate",
         // The joystick's long presses on the climate (one choice for the car)
         "wheel_climate_long",
+        // The volume bar in MG4Dash's style (one choice for the car)
+        "volume_bar",
         // The state of the moment
-        "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen",
+        "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen", app.mg4dash.ui.HomeChooser.PENDING,
     )
 
     /** Shared, by family: the energy monitor, the consumption curve, the car's windows, the trips list, the tutorial's steps seen. */
@@ -100,7 +104,8 @@ object Profiles {
     /** What a profile started from the default settings gets: the first install's defaults (LauncherApp, defaults_v1). */
     internal fun firstInstall(): JSONObject = JSONObject()
         .put("fullscreen", JSONArray().put("b").put(true)).put("vertical_dock", JSONArray().put("b").put(true))
-        .put("wide_bar", JSONArray().put("b").put(true))
+        .put("wide_bar", JSONArray().put("b").put(true)).put("settings_advanced", JSONArray().put("b").put(false))
+        .put("radar_on", JSONArray().put("b").put(false))
 
     /** [key] is known: personal or shared. */
     fun classified(key: String): Boolean = isPersonal(key) || key in SHARED || SHARED_PREFIXES.any { key.startsWith(it) }

@@ -112,8 +112,6 @@ object WheelShortcuts {
     private fun popupShown() = app.mg4dash.car.CarProps.getInt(app.mg4dash.car.CarProps.SWC_FUNCTION) == app.mg4dash.climate.WheelCentre.CLIMATE
     private val main = Handler(Looper.getMainLooper())
     private val gestures = mutableMapOf<WheelSide, StarGestures>()
-    private var tester: ((WheelSide, WheelPress) -> Unit)? = null
-    internal val testing get() = tester != null
     private fun prefs(c: Context) = c.getSharedPreferences("mg4launcher", Context.MODE_PRIVATE)
     private fun key(s: WheelSide, p: WheelPress) = "wheel_shortcut_${s.name}_${p.name}"
     fun action(c: Context, s: WheelSide, p: WheelPress) = prefs(c).getString(key(s, p), null)
@@ -121,25 +119,21 @@ object WheelShortcuts {
     fun set(c: Context, s: WheelSide, p: WheelPress, value: String?) {
         gestures.remove(s)?.reset()
         prefs(c).edit().putString(key(s, p), value).apply()
-        if (!assigned(c, s)) WheelKeyFilter.forget(c, s)
         // "None" on the short press: the car told once to do nothing; otherwise the usual sync
         if (p == WheelPress.SHORT && value == null) WheelNative.noneChosen(c, s) else WheelNative.sync(c, s)
         app.mg4dash.ui.PopupLeds.prepare(c)
+        HvacPopupOverlay.applyAsync(c)
     }
     fun clear(c: Context, s: WheelSide) {
         gestures.remove(s)?.reset()
         prefs(c).edit().also { e -> WheelPress.values().forEach { e.remove(key(s, it)) } }.apply()
-        WheelKeyFilter.forget(c, s)
         WheelNative.sync(c, s)
         app.mg4dash.ui.PopupLeds.prepare(c)
+        HvacPopupOverlay.applyAsync(c)
     }
     fun forgetProfile(c: Context, id: String) {
         for (s in WheelSide.values()) for (p in WheelPress.values())
             if (action(c, s, p) == "profile/$id") set(c, s, p, null)
-    }
-    fun test(listener: ((WheelSide, WheelPress) -> Unit)?) {
-        gestures.values.forEach { it.reset() }
-        tester = listener
     }
     // MG4Control's MG4ControlService documents 17 / 286 / 18. Dash's A9 launcher also reports left as 5.
     internal fun side(code: Int, gen: Firmware.Gen): WheelSide? = when {
@@ -150,13 +144,11 @@ object WheelShortcuts {
     }
 
     fun report(c: Context, side: WheelSide, down: Boolean, long: Boolean) {
-        if (!testing && (!assigned(c, side) || Prefs(c).valetMode)) { gestures[side]?.reset(); return }
+        if (!assigned(c, side) || Prefs(c).valetMode) { gestures[side]?.reset(); return }
         gestures.getOrPut(side) {
             val app = c.applicationContext
-            StarGestures(main, { testing || action(app, side, WheelPress.DOUBLE) != null }) { press ->
-                val listener = tester
-                if (listener != null) listener(side, press)
-                else if (!Prefs(app).valetMode) action(app, side, press).takeIf { runs(it, popupShown()) }?.let { run(app, it) }
+            StarGestures(main, { action(app, side, WheelPress.DOUBLE) != null }) { press ->
+                if (!Prefs(app).valetMode) action(app, side, press).takeIf { runs(it, popupShown()) }?.let { run(app, it) }
             }
         }.event(down, long)
     }
@@ -168,7 +160,7 @@ object WheelShortcuts {
     fun label(c: Context, target: String?): String {
         Shortcuts.Slot.Ha.decode(target)?.let {
             val name = c.getString(R.string.du_ha) + " · " + it.label.ifBlank { it.entityId }
-            return if (Shortcuts.asksFirst(Prefs(c), it.entityId)) name + " · " + c.getString(R.string.ha_confirm_short) else name
+            return if (Shortcuts.asksFirst(Prefs(c), it)) name + " · " + c.getString(R.string.ha_confirm_short) else name
         }
         if (target?.startsWith("profile/") == true)
             return Profiles.list(c).firstOrNull { it.id == target.substringAfter('/') }?.let { c.getString(R.string.pf_menu, it.name) } ?: c.getString(R.string.wh_none)
@@ -186,7 +178,7 @@ object WheelShortcuts {
     internal fun projectionInFront(top: String?, packages: Set<String>) = top != null && top in packages
 
     @Suppress("DEPRECATION")
-    private fun topPackage(c: Context): String? = try {
+    internal fun topPackage(c: Context): String? = try {
         (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getRunningTasks(1).firstOrNull()?.topActivity?.packageName
     } catch (_: Exception) { null }
 

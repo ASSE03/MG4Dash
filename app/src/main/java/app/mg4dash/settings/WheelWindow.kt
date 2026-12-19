@@ -1,9 +1,6 @@
 package app.mg4dash.settings
 
 import android.app.Activity
-import android.app.Dialog
-import android.content.Intent
-import android.provider.Settings
 import android.widget.LinearLayout
 import app.mg4dash.R
 import app.mg4dash.car.CarWindows
@@ -15,14 +12,8 @@ internal class WheelWindow(private val a: Activity) {
     private val columns = LinearLayout(a)
     private fun s(id: Int) = a.getString(id)
 
-    fun show() {
+    fun show(closed: () -> Unit = {}) {
         paint()
-        val test = Rows.actionButton(a, s(R.string.wh_test)) {
-            val message = Windows.message(a, s(R.string.wh_press))
-            WheelShortcuts.test { side, press -> message.text = s(side.title) + " · " + s(press.title) }
-            Windows.show(a, s(R.string.wh_test), message, onDismiss = { WheelShortcuts.test(null) })
-        }
-        val input = Rows.ghostButton(a, s(R.string.wh_input)) { configureInput() }
         // A "*" MG4Dash could not set: its line appears as soon as that is known
         WheelNative.onStatus = { paint() }
         // MG4Dash's joystick climate actions and redrawn popup (06/12 review): can be turned off, the car's own then
@@ -34,9 +25,17 @@ internal class WheelWindow(private val a: Activity) {
             Prefs(a).wheelClimateLong = !Prefs(a).wheelClimateLong; sw.on = Prefs(a).wheelClimateLong
             app.mg4dash.system.HvacPopupOverlay.applyAsync(a)
         })
+        // The volume bar in MG4Dash's style: where the car's was measured only
+        if (VolumeBar.fits(a)) {
+            val vol = SwitchView(a).apply { on = Prefs(a).volumeBar }
+            Rows.add(group, Rows.row(a, s(R.string.wh_volume_bar), s(R.string.wh_volume_bar_desc), vol) {
+                Prefs(a).volumeBar = !Prefs(a).volumeBar; vol.on = Prefs(a).volumeBar
+                VolumeBar.settingChanged(a)
+            })
+        }
         content.addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (16 * a.resources.displayMetrics.density).toInt() })
-        Windows.show(a, s(R.string.wh_title), content, widthDp = 1300, sub = s(R.string.pf_all), buttons = listOf(input, test),
-            onDismiss = { WheelNative.onStatus = null })
+        Windows.show(a, s(R.string.wh_title), content, widthDp = 1300, sub = s(R.string.pf_all),
+            onDismiss = { WheelNative.onStatus = null; closed() })
     }
 
     private fun paint() {
@@ -63,7 +62,7 @@ internal class WheelWindow(private val a: Activity) {
                 box.addView(android.widget.TextView(a).apply {
                     text = s(byHand)
                     setTextColor(Themes.color(a, R.color.text_sub))
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f)
+                    windowTextSize(20f)
                     val p = (12 * a.resources.displayMetrics.density).toInt(); setPadding(p, p, p, 0)
                 })
             columns.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -100,27 +99,9 @@ internal class WheelWindow(private val a: Activity) {
                     val pages = WheelPage.values()
                     Windows.pick(a, s(R.string.wh_page), pages.map { s(it.title) }, selected = pages.indexOfFirst { current == "page/" + it.name }) { set("page/" + pages[it].name) }
                 }
-                R.string.sc_ha -> Shortcuts.pickHa(a) { set(it.encode()) }
+                R.string.sc_ha -> Shortcuts.pickHa(a, Shortcuts.Slot.Ha.decode(current)) { set(it.encode()) }
                 else -> set(heat.firstOrNull { WheelShortcuts.heatLabel(it) == id } ?: windows.first { WheelShortcuts.windowLabel(it) == id })
             }
-        }
-    }
-
-    private fun configureInput() {
-        if (!WheelKeyFilter.connected) {
-            Windows.confirm(a, s(R.string.wh_input), s(R.string.wh_service_desc), s(R.string.dock_settings), danger = false) {
-                try { a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                catch (_: android.content.ActivityNotFoundException) { Toasts.show(a, R.string.dv_unavailable) }
-            }
-            return
-        }
-        val sides = WheelSide.values()
-        Windows.pick(a, s(R.string.wh_input), sides.map { s(it.title) }) { i ->
-            val side = sides[i]
-            var dialog: Dialog? = null
-            WheelKeyFilter.learn(side) { dialog?.dismiss() }
-            dialog = Windows.show(a, s(side.title), Windows.message(a, a.getString(R.string.wh_learn, s(side.title))),
-                onDismiss = { WheelKeyFilter.learn(null, null) })
         }
     }
 }

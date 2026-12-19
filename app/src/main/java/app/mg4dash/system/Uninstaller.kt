@@ -97,7 +97,7 @@ object Uninstaller {
 
     /** The car's own Ops: PackageInstaller (system uid), waited for. */
     class CarOps(private val context: Context) : Ops {
-        override fun stockHomeBack(): Boolean = HomeSwitcher.stockHomeBack(context)
+        override fun stockHomeBack(): Boolean { app.mg4dash.ui.VolumeBar.giveBack(context); return HomeSwitcher.stockHomeBack(context) }
 
         override fun installed(pkg: String): Boolean = try { context.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
 
@@ -116,7 +116,7 @@ object Uninstaller {
                     latch.countDown()
                 }
             }
-            context.registerReceiver(receiver, IntentFilter(action))
+            context.registerReceiver(receiver, IntentFilter(action), Senders.PERMISSION, null)
             return try {
                 val pi = PendingIntent.getBroadcast(context, pkg.hashCode(), Intent(action).setPackage(context.packageName), PendingIntent.FLAG_UPDATE_CURRENT)  // mobsf-ignore: android_kotlin_pending_intent_not_immutable (the installer fills the status extras in; own package only)
                 context.packageManager.packageInstaller.uninstall(pkg, pi.intentSender)

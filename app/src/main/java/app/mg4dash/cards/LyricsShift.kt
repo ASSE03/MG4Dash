@@ -11,6 +11,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.mg4dash.R
 import app.mg4dash.media.LyricsChoices
+import app.mg4dash.ui.Soft
+import app.mg4dash.ui.corners
+import app.mg4dash.ui.edge
 import app.mg4dash.ui.Themes
 
 /**
@@ -38,8 +41,8 @@ internal class LyricsShift(c: Context, private val big: Boolean, private val shi
 
     init {
         orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-        val size = dp(if (big) 84 else 52)
-        val gap = dp(if (big) 14 else 8)
+        val size = dp(if (big) Karaoke.BUTTON else 52)
+        val gap = dp(if (big) 17 else 8)
         addView(up, LayoutParams(size, size))
         addView(count, LayoutParams(-2, -2).apply { topMargin = gap; bottomMargin = gap })
         addView(down, LayoutParams(size, size))
@@ -49,7 +52,7 @@ internal class LyricsShift(c: Context, private val big: Boolean, private val shi
 
     private fun arrow(icon: Int, label: Int, onClick: () -> Unit) = ImageButton(context).apply {
         setImageResource(icon); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        val p = dp(if (big) 20 else 12); setPadding(p, p, p, p)
+        val p = dp(if (big) 24 else 12); setPadding(p, p, p, p)
         imageTintList = android.content.res.ColorStateList.valueOf(Themes.color(context, R.color.text_value))
         background = round(Themes.color(context, R.color.panel_border))
         contentDescription = context.getString(label); setOnClickListener { onClick() }
@@ -57,7 +60,7 @@ internal class LyricsShift(c: Context, private val big: Boolean, private val shi
 
     private fun round(stroke: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL; setColor(Themes.color(context, R.color.button_idle))
-        setStroke((1.5f * d).toInt().coerceAtLeast(1), stroke)
+        edge(context, (1.5f * d).toInt().coerceAtLeast(1), stroke)
     }
 
     /** Shows [shiftMs]: "+1,0 s" in the theme's colour, grey at 0. */
@@ -67,7 +70,7 @@ internal class LyricsShift(c: Context, private val big: Boolean, private val shi
         val tint = if (shiftMs != 0L) Themes.select(context) else Themes.color(context, R.color.text_sub)
         count.setTextColor(tint)
         count.background = GradientDrawable().apply {
-            cornerRadius = dp(20).toFloat(); setColor(0); setStroke((1.5f * d).toInt().coerceAtLeast(1), tint)
+            corners(context, dp(20).toFloat(), Soft.BUTTON); setColor(if (Soft.on(context)) Themes.color(context, R.color.button_idle) else 0); edge(context, (1.5f * d).toInt().coerceAtLeast(1), tint)
         }
         saved.visibility = if (shiftMs != 0L) View.VISIBLE else View.INVISIBLE
     }

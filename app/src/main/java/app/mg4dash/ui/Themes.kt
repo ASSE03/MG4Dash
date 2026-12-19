@@ -29,6 +29,52 @@ object Themes {
     val ACCENTS_LIGHT = listOf(R.style.MgAccentLight_Blue, R.style.MgAccentLight_Grey, R.style.MgAccentLight_Red, R.style.MgAccentLight_Green, R.style.MgAccentLight_Orange,
         R.style.MgAccentLight_Cyan, R.style.MgAccentLight_Teal, R.style.MgAccentLight_Turquoise, R.style.MgAccentLight_LightGreen, R.style.MgAccentLight_Lime, R.style.MgAccentLight_Yellow, R.style.MgAccentLight_Gold, R.style.MgAccentLight_Amber, R.style.MgAccentLight_DeepOrange, R.style.MgAccentLight_Coral, R.style.MgAccentLight_Rose, R.style.MgAccentLight_Pink, R.style.MgAccentLight_Magenta, R.style.MgAccentLight_Purple, R.style.MgAccentLight_DeepPurple, R.style.MgAccentLight_Lavender, R.style.MgAccentLight_Indigo, R.style.MgAccentLight_LightBlue, R.style.MgAccentLight_Sky)
 
+    // The Soft style's colours (themes_soft.xml), in the same orders
+    private val SOFT = intArrayOf(
+        R.style.MgSoft_Night, R.style.MgSoft_Black, R.style.MgSoft_Charcoal, R.style.MgSoft_Forest,
+        R.style.MgSoft_Burgundy, R.style.MgSoft_Slate, R.style.MgSoft_Petrol, R.style.MgSoft_Teal,
+        R.style.MgSoft_Emerald, R.style.MgSoft_Moss, R.style.MgSoft_Olive, R.style.MgSoft_Sand, R.style.MgSoft_Bronze,
+        R.style.MgSoft_Brown, R.style.MgSoft_Rust, R.style.MgSoft_DeepRed, R.style.MgSoft_Wine, R.style.MgSoft_Plum,
+        R.style.MgSoft_Purple, R.style.MgSoft_Indigo, R.style.MgSoft_Midnight, R.style.MgSoft_Steel,
+        R.style.MgSoft_Graphite, R.style.MgSoft_WarmGrey)
+    private val SOFT_LIGHT = intArrayOf(
+        R.style.MgSoftLight_Night, R.style.MgSoftLight_Black, R.style.MgSoftLight_Charcoal, R.style.MgSoftLight_Forest,
+        R.style.MgSoftLight_Burgundy, R.style.MgSoftLight_Slate, R.style.MgSoftLight_Petrol, R.style.MgSoftLight_Teal,
+        R.style.MgSoftLight_Emerald, R.style.MgSoftLight_Moss, R.style.MgSoftLight_Olive, R.style.MgSoftLight_Sand,
+        R.style.MgSoftLight_Bronze, R.style.MgSoftLight_Brown, R.style.MgSoftLight_Rust, R.style.MgSoftLight_DeepRed,
+        R.style.MgSoftLight_Wine, R.style.MgSoftLight_Plum, R.style.MgSoftLight_Purple, R.style.MgSoftLight_Indigo,
+        R.style.MgSoftLight_Midnight, R.style.MgSoftLight_Steel, R.style.MgSoftLight_Graphite,
+        R.style.MgSoftLight_WarmGrey)
+    private val SOFT_LIT = intArrayOf(
+        R.style.MgSoftLit_Blue, R.style.MgSoftLit_Grey, R.style.MgSoftLit_Red, R.style.MgSoftLit_Green,
+        R.style.MgSoftLit_Orange, R.style.MgSoftLit_Cyan, R.style.MgSoftLit_Teal, R.style.MgSoftLit_Turquoise,
+        R.style.MgSoftLit_LightGreen, R.style.MgSoftLit_Lime, R.style.MgSoftLit_Yellow, R.style.MgSoftLit_Gold,
+        R.style.MgSoftLit_Amber, R.style.MgSoftLit_DeepOrange, R.style.MgSoftLit_Coral, R.style.MgSoftLit_Rose,
+        R.style.MgSoftLit_Pink, R.style.MgSoftLit_Magenta, R.style.MgSoftLit_Purple, R.style.MgSoftLit_DeepPurple,
+        R.style.MgSoftLit_Lavender, R.style.MgSoftLit_Indigo, R.style.MgSoftLit_LightBlue, R.style.MgSoftLit_Sky)
+    private val SOFT_LIT_LIGHT = intArrayOf(
+        R.style.MgSoftLitLight_Blue, R.style.MgSoftLitLight_Grey, R.style.MgSoftLitLight_Red,
+        R.style.MgSoftLitLight_Green, R.style.MgSoftLitLight_Orange, R.style.MgSoftLitLight_Cyan,
+        R.style.MgSoftLitLight_Teal, R.style.MgSoftLitLight_Turquoise, R.style.MgSoftLitLight_LightGreen,
+        R.style.MgSoftLitLight_Lime, R.style.MgSoftLitLight_Yellow, R.style.MgSoftLitLight_Gold,
+        R.style.MgSoftLitLight_Amber, R.style.MgSoftLitLight_DeepOrange, R.style.MgSoftLitLight_Coral,
+        R.style.MgSoftLitLight_Rose, R.style.MgSoftLitLight_Pink, R.style.MgSoftLitLight_Magenta,
+        R.style.MgSoftLitLight_Purple, R.style.MgSoftLitLight_DeepPurple, R.style.MgSoftLitLight_Lavender,
+        R.style.MgSoftLitLight_Indigo, R.style.MgSoftLitLight_LightBlue, R.style.MgSoftLitLight_Sky)
+
+    /** The background, the button colour and the style chosen, laid over [theme], in the dark or the [light] look. */
+    fun lay(theme: android.content.res.Resources.Theme, context: Context, light: Boolean, soft: Boolean = Prefs(context).softStyle) {
+        val p = Prefs(context)
+        val bg = p.themeBackground.takeIf { it in SOFT.indices } ?: 0
+        val accent = p.themeAccent.takeIf { it in SOFT_LIT.indices } ?: DEFAULT_ACCENT
+        theme.applyStyle((if (light) BACKGROUNDS_LIGHT else BACKGROUNDS)[bg], true)
+        theme.applyStyle((if (light) ACCENTS_LIGHT else ACCENTS)[accent], true)
+        if (!soft) return
+        theme.applyStyle(R.style.MgSoftShape, true)
+        theme.applyStyle((if (light) SOFT_LIGHT else SOFT)[bg], true)
+        theme.applyStyle((if (light) SOFT_LIT_LIGHT else SOFT_LIT)[accent], true)
+    }
+
     /**
      * Light mode? Setting: 0 = auto, 1 = dark, 2 = light. In auto, follow the car's day/night
      * mode: Android's night mode (driven by the car) or PMS_SYSTEM_DAY_NIGHT_MODE (3 = night,
@@ -172,7 +218,7 @@ object Themes {
     /** Signature of the current theme: used to know if a screen must redraw. */
     fun signature(context: Context): Int = Prefs(context).let {
         // Every part distinct (24 colours each since 24/11: no sum that two choices could share)
-        listOf(it.themeBackground, it.themeAccent, isLight(context), it.verticalDock, it.panelFade, it.panelNone, it.wideBar, it.homeStyle == Prefs.STYLE_BIG,
+        listOf(it.themeBackground, it.themeAccent, it.softStyle, isLight(context), it.verticalDock, it.panelFade, it.panelNone, it.wideBar, it.homeStyle == 1, it.homeStyle == Prefs.STYLE_BIG,
             // The home pictures and the cards' opacity over them (images-fond)
             it.raw.getString("bg_home_dark", ""), it.raw.getString("bg_home_light", ""), it.raw.getInt("bg_opacity", 50),
             // A profile switch rebuilds the open screens even when both profiles have the same theme
@@ -183,20 +229,22 @@ object Themes {
      * Grand affichage unless [big] is false (what sits under MG's own buttons keeps its pixels).
      */
     fun themed(context: Context, big: Boolean = BigDisplay.on(context), fontScale: Float? = null): Context {
-        val p = Prefs(context)
         val light = isLight(context)
-        val bgs = if (light) BACKGROUNDS_LIGHT else BACKGROUNDS
-        val accs = if (light) ACCENTS_LIGHT else ACCENTS
         val base = BigDisplay.wrap(context.applicationContext, big)
         val display = fontScale?.let {
             base.createConfigurationContext(android.content.res.Configuration(base.resources.configuration).apply { this.fontScale = it })
         } ?: base
         return android.view.ContextThemeWrapper(display, R.style.Theme_MG4Launcher).apply {
-            theme.applyStyle(bgs.getOrElse(p.themeBackground) { bgs[0] }, true)
-            theme.applyStyle(accs.getOrElse(p.themeAccent) { accs[DEFAULT_ACCENT] }, true)
+            lay(theme, context, light)
             if (big) theme.applyStyle(if (light) R.style.MgBigLight else R.style.MgBigDark, true)
         }
     }
+
+    /** [context] in the dark Soft style, or the dark Classic one, whatever the choices (the home chooser, a new install's). */
+    fun soft(context: Context): Context = dark(context, soft = true)
+    fun classic(context: Context): Context = dark(context, soft = false)
+    private fun dark(context: Context, soft: Boolean) =
+        android.view.ContextThemeWrapper(context, R.style.Theme_MG4Launcher).apply { lay(theme, context, light = false, soft = soft) }
 
     /** The big numbers' font: light, regular in Grand affichage (its theme overlay). */
     fun valueFont(context: Context): android.graphics.Typeface {
@@ -207,12 +255,8 @@ object Themes {
 
     /** To call in onCreate, before setContentView; [dark] forces the dark theme. */
     fun apply(activity: Activity, dark: Boolean = false) {
-        val p = Prefs(activity)
         val light = !dark && isLight(activity)
-        val bgs = if (light) BACKGROUNDS_LIGHT else BACKGROUNDS
-        val accs = if (light) ACCENTS_LIGHT else ACCENTS
-        activity.theme.applyStyle(bgs.getOrElse(p.themeBackground) { bgs[0] }, true)
-        activity.theme.applyStyle(accs.getOrElse(p.themeAccent) { accs[DEFAULT_ACCENT] }, true)
+        lay(activity.theme, activity, light)
         // Grand affichage: stronger contrast and regular big numbers, on the enlarged screens
         if (BigDisplay.factor(activity) > 1f) activity.theme.applyStyle(if (light) R.style.MgBigLight else R.style.MgBigDark, true)
         fitHeight(activity)
@@ -360,7 +404,7 @@ object Themes {
     fun published(context: Context): String {
         val p = Prefs(context)
         return "${p.themeBackground},${p.themeAccent},${if (isLight(context)) 1 else 0},${if (Dock.vertical(context)) 1 else 0},0," +
-            "${if (p.wideBar) 1 else 0},${if (Dock.rightSide(context)) 1 else 0},${if (p.radioDashAm) 1 else 0}," +
+            "${if (Dock.wide(context)) 1 else 0},${if (Dock.rightSide(context)) 1 else 0},${if (p.radioDashAm) 1 else 0}," +
             // 9th: MG's fog light button hidden by the shortcuts menu (Radio Dash's left bar then takes the full height)
             "${if (app.mg4dash.system.FogOverlay.hides(context)) 1 else 0}," +
             // 10th, 11th: the Android Auto button's choice (0 Android Auto, 1 CarPlay, 2 another app) and that app's
@@ -378,6 +422,9 @@ object Themes {
         } catch (e: Exception) {
             Log.w("Theme", "publishing for Radio Dash failed: ${e.message}")
         }
+        // Every change of look comes here: the climate pop-up's panel, made ahead, follows at once
+        PopupLeds.themeChanged()
+        VolumeBar.themeChanged()
     }
 
     /** The theme's colours for MG4Dash Rescue's update screen (#132), which cannot read MG4Dash's resources meanwhile. */
@@ -398,6 +445,11 @@ object Themes {
         R.color.gauge_off to R.attr.mgGaugeOff, R.color.accent_action to R.attr.mgAction,
         R.color.text_value to R.attr.mgTextValue, R.color.text_title to R.attr.mgTextTitle,
         R.color.text_sub to R.attr.mgTextSub, R.color.text_disabled to R.attr.mgTextDisabled,
+        // What the style changes (Classic or Soft); the colours with a meaning are paler in Soft
+        R.color.accent_cold to R.attr.mgCold, R.color.accent_heat to R.attr.mgHeat, R.color.accent_energy to R.attr.mgEnergy,
+        R.color.outline to R.attr.mgOutline, R.color.lit to R.attr.mgLit, R.color.on_lit to R.attr.mgOnLit, R.color.lit_icon to R.attr.mgLitIcon,
+        R.color.icon to R.attr.mgIcon, R.color.idle_icon to R.attr.mgOff, R.color.bar_icon to R.attr.mgBarIcon, R.color.bar_idle to R.attr.mgBarIdle,
+        R.color.fan to R.attr.mgFan, R.color.fan_icon to R.attr.mgFanIcon, R.color.panel_warm to R.attr.mgPanelWarm,
     )
 
     /** Colour of a resource, following the theme for adjustable tints. */
@@ -410,7 +462,7 @@ object Themes {
 
     /** Energy green for a text or curve: darker in light mode, to stay readable on white. */
     fun energy(context: Context): Int =
-        if (isLight(context)) ContextCompat.getColor(context, R.color.accent_energy_light) else color(context, R.color.accent_energy)
+        if (isLight(context) && !Soft.on(context)) ContextCompat.getColor(context, R.color.accent_energy_light) else color(context, R.color.accent_energy)
 
     /** Text over [bg]: black on a light colour, white on a dark one. */
     fun on(bg: Int): Int = if (androidx.core.graphics.ColorUtils.calculateLuminance(bg) > 0.45) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
@@ -419,6 +471,12 @@ object Themes {
     fun attr(context: Context, attr: Int, fallback: Int): Int {
         val tv = TypedValue()
         return if (context.theme.resolveAttribute(attr, tv, true) && tv.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT) tv.data else fallback
+    }
+
+    /** A size attribute of the current theme in pixels ([fallback] if the theme does not set it). */
+    fun dimen(context: Context, attr: Int, fallback: Float): Float {
+        val tv = TypedValue()
+        return if (context.theme.resolveAttribute(attr, tv, true) && tv.type == TypedValue.TYPE_DIMENSION) tv.getDimension(context.resources.displayMetrics) else fallback
     }
 
     /** Selection colour (active chips) of the current theme. */

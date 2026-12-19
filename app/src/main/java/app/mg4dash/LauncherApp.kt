@@ -85,7 +85,7 @@ class LauncherApp : Application() {
         // What MG4Dash changed stays undone (06/12): these only take back MG4Dash's own changes, if any are left.
         // The brightness is given back once, on entering (HomeSwitcher.afterStockHome), not at each start
         "popup overlay off" -> app.mg4dash.system.HvacPopupOverlay.start(this)
-        "bars released" -> app.mg4dash.ui.EmbeddedApp.refreshImmersive(this)
+        "bars released" -> { app.mg4dash.ui.EmbeddedApp.refreshImmersive(this); app.mg4dash.ui.VolumeBar.start(this) }
         "saic log on" -> app.mg4dash.system.SaicLog.maintenanceAsync(this, true)
         // Nothing recorded from here on, its own log included (errors only)
         "log quiet" -> { Log.i("App", "maintenance mode: nothing recorded from now on, errors only"); Log.quiet = true }
@@ -253,6 +253,7 @@ class LauncherApp : Application() {
         if (!BuildConfig.MOCK) {
             app.mg4dash.system.StarKey.start(this)
             app.mg4dash.ui.PopupLeds.prepare(this)
+            app.mg4dash.ui.VolumeBar.start(this)
             app.mg4dash.system.LauncherLink.start(this)
             app.mg4dash.energy.V2lAuto.start(this)
             app.mg4dash.energy.PlugActions.start(this)
@@ -388,7 +389,9 @@ class LauncherApp : Application() {
             val fresh = sp.all.isEmpty()
             sp.edit().apply {
                 if (fresh) putInt("home_style", 0).putBoolean("fullscreen", true).putBoolean("vertical_dock", true).putBoolean("wide_bar", true)
+                    .putBoolean("settings_advanced", false).putBoolean("radar_on", false)   // absent: an older version's settings
                     .putBoolean("tutorial_pending", true)   // gesture tutorial on the first home screen
+                    .putBoolean(app.mg4dash.ui.HomeChooser.PENDING, true)   // the choice of the home, before it
                 putBoolean("defaults_v1", true)
             }.commit()
             return fresh

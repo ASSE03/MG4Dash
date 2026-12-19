@@ -2,6 +2,7 @@ package app.mg4dash.system
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.mg4dash.ui.Soft
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -10,6 +11,8 @@ class Prefs(context: Context) {
     private val appCtx: Context = context.applicationContext ?: context
     companion object {
         /** [homeStyle] of Grand affichage (2 is taken by the old Map style). */
+        const val STYLE_STANDARD = 0
+        const val STYLE_SIMPLE = 1
         const val STYLE_BIG = 3
 
         /**
@@ -77,6 +80,8 @@ class Prefs(context: Context) {
      * redrawn climate popup; on by default. Off: the car's own joystick and popup.
      */
     var wheelClimateLong by bool("wheel_climate_long", true)
+    /** The volume bar at the top in MG4Dash's style over the car's ([app.mg4dash.ui.VolumeBar]); off: the car's own. */
+    var volumeBar by bool("volume_bar", true)
     /** Intermittent A/C taken up on the next trip (#61, default); off: it ends with the trip (#34, 01/12). */
     var acCycleResume by bool("ac_cycle_resume", true)
     /** Intermittent A/C turned on by the driver: stays active from one trip to the next until stopped (#61). */
@@ -87,6 +92,8 @@ class Prefs(context: Context) {
 
     /** The media card without its cover (#36, 05/12), the home picture seen through it; a home card setting, so per profile. */
     var mediaHideArt by bool("card_media_hide_art", false)
+    /** The media card's lyrics button, on every home ([app.mg4dash.cards.MediaLyrics]); on by default (18/12), a choice already made is kept. */
+    var mediaLyricsButton by bool("card_media_lyrics_button", true)
     /** An FM station logo on the media card: 0 on the right (default), 1 as a watermark (12/12). */
     var fmLogoStyle by int("fm_logo_style", 0)
     /** Radio Dash downloads the FM station logos ([FmLogos]); on by default. */
@@ -316,6 +323,8 @@ class Prefs(context: Context) {
 
     /** Sounds of the full power animations (Settings › Look, under the animation): off by default (15/11). */
     // ── Speed camera alerter (test, OpenStreetMap) ──
+    /** The alerter on or off for this profile ([app.mg4dash.radar.RadarWarner]). */
+    val radarOn: Boolean get() = app.mg4dash.radar.RadarWarner.on(this)
     /** Orange and red speed on the card when over the limit. */
     var radarVisual by bool("radar_visual", true)
     /** Thresholds in % of the limit instead of the speed unit. */
@@ -411,6 +420,10 @@ class Prefs(context: Context) {
     var hiddenConnectionIcons: Set<String>
         get() = sp.getStringSet("conn_icons_hidden", setOf("phone_net")) ?: emptySet()
         set(v) = sp.edit().putStringSet("conn_icons_hidden", v).apply()
+    /** The same at the top of the Simple home (18/12), USB included: only the phone, the Wi-Fi and the car's network at first. */
+    var hiddenSimpleIcons: Set<String>
+        get() = sp.getStringSet("conn_icons_hidden_simple", setOf("phone_net", "bt", "hotspot", "usb_a", "usb_c")) ?: emptySet()
+        set(v) = sp.edit().putStringSet("conn_icons_hidden_simple", v).apply()
     /** USB ports shown in the bar (#86): none until the user asks. */
     var shownUsbPorts: Set<String>
         get() = sp.getStringSet("conn_usb_shown", emptySet()) ?: emptySet()
@@ -574,6 +587,10 @@ class Prefs(context: Context) {
      */
     var homeStyle by int("home_style", 0)
 
+    /** Simple home: the pages of its pane on the driver's side (ui.SimplePages' bits) and the one shown at the start. */
+    var simplePages by int("simple_pages", 7)
+    var simpleStart by int("simple_start", 0)
+
     /** Layout of the places (#38), a HomeSlots.Layout key; null: from [homeStyle] (2 = map on the right). */
     var homeLayout by string("home_layout", null)
 
@@ -611,12 +628,24 @@ class Prefs(context: Context) {
     var themeAccent: Int
         get() = sp.getInt("theme_accent", app.mg4dash.ui.Themes.DEFAULT_ACCENT)
         set(v) = sp.edit().putInt("theme_accent", v).commit().let { }
+    /** Style of every screen: 0 = never chosen (it follows the home), 1 = Classic, 2 = Soft. */
+    var themeStyle: Int
+        get() = sp.getInt("theme_style", 0)
+        set(v) = sp.edit().putInt("theme_style", v).commit().let { }
+    /** The style shown: the one chosen; until then Soft on the Simple home, Classic on the others. */
+    val softStyle: Boolean get() = when (themeStyle) { 1 -> false; 2 -> true; else -> homeStyle == 1 }
 
     /**
      * Shortcuts menu (pulled down from the top of the screen), on by default: it also hides MG's fog light button
      * (FogOverlay, from the head unit's next start) and gives back the top left corner it kept free. Off: as before (button in its place, no menu).
      */
     var shortcutsMenu by bool("shortcuts_menu", true)
+
+    /**
+     * Settings shown in full, or the everyday ones only. Per profile; off on a new install and in a profile made from the
+     * defaults, on where it was never written: an older version's settings, from which nothing disappears.
+     */
+    var settingsAdvanced by bool("settings_advanced", true)
 
     /** Towing mode tile added to the shortcuts menu (#214): shared by every profile, unlike the other tiles. */
     var towingTile by bool("towing_tile", false)

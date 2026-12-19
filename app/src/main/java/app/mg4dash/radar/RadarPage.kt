@@ -1,10 +1,13 @@
 package app.mg4dash.radar
 
+import app.mg4dash.ui.Soft
+import app.mg4dash.ui.corners
+import app.mg4dash.ui.edge
+import app.mg4dash.ui.windowTextSize
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -20,6 +23,8 @@ import app.mg4dash.ui.Rows
 import app.mg4dash.ui.SourceMenu
 import app.mg4dash.ui.SwitchView
 import app.mg4dash.ui.Themes
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The whole alerter in the cards' options window (24/11, once a page with two tabs): Alertes on the left
@@ -65,10 +70,36 @@ class RadarPage(private val a: Activity, private val prefs: Prefs) {
         } ?: "—"
     }
 
+    companion object {
+        const val WIDTH_DP = 1800
+
+        /** The alerter's window, from its card, its shortcut tile and Settings › Car. */
+        fun show(a: Activity, closed: () -> Unit = {}) =
+            OptionsPopup(a, a.getString(R.string.st_rad_title), R.drawable.ic_radar).content(live(a), WIDTH_DP).show(closed)
+
+        /** The window's content, following the preparation while it is on screen. */
+        fun live(a: Activity): View {
+            val page = RadarPage(a, Prefs(a))
+            return page.window().apply {
+                addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    private var scope: kotlinx.coroutines.CoroutineScope? = null
+                    override fun onViewAttachedToWindow(v: View) {
+                        scope?.cancel()
+                        scope = kotlinx.coroutines.MainScope().also { s ->
+                            s.launch { RadarRepo.prepare.collect { page.refresh() } }
+                            s.launch { while (true) { kotlinx.coroutines.delay(1_000); page.refresh() } }
+                        }
+                    }
+                    override fun onViewDetachedFromWindow(v: View) { scope?.cancel(); scope = null }
+                })
+            }
+        }
+    }
+
     // ── Building blocks ──
 
     private fun text(s: String, sp: Float, color: Int, face: Typeface = Typeface.DEFAULT) = TextView(a).apply {
-        text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, sp.coerceAtLeast(Rows.SUB_SP)); setTextColor(col(color)); typeface = face
+        text = s; windowTextSize(sp.coerceAtLeast(Rows.SUB_SP)); setTextColor(col(color)); typeface = face
     }
 
     private fun section(parent: LinearLayout, title: String, help: Rows.Help? = null): LinearLayout {
@@ -83,7 +114,7 @@ class RadarPage(private val a: Activity, private val prefs: Prefs) {
     }
 
     private fun infoRow(group: LinearLayout, title: String, sub: String?, value: TextView) {
-        value.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTextColor(col(R.color.text_value)); gravity = Gravity.END }
+        value.apply { windowTextSize(20f); setTextColor(col(R.color.text_value)); gravity = Gravity.END }
         Rows.add(group, Rows.row(a, title, sub, value, null))
     }
 
@@ -99,13 +130,13 @@ class RadarPage(private val a: Activity, private val prefs: Prefs) {
         val th = section(column, a.getString(R.string.rp_thresholds))
         val seg = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; background = Rows.groupBackground(a).apply { setColor(col(R.color.button_idle)) }; setPadding(dp(4), dp(4), dp(4), dp(4)) }
         val segChips = listOf(unit, "%", a.getString(R.string.rp_mixed)).map { l ->
-            TextView(a).apply { text = l; gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, Rows.BUTTON_SP); setPadding(dp(16), 0, dp(16), 0) }
+            TextView(a).apply { text = l; gravity = Gravity.CENTER; windowTextSize(Rows.BUTTON_SP); setPadding(dp(16), 0, dp(16), 0) }
         }
         val margins = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         fun paintSeg() = segChips.forEachIndexed { i, c ->
             val on = i == prefs.radarThresholdMode.ordinal
-            c.setTextColor(if (on) sel else col(R.color.text_sub))
-            c.background = if (on) GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor((sel and 0x00FFFFFF) or 0x24000000); setStroke(dp(2), sel) } else null
+            c.setTextColor(if (on) Soft.onLit(a, sel) else col(R.color.text_sub))
+            c.background = if (on) GradientDrawable().apply { corners(a, dp(12).toFloat(), 24); setColor(Soft.lit(a, (sel and 0x00FFFFFF) or 0x24000000)); edge(a, dp(2), sel) } else null
         }
         fun showMargins() {
             margins.removeAllViews()
@@ -160,8 +191,8 @@ class RadarPage(private val a: Activity, private val prefs: Prefs) {
             right.addView(soundValue)
             right.addView(vol, LinearLayout.LayoutParams(dp(150), -2).apply { leftMargin = dp(14) })
             right.addView(TextView(a).apply {
-                text = "▶"; gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTextColor(sel)
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), sel) }
+                text = "▶"; gravity = Gravity.CENTER; windowTextSize(20f); setTextColor(sel)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; if (Soft.on(a)) setColor(col(R.color.button_pressed)); edge(a, dp(2), sel) }
                 contentDescription = a.getString(R.string.rp_play)
                 setOnClickListener { RadarAlert.play(a, k) }
             }, LinearLayout.LayoutParams(dp(Rows.CONTROL_DP), dp(Rows.CONTROL_DP)).apply { leftMargin = dp(14) })

@@ -170,7 +170,7 @@ object RadarRepo {
 
     val running: Boolean get() = job != null
 
-    /** Starts following the car (the card placed); no effect when already running. */
+    /** Starts following the car ([RadarWarner], or the driver display module); no effect when already running. */
     fun start(context: Context, alerts: Boolean = true) {
         // Fork ASSE03 : lancé aussi pour la seule limitation du module de l'écran conducteur, sans les alertes
         if (job != null) { if (alerts) RadarAlert.start(context.applicationContext) else RadarAlert.stop(); return }

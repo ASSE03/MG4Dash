@@ -45,13 +45,14 @@ object Dock {
         Item(R.drawable.ic_settings, R.string.dock_settings, Page.SETTINGS),
     )
 
-    fun build(activity: Activity, dock: LinearLayout, current: Page, simple: Boolean = false) {
+    fun build(activity: Activity, dock: LinearLayout, current: Page) {
         val kit = Kit(activity)
         fun color(r: Int) = app.mg4dash.ui.Themes.color(activity, r)
         dock.removeAllViews()
         // The dock sets its own appearance: identical on home and on all pages.
         dock.orientation = LinearLayout.HORIZONTAL
-        dock.setBackgroundResource(R.drawable.bg_panel)
+        dock.setBackgroundResource(R.drawable.bg_bar)
+        if (Soft.on(activity)) dock.setTag(R.id.card_radius, 48f)
         dock.setPadding(kit.dp(8), kit.dp(6), kit.dp(8), kit.dp(6))
         dock.elevation = kit.dp(6).toFloat()
 
@@ -62,7 +63,7 @@ object Dock {
             Windows.pick(activity, activity.getString(R.string.dock_slot_pick),
                 listOf(activity.getString(R.string.dock_slot_clock), activity.getString(R.string.dock_slot_wifi)), selected = app.mg4dash.system.Prefs(activity).dockSlot) { w ->
                 app.mg4dash.system.Prefs(activity).dockSlot = w
-                build(activity, dock, current, simple)
+                build(activity, dock, current)
             }
             true
         }
@@ -94,11 +95,7 @@ object Dock {
         }
         tick.run()
 
-        // Simple home: only Home, Phone, Android Auto and Settings, larger.
-        val shown = if (simple) ITEMS.filter {
-            it.label == R.string.dock_home || it.label == R.string.dock_phone || it.label == R.string.dock_aa || it.label == R.string.dock_settings
-        } else ITEMS
-        shown.forEachIndexed { index, item ->
+        ITEMS.forEachIndexed { index, item ->
             val selected = item.page == current
             val cell = kit.row().apply {
                 gravity = Gravity.CENTER
@@ -114,21 +111,21 @@ object Dock {
                 val appIcon = custom?.let { Shortcuts.appIcon(activity, it) ?: if (it.packageName == Apps.CARPLAY.packageName) pkgIcon(activity, it.packageName) else null }
                 if (appIcon != null) setImageDrawable(appIcon) else {
                     setImageResource(item.icon)
-                    setColorFilter(color(if (selected) R.color.accent_action else R.color.text_sub))   // only the open tab in blue (27/11)
+                    setColorFilter(color(if (selected) R.color.bar_icon else R.color.bar_idle))   // only the open tab in blue (27/11)
                 }
                 if (item.label == R.string.dock_aa) markOff(activity, this)
-            }, LinearLayout.LayoutParams(kit.dp(if (simple) 40 else 30), kit.dp(if (simple) 40 else 30)))
+            }, LinearLayout.LayoutParams(kit.dp(30), kit.dp(30)))
             cell.addView(TextView(activity).apply {
                 if (custom == Apps.CARPLAY) setText(R.string.dock_cp)
                 else if (custom != null) text = Shortcuts.appLabel(activity, custom) else setText(item.label)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (simple) 26f else 19f); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(color(if (selected) R.color.text_value else R.color.text_sub))
                 setPadding(kit.dp(12), 0, 0, 0)
             })
             if (item.label == R.string.dock_vehicle) watchEsc(activity, cell, iconView, selected)
             when (item.label) {
                 R.string.dock_home -> cell.setOnLongClickListener { if (current != Page.APPS) activity.startActivity(Intent(activity, AppsActivity::class.java)); true }
-                R.string.dock_aa -> aaGestures(activity, cell, { open(activity, item, current) }) { build(activity, dock, current, simple) }
+                R.string.dock_aa -> aaGestures(activity, cell, { open(activity, item, current) }) { build(activity, dock, current) }
                 else -> pageGestures(activity, cell, item, current)
             }
             dock.addView(cell, LinearLayout.LayoutParams(0, -1, 1f).apply { if (index >= 0) leftMargin = kit.dp(6) })
@@ -148,8 +145,11 @@ object Dock {
     /** Room kept for MG's fog light button: only when this SystemUI has one (#118) and it is not hidden by the overlay. */
     internal fun keepFogRoom(hasButton: Boolean, hidden: Boolean) = hasButton && !hidden
 
-    /** Vertical bar chosen in the settings (all screens); always in Grand affichage, where a bottom bar ate a quarter of each place (study v4, A). */
-    fun vertical(context: android.content.Context): Boolean = Prefs(context).verticalDock || BigDisplay.on(context)   // Grand affichage: on the driver's side
+    /**
+     * Vertical bar chosen in the settings (all screens); always in Grand affichage, where a bottom bar ate a quarter of
+     * each place (study v4, A), and with the Simple home, whose three columns take the whole height (18/12).
+     */
+    fun vertical(context: android.content.Context): Boolean = Prefs(context).let { it.verticalDock || it.homeStyle == 1 } || BigDisplay.on(context)
 
     /**
      * Right-hand drive: vertical bar on the right, at full height (the fog light button
@@ -172,10 +172,10 @@ object Dock {
     /**
      * Places a screen's dock: at the bottom (horizontal dock) or, if the option is chosen, as a vertical
      * bar on the left. [root] is the screen's column, [dock] its last child.
-     * When vertical, all other children move to a column to the right of the bar.
+     * When vertical, all other children move to a column to the right of the bar, [gapDp] away.
      */
-    fun mount(activity: Activity, root: LinearLayout, dock: LinearLayout, current: Page, simple: Boolean = false) {
-        if (!vertical(activity)) { build(activity, dock, current, simple); return }
+    fun mount(activity: Activity, root: LinearLayout, dock: LinearLayout, current: Page, gapDp: Int = 12) {
+        if (!vertical(activity)) { build(activity, dock, current); return }
         val sized = sized(activity); val kit = Kit(sized)
         val children = (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== dock }
         root.removeAllViews()
@@ -192,7 +192,7 @@ object Dock {
         // Fog light button hidden (shortcuts menu): the bar's top lines up with the cards' top, as on the right
         if (!right) root.addView(bar, LinearLayout.LayoutParams(kit.dp(barDp), LinearLayout.LayoutParams.MATCH_PARENT).apply { leftMargin = -kit.dp(4); topMargin = if (fogShown(activity)) -kit.dp(BigDisplay.unscaled(sized, 6)) else 0 })
         root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-            if (right) rightMargin = kit.dp(12) else leftMargin = kit.dp(12)
+            if (right) rightMargin = kit.dp(gapDp) else leftMargin = kit.dp(gapDp)
         })
         if (right) root.addView(bar, LinearLayout.LayoutParams(kit.dp(barDp), LinearLayout.LayoutParams.MATCH_PARENT).apply { rightMargin = -kit.dp(4) })
         buildVertical(activity, bar, current)
@@ -207,6 +207,15 @@ object Dock {
      * Settings: touch = launcher settings, long press = car settings.
      */
     private const val BAR_DP = 72
+
+    /** [v]'s background, in each of its states, with corners of [r] px. */
+    private fun round(v: android.view.View, r: Float) {
+        when (val b = v.background?.mutate()) {
+            is android.graphics.drawable.GradientDrawable -> b.cornerRadius = r
+            is android.graphics.drawable.DrawableContainer -> (b.constantState as? android.graphics.drawable.DrawableContainer.DrawableContainerState)
+                ?.children?.forEach { (it as? android.graphics.drawable.GradientDrawable)?.cornerRadius = r }
+        }
+    }
 
     /**
      * The height the bottom dock takes from a page. The Vehicle and Energy cars are sized as with it whatever the bar
@@ -225,7 +234,10 @@ object Dock {
 
     /** How much the wide bar enlarges the bar and its icons: Grand affichage's own factor, 1 when that mode is on. */
     internal fun wideFactor(context: android.content.Context): Float =
-        if (!Prefs(context).wideBar || BigDisplay.factor(context) > 1f) 1f else BigDisplay.DPI / 160f
+        if (!wide(context) || BigDisplay.factor(context) > 1f) 1f else BigDisplay.DPI / 160f
+
+    /** The wide bar: its setting, or the Simple home (on every page, so that the bar does not change size). */
+    internal fun wide(context: android.content.Context): Boolean = Prefs(context).let { it.wideBar || it.homeStyle == 1 }
 
     /**
      * The context the vertical bar is sized with: in Grand affichage, the enlarged one even on a screen kept at its normal
@@ -276,7 +288,11 @@ object Dock {
         fun color(r: Int) = app.mg4dash.ui.Themes.color(activity, r)
         bar.removeAllViews()
         bar.orientation = LinearLayout.VERTICAL
-        bar.setBackgroundResource(R.drawable.bg_panel)
+        bar.setBackgroundResource(R.drawable.bg_bar)
+        if (Soft.on(activity)) bar.setTag(R.id.card_radius, 48f)
+        // With the Simple home (18/12): the corners of its blocks around the bar, of its tabs and shortcuts on the lit item
+        val corner = if (Prefs(activity).homeStyle == 1) FadeOutline.radius(activity) else null
+        if (corner != null) { bar.setTag(R.id.card_radius, FadeOutline.radiusDp(activity)); round(bar, corner) }
         bar.elevation = kit.dp(6).toFloat()
         bar.setPadding(kit.dp(4), kit.dp(4), kit.dp(4), kit.dp(6))
         // Place of the fog light button (overlaid by MG, it cannot be drawn by us);
@@ -297,7 +313,7 @@ object Dock {
         order.forEach { item ->
             val selected = item.page == current
             val cell = android.widget.FrameLayout(activity).apply {
-                setBackgroundResource(R.drawable.bg_dock_item); isSelected = selected
+                setBackgroundResource(R.drawable.bg_dock_item); if (corner != null) round(this, corner); isSelected = selected
                 isClickable = true; isFocusable = true
                 contentDescription = activity.getString(item.label)   // an icon alone: its name for TalkBack (and the tests)
             }
@@ -309,7 +325,7 @@ object Dock {
             val appIcon = if (projection) null else custom?.let { Shortcuts.appIcon(activity, it) }
             if (projection) {
                 icon.setImageResource(R.drawable.ic_projection)
-                icon.setColorFilter(color(if (selected) R.color.accent_action else R.color.text_sub))
+                icon.setColorFilter(color(if (selected) R.color.bar_icon else R.color.bar_idle))
             } else if (appIcon != null) {
                 // App icon in greyscale, to match the bar's other icons
                 icon.setImageDrawable(appIcon.mutate().apply {
@@ -317,7 +333,7 @@ object Dock {
                 })
             } else {
                 icon.setImageResource(item.icon)
-                icon.setColorFilter(color(if (selected) R.color.accent_action else R.color.text_sub))
+                icon.setColorFilter(color(if (selected) R.color.bar_icon else R.color.bar_idle))
             }
             // Vehicle and Home are flatter drawings than the others (and Android Auto taller): resized for
             // an equal visual gap between icons, and recentred (car drawn from y=5 to 21, house from 3 to 20
@@ -331,9 +347,10 @@ object Dock {
             }
             if (item.label == R.string.dock_aa) markOff(activity, icon)
             cell.addView(icon, android.widget.FrameLayout.LayoutParams(kit.dp(size), kit.dp(size), android.view.Gravity.CENTER))
-            // Replaced by the weather's connection icons, absent from simple home (#86)
+            // Replaced by the connection icons, over the weather or at the top of the Simple home (#86)
             val prefs = app.mg4dash.system.Prefs(activity)
-            if (item.label == R.string.dock_vehicle) wifiBadge(activity, cell, size)   // Fork ASSE03 : toujours, comme le portage SWI68 (la barre de connexions est masquée)
+            // Fork ASSE03 : toujours, comme le portage SWI68 (la barre de connexions est masquée), sauf sur l'accueil Simple
+            if (item.label == R.string.dock_vehicle && prefs.homeStyle != 1) wifiBadge(activity, cell, size)
             if (item.label == R.string.dock_vehicle) watchEsc(activity, cell, icon, selected)
             if (!pageGestures(activity, cell, item, current)) {
                 cell.setOnClickListener { open(activity, item, current) }
@@ -352,7 +369,7 @@ object Dock {
         // #193 review: no answer in time: unknown, the icon kept as it is
         if (esc == null && icon.tag != null && app.mg4dash.car.CarBridge.escUnanswered()) return
         val escOff = esc == false
-        icon.setColorFilter(color(when { escOff -> R.color.accent_danger; selected -> R.color.accent_action; else -> R.color.text_sub }))
+        icon.setColorFilter(color(when { escOff -> R.color.accent_danger; selected -> R.color.bar_icon; else -> R.color.bar_idle }))
         val res = if (escOff) R.drawable.ic_car_drift else R.drawable.ic_car
         if (icon.tag != res) { icon.setImageResource(res); icon.tag = res }
     }

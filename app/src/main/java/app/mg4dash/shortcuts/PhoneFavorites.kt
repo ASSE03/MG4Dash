@@ -1,5 +1,9 @@
 package app.mg4dash.shortcuts
 
+import app.mg4dash.ui.Soft
+import app.mg4dash.ui.corners
+import app.mg4dash.ui.edge
+import app.mg4dash.ui.windowTextSize
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Handler
@@ -32,6 +36,9 @@ object PhoneFavorites {
 
     fun get(prefs: Prefs, i: Int): Fav? =
         prefs.raw.getString("fav_phone_$i", null)?.split(SEP)?.takeIf { it.size == 2 }?.let { Fav(it[0], it[1]) }
+
+    /** Every favourite kept, those beyond the number shown included. */
+    fun all(prefs: Prefs): List<Fav> = (0 until COUNTS.last()).mapNotNull { get(prefs, it) }
 
     private fun set(prefs: Prefs, i: Int, f: Fav?) {
         prefs.raw.edit().apply { if (f == null) remove("fav_phone_$i") else putString("fav_phone_$i", f.name + SEP + f.number) }.apply()
@@ -84,7 +91,7 @@ object PhoneFavorites {
                 orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
                 setPadding(dp(12), dp(12), dp(12), dp(10))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat(); setStroke(dp(if (sel) 3 else 1), if (sel) accent else dim and 0x55FFFFFF)
+                    corners(activity, dp(14).toFloat()); if (Soft.on(activity)) setColor(app.mg4dash.ui.Themes.color(activity, if (sel) R.color.lit else R.color.button_idle)); edge(activity, dp(if (sel) 3 else 1), if (sel) accent else dim and 0x55FFFFFF)
                 }
                 isClickable = true
                 setOnClickListener {
@@ -100,7 +107,7 @@ object PhoneFavorites {
                 val line = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
                 for (c in 0 until cols) line.addView(android.view.View(activity).apply {
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(4).toFloat(); setColor(if (sel) accent else dim)
+                        cornerRadius = dp(4).toFloat(); setColor(if (sel) Soft.onLit(activity, accent) else dim)
                     }
                 }, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                 grid.addView(line, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
@@ -108,7 +115,7 @@ object PhoneFavorites {
             tile.addView(grid, android.widget.LinearLayout.LayoutParams(dp(112), dp(56)))
             tile.addView(android.widget.TextView(activity).apply {
                 text = n.toString(); gravity = android.view.Gravity.CENTER
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26f)
+                windowTextSize(26f)
                 setTextColor(if (sel) accent else app.mg4dash.ui.Themes.color(activity, R.color.text_value))
             }, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             row.addView(tile, android.widget.LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, dp(8), 0) })
@@ -121,7 +128,7 @@ object PhoneFavorites {
      * if filled, otherwise the last one remembered; if both are empty,
      * wait for the sync (up to 15 s).
      */
-    private fun pick(activity: Activity, onPick: (PhoneActivity.Entry) -> Unit) {
+    internal fun pick(activity: Activity, onPick: (PhoneActivity.Entry) -> Unit) {
         val prefs = Prefs(activity)
         PhoneActivity.sync(activity, manual = false)
         thread {

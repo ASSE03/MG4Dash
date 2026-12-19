@@ -44,6 +44,8 @@ class PopupTempTest {
      */
     @Test fun rangeLearnedAfterTheFirstDrawing() {
         val lo = VehicleState.tempLo; val hi = VehicleState.tempHi; val off = VehicleState.tempOffset
+        // The number alone: MG4Dash's joystick actions off
+        val prefs = app.mg4dash.system.Prefs(org.robolectric.RuntimeEnvironment.getApplication()); prefs.wheelClimateLong = false
         try {
             VehicleState.tempLo = 17.5f; VehicleState.tempHi = 32.5f; VehicleState.tempOffset = 1
             val s = VehicleState(hvacOn = true, driverTemp = 17f)
@@ -53,7 +55,7 @@ class PopupTempTest {
             VehicleState.tempLo = 15.5f; VehicleState.tempHi = 30.5f   // the car's range read
             v.update(s)
             assertEquals("17" to "18", v.temp)
-        } finally { VehicleState.tempLo = lo; VehicleState.tempHi = hi; VehicleState.tempOffset = off }
+        } finally { VehicleState.tempLo = lo; VehicleState.tempHi = hi; VehicleState.tempOffset = off; prefs.wheelClimateLong = true }
         val src = java.io.File("src/main/java/app/mg4dash/ui/PopupLeds.kt").readText()
         assertTrue("the shown pop-up's refresh draws again", Regex("refreshHvacNow\\(\\); kotlinx.coroutines.delay\\(HVAC_EVERY_MS\\); main.post \\{ v.update\\(CarBridge.state.value\\) \\}").containsMatchIn(src))
     }
@@ -83,7 +85,7 @@ class PopupTempTest {
     /** The drawing goes as soon as the wheel leaves the climate, not before a fast drawing's pop-up could come (06/12). */
     @Test fun removedAsSoonAsThePopupGoes() {
         assertTrue("wheel back on the screen", PopupLeds.closeNow(0, 5_000))
-        assertTrue(PopupLeds.closeNow(null, PopupLeds.FAST_GRACE_MS))
+        assertFalse("a failed read says nothing", PopupLeds.closeNow(null, 5_000))
         assertFalse("still on the climate", PopupLeds.closeNow(2, 5_000))
         assertFalse("just drawn by the fast path: the wheel follows a little later", PopupLeds.closeNow(0, 150))
     }

@@ -24,7 +24,7 @@ object WebViewer {
     val component = ComponentName(PKG, "$PKG.WebActivity")
     private val page = ComponentName(PKG, "$PKG.PageActivity")
     /** Version of the embedded app (versionCode of web/build.gradle.kts). */
-    private const val BUNDLED_VERSION = 27L
+    private const val BUNDLED_VERSION = 28L
     private const val ASSET = "web.apk"
 
     /**
@@ -152,7 +152,7 @@ object WebViewer {
                         done(status == PackageInstaller.STATUS_SUCCESS)
                     }
                 }
-                app.registerReceiver(receiver, IntentFilter(ACTION_RESULT), null, main)
+                app.registerReceiver(receiver, IntentFilter(ACTION_RESULT), Senders.PERMISSION, main)
                 main.postDelayed(noAnswer, WebEngine.ANSWER_MS)
                 InstallSession.install(app, PKG, apk) { InstallSession.broadcast(app, it, InstallAnswer.tagged(Intent(ACTION_RESULT).setPackage(app.packageName), token)) }
                 Log.i(TAG, "installing MG4Dash Web $BUNDLED_VERSION (installed: ${installedVersion(app)})")

@@ -1,5 +1,6 @@
 package app.mg4dash.radar
 
+import app.mg4dash.ui.Soft
 import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Canvas
@@ -36,39 +37,24 @@ class RadarCard(context: Context) : View(context), app.mg4dash.cards.HomeCard {
     }
 
     /**
-     * Shown: the alerter's state, the preparation and the live downloads followed. The alerter itself runs while the
-     * card is in a place, shown or not (its alerts go over Android Auto): the home screen starts and stops it.
+     * Shown: the alerter's state, the preparation and the live downloads followed. The alerter itself runs or
+     * not by its own switch ([RadarWarner]), card shown or not.
      */
     private val follow = app.mg4dash.cards.CardScope()
     override fun shown(on: Boolean) = follow.set(on) {
+        invalidate()
         launch { RadarRepo.state.collect { show(it) } }
         launch { RadarRepo.prepare.collect { downloads(it, RadarRepo.live.value) } }
         launch { RadarRepo.live.collect { downloads(RadarRepo.prepare.value, it) } }
     }
 
-    /** Its settings are a whole page (sounds, thresholds, data): the options window opens it. */
-    /** The whole alerter at once (24/11, once a page with tabs): its settings and its data, following the preparation live. */
-    override fun options(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup? {
-        val a = context as? android.app.Activity ?: return null
-        val page = RadarPage(a, Prefs(a))
-        val view = page.window()
-        // Live only while the window is on screen
-        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
-                optionsScope?.coroutineContext?.get(kotlinx.coroutines.Job)?.cancel()
-                optionsScope = kotlinx.coroutines.MainScope().also { s ->
-                    s.launch { RadarRepo.prepare.collect { page.refresh() } }
-                    s.launch { while (true) { kotlinx.coroutines.delay(1_000); page.refresh() } }
-                }
-            }
-            override fun onViewDetachedFromWindow(v: View) = optionsClosed()
-        })
-        return popup.content(view, 1800)
-    }
+    /** The whole alerter at once (24/11, once a page with tabs): its settings and its data. */
+    override fun options(popup: app.mg4dash.ui.OptionsPopup): app.mg4dash.ui.OptionsPopup? =
+        (context as? android.app.Activity)?.let { popup.content(RadarPage.live(it), RadarPage.WIDTH_DP) }
 
-    private var optionsScope: kotlinx.coroutines.CoroutineScope? = null
-
-    override fun optionsClosed() { optionsScope?.coroutineContext?.get(kotlinx.coroutines.Job)?.cancel(); optionsScope = null }
+    /** The card in a place with the alerter off (Settings › Car, its tile): it says so, a touch turns it on. */
+    private val off get() = s.status == RadarRepo.Status.NO_POSITION && !RadarRepo.running && !Prefs(context).radarOn
+    init { setOnClickListener { if (off) { RadarWarner.set(context, true); invalidate() } } }
 
     var form = Form.MEDIUM
         set(v) { field = v; invalidate() }
@@ -171,7 +157,7 @@ class RadarCard(context: Context) : View(context), app.mg4dash.cards.HomeCard {
         p.style = Paint.Style.FILL
         p.color = if (z != null) (col(R.color.accent_danger) and 0x00FFFFFF) or 0x33000000 else (col(R.color.text_sub) and 0x00FFFFFF) or 0x1A000000
         c.drawRoundRect(r, rr, rr, p)
-        if (z != null) {
+        if (z != null && !Soft.on(context)) {
             p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = col(R.color.accent_danger)
             c.drawRoundRect(r, rr, rr, p); p.style = Paint.Style.FILL
         }
@@ -233,7 +219,7 @@ class RadarCard(context: Context) : View(context), app.mg4dash.cards.HomeCard {
             p.style = Paint.Style.FILL
             p.color = if (zone) (col(R.color.accent_danger) and 0x00FFFFFF) or 0x33000000 else (col(R.color.text_sub) and 0x00FFFFFF) or 0x1A000000
             c.drawRoundRect(box, 14 * d, 14 * d, p)
-            if (zone) { p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = col(R.color.accent_danger); c.drawRoundRect(box, 14 * d, 14 * d, p); p.style = Paint.Style.FILL }
+            if (zone && !Soft.on(context)) { p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = col(R.color.accent_danger); c.drawRoundRect(box, 14 * d, 14 * d, p); p.style = Paint.Style.FILL }
             p.textSize = 25 * d; p.typeface = if (zone) medium else Typeface.DEFAULT; p.color = col(R.color.text_value)
             c.drawText(ellipsize(text, box.width() - 32 * d), box.left + 16 * d, box.centerY() + 9 * d, p)
             y += rowH
@@ -271,7 +257,7 @@ class RadarCard(context: Context) : View(context), app.mg4dash.cards.HomeCard {
     private fun limitText(kmh: Int) = "${Speeds.toUnit(kmh.toFloat(), miles)} ${Units.speedUnit(context)}"
 
     private fun statusLine(): String = when (s.status) {
-        RadarRepo.Status.NO_POSITION -> context.getString(R.string.rad_no_position)
+        RadarRepo.Status.NO_POSITION -> context.getString(if (off) R.string.rad_off else R.string.rad_no_position)
         RadarRepo.Status.LOADING -> context.getString(R.string.rad_loading)
         RadarRepo.Status.NO_DATA -> context.getString(R.string.rad_unknown)
         RadarRepo.Status.WIFI_ONLY -> context.getString(R.string.rad_wifi_only)

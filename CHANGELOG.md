@@ -2,6 +2,46 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.2-beta22 (2026-12-20)
+
+## What's new
+
+- **Full-screen lyrics**: the song's title and artist are much larger. A very long title shrinks just enough to show whole.
+- **Light and dark**: MG4Link and Radio Dash, which can follow MG4Dash's look, no longer flash dark while MG4Dash starts in daylight.
+- **Updating MG4Link and Radio Dash from MG4Dash**: the app is no longer stopped in the middle of its install, which could leave it unable to start. It restarts once the install is over.
+
+## 1.9.2-beta21 (2026-12-20)
+
+## What's new
+
+- **Radio Dash takes the stock radio's place by itself** (SWI68 and SWI133): the two trial settings, "Switch off the stock radio" and "Take the radio back", are gone from MG4Dash. With Radio Dash 1.6.5 beta 20, one setting in Radio Dash does it all. If MG4Dash had switched the stock radio off, it switches it on again once. Maintenance mode then leaves Radio Dash on, and uninstalling Radio Dash puts the stock radio back.
+- **Calls placed from MG4Dash keep its page in front** (SWI69 and the other cars with the same phone app): the car's call screen shrinks to its small card instead of covering the whole screen. Not tried on a real call yet, feedback is welcome.
+- **Phone numbers written as in your country**: "06 12 34 56 78" in France, for example, instead of the American way.
+- **Climate page, three panes**: the air streams are easier to see, blue when cooling and orange when heating.
+- **Energy page**: a new icon for consumption.
+- **MG4Dash Rescue 1.20**: if Radio Dash is gone but its replacement of the stock radio was left behind, Rescue puts the stock radio back.
+
+![Climate, three panes](https://raw.githubusercontent.com/Skittle6938/MG4Dash/main/docs/screenshots/simple_climate.png)
+
+## 1.9.2-beta20 (2026-12-20)
+
+## What's new
+
+- **New pages with the Simple home**: Climate, Phone, Energy and Vehicle now open in three panes, with larger buttons and tabs at the bottom, the controls on the driver's side. This is on by default with the Simple home only. To change it, page by page: Settings › Home › Page layouts (Match home, Simple or Full).
+- **Climate in every bar**: the bar now has seven buttons on every home, with a fan for the Climate page. A long press on Vehicle, Climate, Energy, Phone or the gear still opens the car's own screen.
+- **Calls on the new Phone page**: Answer and Decline while a call comes in, then Hang up and the time since the call began. Searching digits also finds names that hold them. Not tried on a real incoming call yet, feedback is welcome.
+- **Stop a charge from the charge page**: with the new Energy page, "Stop the charge" is now on the live charge page, after a confirmation.
+- **Full Climate page** (#242): icons instead of long texts, buttons of the same size in every language, and a button in the middle of the heated steering wheel.
+- **Energy flow card** (#241): a new option, off by default, shows the pressure and temperature of each tyre (long press on the card › Tyres).
+- **Simple home shortcuts** (#243): the three shortcuts can now also hold the tiles of the shortcuts menu.
+- **Gesture tour**: two new steps for the Simple home, on its pages and its three shortcuts.
+- **Updates** (#238): a new beta is now found even when GitHub limits the requests, instead of "up to date".
+- **Other fixes**: from #244, the Simple home now says when the car refuses a drive setting, the lane keeping setting has a second way to reach the car on SWI133, the start-up sound preview gives the volume back, and a city search no longer opens a list after leaving the page.
+
+![Climate, three panes](https://raw.githubusercontent.com/Skittle6938/MG4Dash/main/docs/screenshots/simple_climate.png)
+
+![Phone, three panes](https://raw.githubusercontent.com/Skittle6938/MG4Dash/main/docs/screenshots/simple_phone.png)
+
 ## 1.9.2-beta19 (2026-12-19)
 
 ## What's new

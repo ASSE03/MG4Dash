@@ -37,7 +37,7 @@ object Dock {
     private val ITEMS = listOf(
         Item(R.drawable.ic_home, R.string.dock_home, Page.HOME),
         Item(R.drawable.ic_car, R.string.dock_vehicle, Page.VEHICLE),
-        Item(R.drawable.ic_snow, R.string.dock_climate, Page.CLIMATE),
+        Item(R.drawable.ic_fan, R.string.dock_climate, Page.CLIMATE),
         Item(R.drawable.ic_bolt, R.string.dock_energy, Page.ENERGY),
         Item(R.drawable.ic_phone, R.string.dock_phone, Page.PHONE),
         Item(R.drawable.ic_radio, R.string.dock_radio, Page.RADIO),   // Fork ASSE03 (repris du portage SWI68) : page Radio
@@ -149,7 +149,7 @@ object Dock {
      * Vertical bar chosen in the settings (all screens); always in Grand affichage, where a bottom bar ate a quarter of
      * each place (study v4, A), and with the Simple home, whose three columns take the whole height (18/12).
      */
-    fun vertical(context: android.content.Context): Boolean = Prefs(context).let { it.verticalDock || it.homeStyle == 1 } || BigDisplay.on(context)
+    fun vertical(context: android.content.Context): Boolean = (context as? PageActivity)?.simple == true || Prefs(context).let { it.verticalDock || it.homeStyle == 1 } || BigDisplay.on(context)
 
     /**
      * Right-hand drive: vertical bar on the right, at full height (the fog light button
@@ -237,7 +237,7 @@ object Dock {
         if (!wide(context) || BigDisplay.factor(context) > 1f) 1f else BigDisplay.DPI / 160f
 
     /** The wide bar: its setting, or the Simple home (on every page, so that the bar does not change size). */
-    internal fun wide(context: android.content.Context): Boolean = Prefs(context).let { it.wideBar || it.homeStyle == 1 }
+    internal fun wide(context: android.content.Context): Boolean = (context as? PageActivity)?.simple == true || Prefs(context).let { it.wideBar || it.homeStyle == 1 }
 
     /**
      * The context the vertical bar is sized with: in Grand affichage, the enlarged one even on a screen kept at its normal
@@ -291,7 +291,7 @@ object Dock {
         bar.setBackgroundResource(R.drawable.bg_bar)
         if (Soft.on(activity)) bar.setTag(R.id.card_radius, 48f)
         // With the Simple home (18/12): the corners of its blocks around the bar, of its tabs and shortcuts on the lit item
-        val corner = if (Prefs(activity).homeStyle == 1) FadeOutline.radius(activity) else null
+        val corner = if (Prefs(activity).homeStyle == 1 || (activity as? PageActivity)?.simple == true) FadeOutline.radius(activity) else null
         if (corner != null) { bar.setTag(R.id.card_radius, FadeOutline.radiusDp(activity)); round(bar, corner) }
         bar.elevation = kit.dp(6).toFloat()
         bar.setPadding(kit.dp(4), kit.dp(4), kit.dp(4), kit.dp(6))
@@ -350,7 +350,7 @@ object Dock {
             // Replaced by the connection icons, over the weather or at the top of the Simple home (#86)
             val prefs = app.mg4dash.system.Prefs(activity)
             // Fork ASSE03 : toujours, comme le portage SWI68 (la barre de connexions est masquée), sauf sur l'accueil Simple
-            if (item.label == R.string.dock_vehicle && prefs.homeStyle != 1) wifiBadge(activity, cell, size)
+            if (item.label == R.string.dock_vehicle && prefs.homeStyle != 1 && (activity as? PageActivity)?.simple != true) wifiBadge(activity, cell, size)
             if (item.label == R.string.dock_vehicle) watchEsc(activity, cell, icon, selected)
             if (!pageGestures(activity, cell, item, current)) {
                 cell.setOnClickListener { open(activity, item, current) }

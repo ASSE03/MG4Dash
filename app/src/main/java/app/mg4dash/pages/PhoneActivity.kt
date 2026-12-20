@@ -34,18 +34,33 @@ import kotlinx.coroutines.withContext
 /**
  * Phone page: recent calls, contacts with search, keypad.
  * Data comes from the phone connected over Bluetooth (PBAP → ContactsProvider and call
- * log, like the SAIC app); calls go through Telecom's HFP account, and the in-call screen
- * stays the SAIC app's (its InCallService).
+ * log, like the SAIC app); calls go through Telecom's HFP account. The car keeps its own in-call
+ * screen (its InCallService), shrunk to its small card for a call placed here ([SaicPhone.keepBehind]).
  */
 class PhoneActivity : PageActivity() {
     /** Its lists scroll on their own (Grand affichage). */
     override val scrollsWhenBig = false
+    override fun simpleLayout(prefs: app.mg4dash.system.Prefs) = prefs.simpleLayout(prefs.phoneLayout)
     override val pageTitle get() = getString(R.string.title_phone)
     override val page = Dock.Page.PHONE
 
     data class Entry(val name: String, val number: String, val detail: String, val type: Int = 0)
 
     companion object {
+        internal fun search(contacts: List<Entry>, q: String): List<Entry> {
+            fun norm(t: String) = app.mg4dash.system.SearchText.key(t)
+            val digits = q.filter { it.isDigit() }
+            if (digits.isNotEmpty() && q.none { it.isLetter() }) {
+                // A number typed as it is written ("06 12"), or digits that belong to a name ("Garage 24")
+                return contacts.filter { digits in it.number.filter(Char::isDigit) || norm(q).trim() in norm(it.name) }
+            }
+            val words = norm(q).split(' ').filter { it.isNotBlank() }
+            return if (words.isEmpty()) contacts else contacts.filter { e ->
+                val key = norm(e.name) + " " + e.number.filter { it.isDigit() }
+                words.all { it in key }
+            }
+        }
+
         /** Recent calls of the connected phone (log synced by PBAP), newest to oldest. */
         fun recentCalls(ctx: Context, max: Int = 100): List<Entry> {
             if (BuildConfig.MOCK) return mockCalls()
@@ -58,7 +73,7 @@ class PhoneActivity : PageActivity() {
                     val out = ArrayList<Entry>()
                     while (c.moveToNext() && out.size < max) {
                         val number = c.getString(1) ?: continue
-                        val name = c.getString(0)?.takeIf { it.isNotBlank() } ?: number
+                        val name = app.mg4dash.system.PhoneNumbers.name(ctx, c.getString(0)?.takeIf { it.isNotBlank() } ?: number, number)
                         val ago = DateUtils.getRelativeTimeSpanString(c.getLong(3), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
                         out.add(Entry(name, number, ago, c.getInt(2)))
                     }
@@ -94,6 +109,7 @@ class PhoneActivity : PageActivity() {
                 if (hfp == null) { app.mg4dash.ui.Toasts.show(ctx, R.string.ph_no_phone, long = true); return }
                 val extras = Bundle().apply { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, hfp) }
                 tm.placeCall(Uri.fromParts("tel", n, null), extras)
+                app.mg4dash.system.SaicPhone.keepBehind(ctx)
                 Log.i("Phone", "call started")
                 // hmi.btcall firmwares: its call screen opened as its own call service does for a call it dials (#213)
                 app.mg4dash.ui.CallBanner.open(ctx)
@@ -129,7 +145,7 @@ class PhoneActivity : PageActivity() {
                         val number = c.getString(1) ?: continue
                         if (!seen.add(name + "|" + number.filter { it.isDigit() })) continue
                         val label = ContactsContract.CommonDataKinds.Phone.getTypeLabel(ctx.resources, c.getInt(2), c.getString(3)).toString()
-                        out.add(Entry(name, number, "$label · $number"))
+                        out.add(Entry(app.mg4dash.system.PhoneNumbers.name(ctx, name, number), number, "$label · ${app.mg4dash.system.PhoneNumbers.show(ctx, number)}"))
                     }
                     out
                 } ?: emptyList()
@@ -179,11 +195,20 @@ class PhoneActivity : PageActivity() {
     private lateinit var recentEmpty: TextView
     private lateinit var contactEmpty: TextView
     private lateinit var dialed: TextView
+    /** What the keypad typed; [dialed] shows it as the country writes it. */
+    private var typed = ""
+    private fun enter(value: String) { typed = value; dialed.text = app.mg4dash.system.PhoneNumbers.show(this, value) }
     private var contacts: List<Entry> = emptyList()
     private lateinit var recentCard: View
     private lateinit var padCard: View
 
+    internal var simpleView: SimplePhone? = null
+
     override fun buildBody() {
+        if (simple) {
+            simpleView = SimplePhone(this).also { it.mount(body) }
+            return
+        }
         deviceLabel = kit.text("", 18f, R.color.text_sub)
         header.addView(deviceLabel, kit.lp(-2, -2, r = 16))
         header.addView(kit.text(getString(R.string.ph_sync), 19f, R.color.text_value).apply {
@@ -213,7 +238,7 @@ class PhoneActivity : PageActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             setBackgroundResource(R.drawable.bg_button)
             setPadding(kit.dp(16), 0, kit.dp(16), 0)
-            // Fork ASSE03 (repris du portage SWI68, 28/10) : « Rechercher » du clavier Android le referme
+            // Fork ASSE03 (repris du portage SWI68) : « Rechercher » du clavier Android le referme
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setOnEditorActionListener { v, _, _ -> hideKeyboard(v); true }
         }
@@ -226,7 +251,7 @@ class PhoneActivity : PageActivity() {
         book.addView(contactList, kit.lp(-1, 0, 1f, t = 6))
         // The keyboard covers the two cards on the driver's side, edge to edge (#93),
         // and the list's end stays reachable above it
-        app.mg4dash.ui.CarKeyboard.attach(search, span = {
+        hideKb = app.mg4dash.ui.CarKeyboard.attach(search, span = {
             if (app.mg4dash.ui.Dock.rightSide(this)) app.mg4dash.ui.CarKeyboard.spanOf(book, padCard)
             else app.mg4dash.ui.CarKeyboard.spanOf(recentCard, book)
         }) { open ->
@@ -244,17 +269,17 @@ class PhoneActivity : PageActivity() {
         dialed = kit.text("", 40f, light = true).apply { gravity = Gravity.CENTER; ellipsize = android.text.TextUtils.TruncateAt.START }
         val dRow = kit.row()
         dRow.addView(dialed, kit.lp(0, kit.dp(64), 1f))
-        dRow.addView(kit.roundButton(R.drawable.ic_backspace, 56) { dialed.text = dialed.text.dropLast(1) }.apply {
-            setOnLongClickListener { dialed.text = ""; true }
+        dRow.addView(kit.roundButton(R.drawable.ic_backspace, 56) { enter(typed.dropLast(1)) }.apply {
+            setOnLongClickListener { enter(""); true }
         })
         pad.addView(dRow, kit.lp(-1, -2, t = 4))
         val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
         keys.chunked(3).forEach { rowKeys ->
             val r = kit.row()
             rowKeys.forEachIndexed { i, k ->
-                r.addView(kit.toggleTile(k) { dialed.append(k) }.apply {
+                r.addView(kit.toggleTile(k) { enter(typed + k) }.apply {
                     textSize = 28f
-                    if (k == "0") setOnLongClickListener { dialed.append("+"); true }
+                    if (k == "0") setOnLongClickListener { enter("$typed+"); true }
                 }, kit.lp(0, -1, 1f, l = if (i > 0) 10 else 0))
             }
             pad.addView(r, kit.lp(-1, 0, 1f, t = 10))
@@ -266,7 +291,7 @@ class PhoneActivity : PageActivity() {
             compoundDrawablePadding = kit.dp(12)
             setPadding(kit.dp(24), 0, kit.dp(24), 0)
             // Fork ASSE03 (repris du portage SWI68) : pendant un appel, le bouton raccroche
-            setOnClickListener { if (inCall) hangUp() else call(dialed.text.toString()) }
+            setOnClickListener { if (inCall) hangUp() else call(typed) }
         }
         pad.addView(callButton, kit.lp(-1, kit.dp(64), t = 12))
 
@@ -278,6 +303,8 @@ class PhoneActivity : PageActivity() {
     override fun onResume() {
         super.onResume()
         if (closedForMaintenance) return
+        // Back from the 360° view or another screen: SAIC's phone opens its full window again
+        if (!BuildConfig.MOCK) app.mg4dash.system.SaicPhone.pageBack(this)
         load()
         callButton.removeCallbacks(callWatch); callButton.post(callWatch)   // Fork ASSE03 : Appeler / Raccrocher
         contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, observer)
@@ -287,6 +314,7 @@ class PhoneActivity : PageActivity() {
     override fun onPause() {
         super.onPause()
         if (closedForMaintenance) return
+        body.removeCallbacks(reload)
         callButton.removeCallbacks(callWatch)
         contentResolver.unregisterContentObserver(observer)
     }
@@ -321,58 +349,25 @@ class PhoneActivity : PageActivity() {
         })
     }
 
+    // ── Fork ASSE03 : clavier refermé, bouton Raccrocher ──
     private var searchField: EditText? = null
+    private var hideKb: (() -> Unit)? = null
 
     /** Referme le clavier, celui de MG4Dash comme celui d'Android, et retire le curseur de la recherche. */
     private fun hideKeyboard(v: View) {
         try {
-            searchField?.let { app.mg4dash.ui.CarKeyboard.hide(it); it.clearFocus() }
+            hideKb?.invoke()
+            searchField?.clearFocus()
             (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .hideSoftInputFromWindow(v.windowToken, 0)
         } catch (_: Exception) {}
     }
 
-    // ── Data ──
-
-    private fun load() {
-        lifecycleScope.launch {
-            val device = connectedPhone()
-            val (calls, book) = withContext(Dispatchers.IO) { readCalls() to contacts(this@PhoneActivity) }
-            deviceLabel.text = device ?: getString(R.string.ph_not_connected)
-            contacts = book
-            app.mg4dash.shortcuts.PhoneFavorites.remember(app.mg4dash.system.Prefs(this@PhoneActivity), book)
-            recentAdapter.items = calls
-            recentEmpty.visibility = if (calls.isEmpty()) View.VISIBLE else View.GONE
-            recentEmpty.text = getString(if (device == null) R.string.ph_no_phone else R.string.ph_no_calls)
-            contactEmpty.text = getString(if (device == null) R.string.ph_no_phone else R.string.ph_no_contacts)
-            filterContacts("")
-            // Phone connected but nothing received: start the sync once
-            if (device != null && book.isEmpty() && calls.isEmpty() && !autoSyncDone) { autoSyncDone = true; sync(this@PhoneActivity, manual = false) }
-        }
-    }
-
-    private fun filterContacts(q: String) {
-        fun norm(t: String) = app.mg4dash.system.SearchText.key(t)
-        val words = norm(q).split(' ').filter { it.isNotBlank() }
-        contactAdapter.items = if (words.isEmpty()) contacts else contacts.filter { e ->
-            val key = norm(e.name) + " " + e.number.filter { it.isDigit() }
-            words.all { it in key }
-        }
-        contactEmpty.visibility = if (contactAdapter.items.isEmpty()) View.VISIBLE else View.GONE
-    }
-
-    private fun readCalls(): List<Entry> = recentCalls(this)
-
-    // ── Appel ──
-
-    private fun call(number: String) = placeCall(this, number)
-
-    // ── Fork ASSE03 (repris du portage SWI68, 28/10) : appel en cours, le bouton Appeler devient Raccrocher ──
     private lateinit var callButton: TextView
     private var inCall = false
     private val callWatch = object : Runnable {
         override fun run() {
-            val now = try { (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).isInCall } catch (_: Exception) { false }
+            val now = try { (getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).isInCall } catch (_: Exception) { false }
             if (now != inCall) {
                 inCall = now
                 callButton.text = getString(if (now) R.string.ph_hangup else R.string.ph_call)
@@ -381,17 +376,53 @@ class PhoneActivity : PageActivity() {
             callButton.postDelayed(this, 1_000)
         }
     }
-
     private fun hangUp() {
         try {
             @Suppress("DEPRECATION")
-            val ok = (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).endCall()
+            val ok = (getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).endCall()
             app.mg4dash.system.Log.i("Phone", "hang up → $ok")
         } catch (e: Exception) {
             app.mg4dash.system.Log.w("Phone", "hang up: ${e.message}")
             app.mg4dash.ui.Toasts.show(this, R.string.ph_call_failed, long = true)
         }
     }
+
+    // ── Data ──
+
+    private var loading: kotlinx.coroutines.Job? = null
+    internal fun load() {
+        loading?.cancel()
+        loading = lifecycleScope.launch {
+            val (device, calls, book) = withContext(Dispatchers.IO) {
+                Triple(connectedPhone(), readCalls(), contacts(this@PhoneActivity))
+            }
+            app.mg4dash.shortcuts.PhoneFavorites.remember(app.mg4dash.system.Prefs(this@PhoneActivity), book)
+            if (simple) {
+                simpleView?.bind(device, calls, book)
+            } else {
+                deviceLabel.text = device ?: getString(R.string.ph_not_connected)
+                contacts = book
+                recentAdapter.items = calls
+                recentEmpty.visibility = if (calls.isEmpty()) View.VISIBLE else View.GONE
+                recentEmpty.text = getString(if (device == null) R.string.ph_no_phone else R.string.ph_no_calls)
+                contactEmpty.text = getString(if (device == null) R.string.ph_no_phone else R.string.ph_no_contacts)
+                filterContacts("")
+            }
+            // Phone connected but nothing received: start the sync once
+            if (device != null && book.isEmpty() && calls.isEmpty() && !autoSyncDone) { autoSyncDone = true; sync(this@PhoneActivity, manual = false) }
+        }
+    }
+
+    private fun filterContacts(q: String) {
+        contactAdapter.items = search(contacts, q)
+        contactEmpty.visibility = if (contactAdapter.items.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun readCalls(): List<Entry> = recentCalls(this)
+
+    // ── Appel ──
+
+    private fun call(number: String) = placeCall(this, number)
 
     // ── Liste ──
 

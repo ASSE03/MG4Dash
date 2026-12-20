@@ -85,6 +85,46 @@ class CallBannerTest {
         assertEquals("active", hfp.number(ctx))
     }
 
+    /** As Android 9 gives them: the id stays, the creation date is a new one at every reading. */
+    class RealCall(val state: Int, val number: String, val uuid: java.util.UUID, val creationElapsedMilli: Long) { fun getUUID() = uuid }
+    class RealPhone(var state: Int?, var number: String, var uuid: java.util.UUID, val clock: () -> Long) : BluetoothProfile {
+        private val phone = requireNotNull(RuntimeEnvironment.getApplication().getSystemService(BluetoothManager::class.java))
+            .adapter.getRemoteDevice("00:11:22:33:44:55")
+        override fun getConnectedDevices() = listOf(phone)
+        override fun getConnectionState(device: BluetoothDevice) = BluetoothProfile.STATE_CONNECTED
+        override fun getDevicesMatchingConnectionStates(states: IntArray) = connectedDevices
+        fun getCurrentCalls(device: BluetoothDevice) =
+            state?.takeIf { device == phone }?.let { listOf(RealCall(it, number, uuid, clock())) } ?: emptyList()
+    }
+
+    /** The timer of the three-pane phone page: from the answer, kept from one reading to the next. */
+    @Test fun aCallsTimeCountsFromItsAnswer() {
+        var now = 5_000L
+        val phone = RealPhone(4, "a", java.util.UUID.randomUUID()) { now }
+        val hfp = HfpCalls { _, _ -> true }
+        hfp.now = { now }
+        hfp.onServiceConnected(16, phone)
+        assertTrue(hfp.current(ctx)!!.ringing)
+        assertNull(hfp.current(ctx)!!.since)
+        now = 9_000; phone.state = 0
+        assertEquals(9_000L, hfp.current(ctx)!!.since)
+        now = 60_000
+        assertEquals("kept", 9_000L, hfp.current(ctx)!!.since)
+        assertFalse(hfp.current(ctx)!!.ringing)
+        // The same number again: another call
+        phone.uuid = java.util.UUID.randomUUID()
+        assertEquals(60_000L, hfp.current(ctx)!!.since)
+        phone.state = null
+        assertNull(hfp.current(ctx))
+        // A firmware without the id: the number
+        val plain = HfpCalls { _, _ -> true }
+        plain.now = { now }
+        plain.onServiceConnected(16, Phone(listOf(Call(0, "b"))))
+        assertEquals(60_000L, plain.current(ctx)!!.since)
+        now = 70_000
+        assertEquals(60_000L, plain.current(ctx)!!.since)
+    }
+
     private fun phones(btcall: Boolean, btphone: Boolean) {
         CallBanner.present = { _, n -> (n == Apps.BT_CALL && btcall) || (n == Apps.BT_PHONE && btphone) }
         CallBanner.reset()

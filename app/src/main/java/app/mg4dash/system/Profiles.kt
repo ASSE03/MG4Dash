@@ -23,6 +23,7 @@ object Profiles {
     /** The settings that follow the profile, by name. */
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
+        "climate_layout", "phone_layout", "energy_layout", "vehicle_layout",
         "home_style", "simple_pages", "simple_start", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
@@ -63,7 +64,7 @@ object Profiles {
     val SHARED = setOf(
         // The car
         "storage_clean_at", "clean_car_logs", "version", "paint", "roof", "wheel", "three_quarter", "rhd", "livery", "last_official",   // its look on the pages (CarLook, own file)
-        "stock_radio_off", "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower", "true_soc",
+        "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower", "true_soc",
         "rhd_cached", "force_rhd", "popup_frame", "volume_signal_taken_back", "volume_overlay_refused", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
         "cap_samples", "soh_drop", "soh_km", "soh_kwh", "last_soc", "ref_km", "ref_low", "ref_soc", "power_cons_source", "power_scale_kw",
         // The shortcuts menu itself (MG's fog button), its aids memory

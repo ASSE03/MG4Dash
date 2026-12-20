@@ -81,8 +81,11 @@ public class RescueServiceTest {
         int sysuiRestarts = 0;
         @Override Object overlayManager() { return new Overlays(overlays); }
         @Override void restartSystemUi() { sysuiRestarts++; }
+        final List<String> removed = new ArrayList<>();
+        Runnable onPause = () -> {};
+        @Override void removeUpdate(String pkg) { removed.add(pkg); }
         @Override void pause(long ms) {
-            pauses.add(ms);
+            pauses.add(ms); onPause.run();
             if (ms == RETRY_WAIT_MS) {
                 org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(60));
                 onRelaunch.run();
@@ -298,6 +301,44 @@ public class RescueServiceTest {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getApplicationEnabledSetting("com.saicmotor.hmi.radio"));
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getApplicationEnabledSetting("com.saicmotor.service.radio"));
         assertEquals("0", Settings.Global.getString(cr, "mg4dash_stock_radio_off"));
+    }
+
+    private void installVersion(String pkg, String versionName) {
+        PackageInfo p = new PackageInfo();
+        p.packageName = pkg; p.versionName = versionName;
+        spm.installPackage(p);
+    }
+
+    @Test public void theBridgeGoesOnlyWithoutRadioDash() throws Exception {
+        home(SAIC_HOME);
+        installVersion("com.saicmotor.service.radio", "radiodash-bridge-3");
+        installVersion("com.saicmotor.hmi.radio", "radiodash-shortcut-3");
+        // Radio Dash there, even switched off and without MG4Dash: its bridge works on its own
+        install("com.saicmotor.radio");
+        pm.setApplicationEnabledSetting("com.saicmotor.radio", PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, 0);
+        service.orphanBridge(pm);
+        assertTrue(service.removed.isEmpty());
+        spm.deletePackage("com.saicmotor.radio");
+        service.orphanBridge(pm);
+        assertEquals(java.util.Arrays.asList("com.saicmotor.service.radio", "com.saicmotor.hmi.radio"), service.removed);
+    }
+
+    @Test public void aRadioDashBeingUpdatedIsWaitedFor() throws Exception {
+        home(SAIC_HOME);
+        installVersion("com.saicmotor.service.radio", "radiodash-bridge-3");
+        // Gone for the time of its update, back before the second look
+        service.onPause = () -> install("com.saicmotor.radio");
+        service.orphanBridge(pm);
+        assertTrue(service.removed.isEmpty());
+        assertTrue(service.pauses.contains(RescueService.BRIDGE_RECHECK_MS));
+    }
+
+    @Test public void theCarsOwnRadioIsNeverRemoved() throws Exception {
+        home(SAIC_HOME);
+        installVersion("com.saicmotor.service.radio", "1.0.1");
+        installVersion("com.saicmotor.hmi.radio", null);
+        service.orphanBridge(pm);
+        assertTrue(service.removed.isEmpty());
     }
 
     @Test public void radioDashLeftAloneWithoutTheMark() throws Exception {
@@ -576,9 +617,10 @@ public class RescueServiceTest {
     @Test public void nativeCrashesCount() throws Exception {
         dashIsHome();
         alive(BOOT);
+        long now = System.currentTimeMillis();
         for (int i = 0; i < RescueService.CRASH_LIMIT; i++)
             shadowOf(service.getSystemService(DropBoxManager.class)).addData("system_app_native_crash",
-                    System.currentTimeMillis() - 5000 - i, ("Process: " + DASH + "\nSignal 11 (SIGSEGV)\n").getBytes(StandardCharsets.UTF_8));
+                    now - 5000 - i, ("Process: " + DASH + "\nSignal 11 (SIGSEGV)\n").getBytes(StandardCharsets.UTF_8));
         service.onRelaunch = () -> alive(BOOT);
         service.run(0);
         assertTrue(rescued(), rescued().startsWith("recompiled:"));

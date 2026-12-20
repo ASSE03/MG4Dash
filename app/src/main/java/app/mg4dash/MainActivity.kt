@@ -125,7 +125,9 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         setContentView(b.root)
         app.mg4dash.journal.TripSummaryCard.attach(this)   // Fork ASSE03 : résumé de fin de trajet
         Soft.wordsIn(b.root)
-        listOf(b.chipAc, b.chipAuto, b.chipEco).forEach { Soft.button(it) }
+        listOf(b.chipAc, b.chipAuto, b.chipEco).let { l -> l.forEach { Soft.button(it) }; app.mg4dash.ui.FitText.together(l) }
+        // Beside words as big as their place allows, the power icon as big as the air direction's (#242)
+        if (Soft.on(this)) (7 * resources.displayMetrics.density).toInt().let { p -> b.climPower.setPadding(p, p, p, p) }
         b.climateCard.setTag(R.id.card_warm, true)
         app.mg4dash.system.StartTimes.mark("home: layout inflated")
         homePicture(b.root)
@@ -797,8 +799,11 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             powerRow.addView(this, LinearLayout.LayoutParams(b.chipAc.layoutParams as LinearLayout.LayoutParams))
             val side = (10 * resources.displayMetrics.density).toInt(); setPadding(side, 0, side, 0)   // a long word never touches the edges
             climatePlus = this; Soft.button(this)
+            app.mg4dash.ui.FitText.together(listOf(b.chipAc, b.chipAuto, b.chipEco, this))
         }
         plus.visibility = if (quarter) View.VISIBLE else View.GONE
+        // ECO and "More" took each other's place: one size again for those shown
+        app.mg4dash.ui.FitText.refit(b.chipAc)
         if (size != HomeSlots.Size.BAND) return
         // A band: temperature and fan on the first line, the eight buttons on the second
         val spaces = climateLines!!.map { it.first }.filter { it is android.widget.Space }
@@ -2859,7 +2864,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                 setColorFilter(color(if (fav == null) R.color.text_title else R.color.accent_energy))
             }, LinearLayout.LayoutParams((icon * d).toInt(), (icon * d).toInt()))
             if (fav != null) cell.addView(TextView(this).apply {
-                text = fav.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+                text = app.mg4dash.system.PhoneNumbers.name(this@MainActivity, fav.name, fav.number); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER
                 setTextColor(color(R.color.text_value)); setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ((if (twoRows) 4 else 8) * d).toInt() })
             target.addView(cell, LinearLayout.LayoutParams(0, -1, 1f).apply {

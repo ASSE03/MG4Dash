@@ -293,7 +293,7 @@ class PhoneActivity : PageActivity() {
             // Fork ASSE03 (repris du portage SWI68) : pendant un appel, le bouton raccroche
             setOnClickListener { if (inCall) hangUp() else call(typed) }
         }
-        pad.addView(callButton, kit.lp(-1, kit.dp(64), t = 12))
+        pad.addView(callButton!!, kit.lp(-1, kit.dp(64), t = 12))
 
         body.addView(recent, kit.lp(0, -1, 1f, r = 6))
         body.addView(book, kit.lp(0, -1, 1f, l = 6, r = 6))
@@ -306,7 +306,7 @@ class PhoneActivity : PageActivity() {
         // Back from the 360° view or another screen: SAIC's phone opens its full window again
         if (!BuildConfig.MOCK) app.mg4dash.system.SaicPhone.pageBack(this)
         load()
-        callButton.removeCallbacks(callWatch); callButton.post(callWatch)   // Fork ASSE03 : Appeler / Raccrocher
+        callButton?.let { it.removeCallbacks(callWatch); it.post(callWatch) }   // Fork ASSE03 : Appeler / Raccrocher (pas en épuré)
         contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, observer)
         contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer)
     }
@@ -315,7 +315,7 @@ class PhoneActivity : PageActivity() {
         super.onPause()
         if (closedForMaintenance) return
         body.removeCallbacks(reload)
-        callButton.removeCallbacks(callWatch)
+        callButton?.removeCallbacks(callWatch)
         contentResolver.unregisterContentObserver(observer)
     }
 
@@ -363,17 +363,19 @@ class PhoneActivity : PageActivity() {
         } catch (_: Exception) {}
     }
 
-    private lateinit var callButton: TextView
+    // Fork ASSE03 (21/12) : null dans la page épurée, qui a ses propres boutons (plantage à l'ouverture sinon)
+    private var callButton: TextView? = null
     private var inCall = false
     private val callWatch = object : Runnable {
         override fun run() {
             val now = try { (getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).isInCall } catch (_: Exception) { false }
+            val b = callButton ?: return
             if (now != inCall) {
                 inCall = now
-                callButton.text = getString(if (now) R.string.ph_hangup else R.string.ph_call)
-                callButton.setBackgroundResource(if (now) R.drawable.bg_hangup else R.drawable.bg_call)
+                b.text = getString(if (now) R.string.ph_hangup else R.string.ph_call)
+                b.setBackgroundResource(if (now) R.drawable.bg_hangup else R.drawable.bg_call)
             }
-            callButton.postDelayed(this, 1_000)
+            b.postDelayed(this, 1_000)
         }
     }
     private fun hangUp() {

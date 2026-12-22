@@ -21,7 +21,7 @@ MG4Dash remplace l'écran d'accueil de la **MG4** par un tableau de bord plein �
 Il fonctionne sur tous les firmwares connus d'autoradio de la MG4 (SWI69, SWI131/132/173, SWI68, SWI133, SWI165, SWI181), en français, anglais, allemand, espagnol, italien, néerlandais, turc, tchèque et grec, en km ou en miles. C'est un logiciel libre, fait par un propriétaire de MG4, pas par SAIC / MG.
 
 > [!NOTE]
-> Dernière version stable : **1.9.1** ([versions](https://github.com/Skittle6938/MG4Dash/releases)). Cette page décrit la version actuelle de `main` ; ce qui arrive après la 1.9.1 sort d'abord en bêtas, que l'appli propose par défaut ; désactivez *Inclure les versions bêta (MG4Dash et MG4Radio)* dans Réglages › **Système** (avec *Avancé* activé) pour n'avoir que les versions stables ([Mises à jour](#mises-à-jour-sauvegardes-et-applis-compagnons)).
+> Dernière version stable : **1.9.2** ([versions](https://github.com/Skittle6938/MG4Dash/releases)). Cette page décrit la version actuelle de `main` ; ce qui arrive après la 1.9.2 sort d'abord en bêtas, que l'appli propose par défaut ; désactivez *Inclure les versions bêta (MG4Dash et MG4Radio)* dans Réglages › **Système** (avec *Avancé* activé) pour n'avoir que les versions stables ([Mises à jour](#mises-à-jour-sauvegardes-et-applis-compagnons)).
 
 ![Écran d'accueil de MG4Dash](docs/screenshots/home.png)
 
@@ -62,9 +62,9 @@ Il fonctionne sur tous les firmwares connus d'autoradio de la MG4 (SWI69, SWI131
 |---|---|---|
 | SWI69 | Testé chaque jour par l'auteur | Tout fonctionne, y compris [MG4Radio](https://github.com/Skittle6938/MG4Radio), qui remplace la radio d'origine. |
 | SWI131, SWI132, SWI173 | Bêta, même accès voiture que SWI69 | SWI173 signalé dans [#33](https://github.com/Skittle6938/MG4Dash/issues/33) et [#35](https://github.com/Skittle6938/MG4Dash/issues/35). |
-| SWI68 | Bêta, testé par des utilisateurs ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Clim, charge, V2L, radio et aides à la conduite via le SDK du launcher d'origine. MG4Radio proposée après un avertissement, à côté de la radio d'origine. |
-| SWI133 | Bêta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Comme SWI68 ; batterie et autonomie lues dans les propriétés de la voiture. MG4Radio comme sur SWI68. |
-| SWI165 | Bêta, testé par des utilisateurs ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Comme SWI68. MG4Radio testée sur SWI165 R11, à côté de la radio d'origine. |
+| SWI68 | Bêta, testé par des utilisateurs ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Clim, charge, V2L, radio et aides à la conduite via le SDK du launcher d'origine. MG4Radio prend la place de la radio d'origine (confirmé par des utilisateurs sur R46, R59 et R67). |
+| SWI133 | Bêta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Comme SWI68 ; batterie et autonomie lues dans les propriétés de la voiture. MG4Radio comme sur SWI68 (confirmé sur R36). |
+| SWI165 | Bêta, testé par des utilisateurs ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Comme SWI68. Sur R11, MG4Radio prend la place de la radio d'origine : la FM et le volant sont confirmés, le DAB+ a été refait depuis et attend un retour. |
 | SWI181 | Signalé par un utilisateur ([#198](https://github.com/Skittle6938/MG4Dash/issues/198)) | Pas encore reconnu par son nom : chaque fonction sert si la voiture y répond ; la clim répond par l'ancien SDK, comme sur SWI68. |
 | Autres | Non testé | Envoyez le rapport de compatibilité (ci-dessous) pour aider à le prendre en charge. |
 
@@ -74,7 +74,7 @@ Il fonctionne sur tous les firmwares connus d'autoradio de la MG4 (SWI69, SWI131
 - **Limite de charge** : affichée seulement là où la voiture l'applique elle-même. MG4Dash ne peut pas arrêter une charge à la place de la voiture : il est éteint quand la voiture est verrouillée.
 - **Barres de réseau mobile** : il faut une T-box lisible, elles manquent donc sur les anciens firmwares.
 - **Anciens firmwares** (SWI68, SWI133, SWI165) : le launcher d'origine ouvre son propre écran clim ; MG4Dash peut revenir devant (réglages de la carte clim).
-- **MG4Radio** remplace la radio d'origine sur SWI69 ; sur SWI68, SWI133 et SWI165, elle tourne à côté de la radio d'origine, qui reprend la main en mode Entretien. Sur SWI68 et SWI133, son propre réglage *Remplacer la radio d'origine* la met à la place de la radio d'origine ; MG4Dash la laisse alors allumée en mode Entretien, et sa désinstallation remet la radio d'origine. Elle n'est refusée que là où Android ne peut pas l'accepter (une radio plus récente, ou signée avec une autre clé).
+- **MG4Radio** remplace la radio d'origine. Sur SWI69, elle s'installe par-dessus. Sur SWI68, SWI133 et SWI165 R11, où la radio d'origine est une autre appli, elle prend sa place toute seule à partir de la 1.6.5-beta.20 : la barre du haut, le combiné et le volant montrent et commandent alors MG4Radio, et l'écran demande une fois un redémarrage. Son réglage *Remplacer la radio d'origine* le désactive, et la désinstaller remet la radio d'origine. Là où elle ne connaît pas la radio de la voiture, elle tourne à côté, et MG4Dash l'éteint en mode Entretien. Elle n'est refusée que là où Android ne peut pas l'accepter (une radio plus récente, ou signée avec une autre clé).
 - **Moteur web récent** (pour la carte Web app) : proposé sur les firmwares où il peut remplacer celui de la voiture.
 
 Tous les firmwares MG4 connus partagent l'écran et la signature système : le même APK s'installe sur chacun.
@@ -92,7 +92,7 @@ Pour aider à prendre en charge votre firmware, ouvrez Réglages › **Système*
 **Rien n'est désinstallé.** *Remplacer l'accueil SAIC* empêche seulement l'accueil SAIC d'être l'écran d'accueil. L'appli du launcher SAIC reste installée, et son service continue de gérer la caméra, les sources audio et la barre système. Vous pouvez revenir en arrière à tout moment avec le [Mode Entretien](#mode-entretien-et-retour-à-laccueil-saic).
 
 > [!IMPORTANT]
-> **MG4Dash Rescue**, une petite appli compagnon, est installée par MG4Dash lui-même. Si MG4Dash est votre écran d'accueil et ne démarre pas après un démarrage ou une mise à jour, Rescue le recompile et le relance, et remet l'accueil SAIC si cela ne suffit pas. Pendant qu'il optimise MG4Dash après une mise à jour, il affiche un écran *Mise à jour de MG4Dash…* aux couleurs de votre thème. Si MG4Dash n'est pas votre écran d'accueil, Rescue ne fait rien.
+> **MG4Dash Rescue**, une petite appli compagnon, est installée par MG4Dash lui-même. Si MG4Dash est votre écran d'accueil et ne démarre pas, se fige ou plante sans arrêt, même juste après le démarrage de la voiture, Rescue le relance, et remet l'accueil SAIC en une ou deux minutes si cela ne suffit pas. Vous pouvez aussi toujours remettre l'accueil SAIC vous-même, même avec un écran figé : voir [Revenir à l'accueil SAIC sans l'écran](#mode-entretien-et-retour-à-laccueil-saic). Pendant qu'il optimise MG4Dash après une mise à jour, il affiche un écran *Mise à jour de MG4Dash…* aux couleurs de votre thème. Si MG4Dash n'est pas votre écran d'accueil, Rescue ne fait rien.
 
 ## Premiers pas
 
@@ -111,7 +111,7 @@ Pour aider à prendre en charge votre firmware, ouvrez Réglages › **Système*
 L'accueil par défaut (style *Standard*, disposition *Complète*) affiche, de gauche à droite :
 
 - **La barre** : Réglages, Android Auto, Téléphone, Climatisation, Énergie, Véhicule et Accueil, verticale côté conducteur par défaut. Chaque icône a aussi un appui long, voir [Gestes](#gestes).
-- **Climatisation** : température de consigne et température extérieure, ventilation, marche, A/C, AUTO, ECO, diffusion de l'air et recyclage, et sièges et volant chauffants sur les voitures équipées.
+- **Climatisation** : température de consigne et température extérieure (avec un flocon à 3 °C ou moins : risque de verglas), ventilation, marche, A/C, AUTO, ECO, diffusion de l'air et recyclage, et sièges et volant chauffants sur les voitures équipées.
 - **Énergie** : % de batterie au dixième, autonomie, consommation moyenne, mode de conduite et jauge de régénération (*KERS*).
 - **Application** : la carte OpenStreetMap qui suit la voiture, ou une autre appli de votre choix.
 - **Météo** : prévisions pour la position de la voiture, par heure ou par jour, avec les icônes de connexion.
@@ -181,17 +181,17 @@ Chaque emplacement de l'accueil contient une ou plusieurs cartes ; un balayage s
 | **Puissance** | kW en direct, pic, moyenne ; effets à pleine accélération | MG4 XPower, effets et leur son |
 | **Téléphone** | Contacts favoris ; touchez pour appeler | |
 | **Derniers trajets** | Trajet en cours, trajets précédents, aujourd'hui | |
-| **Conduite** | Mode de conduite, régénération, direction et pédale de frein du mode Custom, maintien de voie et alerte de collision, modifiables depuis la carte. Le maintien de voie ne propose que les modes de la voiture ; la conduite à une pédale est masquée sur les voitures qui ne l'ont pas | *Conduite à une pédale* : Auto / Oui / Non |
-| **Avertisseur** | Limitation de vitesse et zones de radars | [tout l'avertisseur](#avertisseur-de-radars) |
+| **Conduite** | Mode de conduite, régénération, direction et pédale de frein du mode Perso, maintien de voie et alerte de collision, modifiables depuis la carte. Le maintien de voie ne propose que les modes de la voiture ; la conduite à une pédale est masquée sur les voitures qui ne l'ont pas | *Conduite à une pédale* : Auto / Oui / Non |
+| **Avertisseur** | Limitation de vitesse et zones de radars ; les deux peuvent aussi s'afficher sur la carte Android Auto | [tout l'avertisseur](#avertisseur-de-radars) |
 | **Guidage** | Guidage pas à pas de MG4Link / Headunit Revived, et les étapes prévues par Google Maps | |
 | **Paroles** | Paroles de la chanson en cours, synchronisées quand c'est possible ; un toucher ouvre la vue karaoké | Wi-Fi uniquement, cache, décalage des paroles, pastille flottante et sa ligne précédente |
 | **Chrono** | Chronométrage du 0-50, 0-100 et 80-120 km/h, 10 derniers essais et records | mode Sport et clim coupée pendant l'essai, historique, courbe de puissance de chaque essai |
 | **Mémos vocaux** | Enregistre des mémos vocaux, même quand un autre écran est affiché | réécouter, renommer, supprimer, copier ou déplacer sur une clé USB, réglages d'enregistrement |
-| **Android Auto** | L'image Android Auto du téléphone (la carte supplémentaire de MG4Link) ; un toucher ouvre Android Auto | |
-| **Flux d'énergie** | Puissance de la batterie en direct. Les flèches vont vers les roues en roulant et reviennent à la batterie en régénération, aux couleurs de la barre de puissance de la carte Énergie (vert en régénération et en recharge). L'essieu avant n'est dessiné que sur les voitures à transmission intégrale et s'allume quand la voiture la signale ; la régénération n'allume que l'essieu arrière. L'étiquette indique *Propulsion*, *Transmission intégrale*, *Régénération* ou *À l'arrêt*. En recharge ou en V2L, la batterie se remplit d'un balayage montant. | *Pneus* : la pression et la température à chaque roue (désactivé par défaut) |
-| **Voiture** | Votre voiture à vos couleurs, avec pressions et températures des pneus ; les clignotants clignotent, les feux stop s'allument au freinage et les roues tournent avec la vitesse ; un câble branché pour la recharge ou le V2L s'affiche dans la trappe | animations, couleurs et style |
+| **Android Auto** | L'image Android Auto du téléphone (la carte supplémentaire de MG4Link), avec votre vitesse, la limite et les zones de radars par-dessus si vous l'activez ; un toucher ouvre Android Auto | |
+| **Flux d'énergie** | Puissance de la batterie en direct. Les flèches vont vers les roues en roulant et reviennent à la batterie en régénération, aux couleurs de la barre de puissance de la carte Énergie (vert en régénération et en recharge). L'essieu avant n'est dessiné que sur les voitures à transmission intégrale et s'allume quand la voiture la signale ; la régénération n'allume que l'essieu arrière. L'étiquette indique *Propulsion*, *Quatre roues motrices*, *Régénération* ou *À l'arrêt*. En recharge ou en V2L, la batterie se remplit d'un balayage montant. | *Pneus* : la pression et la température à chaque roue (désactivé par défaut) |
+| **Voiture** | Votre voiture à vos couleurs, avec pressions et températures des pneus ; les clignotants clignotent, les feux stop s'allument au freinage et les roues tournent avec la vitesse, de profil dans le reflet au sol aussi ; un câble branché pour la recharge ou le V2L s'affiche dans la trappe | animations, couleurs et style |
 
-Derniers trajets, Conduite, Avertisseur, Guidage, Paroles, Chrono, Mémos vocaux et Android Auto ne s'affichent que là où vous les placez, depuis le mode édition de l'accueil.
+Flux d'énergie, Derniers trajets, Conduite, Avertisseur, Guidage, Paroles, Chrono, Mémos vocaux et Android Auto ne s'affichent que là où vous les placez, depuis le mode édition de l'accueil.
 
 <details>
 <summary>La carte Android Auto</summary>
@@ -205,6 +205,8 @@ Avec [MG4Link](https://github.com/Skittle6938/MG4Link) et sa *Carte supplémenta
 - *Nécessite une version récente de MG4Link*.
 
 La carte demande MG4Link 2.2.8-beta13 ou plus récent ; les raisons ci-dessus viennent avec MG4Link 2.2.8-beta26 ou plus récent.
+
+Votre vitesse, la limitation et les zones de radars peuvent s'afficher sur cette carte : voir [Vitesse et zone sur la carte](#vitesse-et-zone-sur-la-carte).
 
 </details>
 
@@ -259,8 +261,10 @@ La carte demande MG4Link 2.2.8-beta13 ou plus récent ; les raisons ci-dessus vi
 **Styles d'accueil** (Réglages › **Accueil** › *Style d'accueil*) :
 
 - **Standard** : huit dispositions : *Complète* (par défaut), *Carte à droite*, *Carte à gauche*, *Carte au centre*, *Grand carré à gauche* ou *à droite*, *Bandeau en haut* ou *en bas*.
-- **Grand affichage** : tout est un tiers plus grand, avec un contraste renforcé. Sept dispositions de deux à quatre emplacements (*Quatre* par défaut). La tuile *Grand affichage* du menu de raccourcis l'active et le désactive.
+- **Grand affichage** : tout est un tiers plus grand, avec un contraste renforcé. Sept dispositions de deux à quatre emplacements (*Quatre* par défaut).
 - **Épuré** : trois colonnes, rien sous 28 px, pas de cartes à choisir. Côté conducteur, la climatisation, la conduite et l'énergie, par glissement ou par les onglets (*Volet de gauche* les choisit, avec celle affichée au démarrage). Au centre, tout seul, la charge, l'image d'Android Auto pendant un guidage, le prochain virage ou les prévisions, et dessous l'heure, les connexions et la météo. De l'autre côté, le multimédia et, dessous, jusqu'à trois raccourcis : une application, une action Home Assistant, un contact à appeler ou une tuile du menu de raccourcis, avec l'état de la voiture (appui long sur leur place pour les choisir). La barre reste côté conducteur, large.
+  - Dans le volet climatisation, un bouton passe par AUTO, A/C et A/C coupée (appui long pour l'A/C intermittente), et le suivant par les directions d'air. La ventilation affiche *AUTO* quand la voiture la règle. Appui long sur la température pour la calibrer et, sur les voitures équipées, masquer la ligne des sièges et du volant chauffants.
+  - Par-dessus l'image d'Android Auto peuvent s'afficher votre vitesse, la limite et les zones de radars : voir [Vitesse et zone sur la carte](#vitesse-et-zone-sur-la-carte).
 
 Dans **Réglages › Accueil › Présentation des pages**, choisissez **Selon l’accueil**, **Épuré** ou **Complet** séparément pour la clim, le téléphone, l’énergie et le véhicule. Par défaut, seul l’accueil Épuré ouvre ces pages en trois volets. Touchez les onglets du bas ou balayez le volet voulu. Les commandes restent côté conducteur.
 
@@ -284,7 +288,7 @@ La **barre** peut être verticale côté conducteur (par défaut), forcée à ga
 
 Glissez un doigt vers le bas depuis tout en haut de l'écran. Le panneau suit le doigt, sur tous les écrans de MG4Dash et sur les autres applis, Android Auto compris. Remontez-le ou touchez à côté pour le fermer.
 
-- Chaque tuile envoie une commande et affiche l'état de la voiture : antibrouillard arrière, éteindre la voiture (refusé en roulant), ESP, aides à la conduite, dégivrage arrière, mode de conduite, et à ajouter : régénération, one pedal, clim, préchauffage batterie, volant chauffant, sièges chauffants gauche et droit (avec leur niveau), portes, verrou de charge, V2L, maintien de voie et ACC / TJA (une icône par mode, sur les voitures qui les ont), écran éteint, couper Android Auto, profil, grand affichage, radars, Wi-Fi, Bluetooth, mode remorque (voitures à radars de stationnement) et le son moteur de MG4Zorst s'il est installé. Les tuiles que la voiture ne gère pas ne sont pas proposées.
+- Chaque tuile envoie une commande et affiche l'état de la voiture : antibrouillard arrière, éteindre la voiture (refusé en roulant), ESP, aides à la conduite, dégivrage arrière, mode de conduite, et à ajouter : régénération, one pedal, clim, préchauffage batterie, volant chauffant, sièges chauffants gauche et droit (avec leur niveau), portes, verrou de charge, V2L, maintien de voie et ACC / TJA (une icône par mode, sur les voitures qui les ont), écran éteint, profil, radars, Wi-Fi, Bluetooth, mode remorque (voitures à radars de stationnement) et le son moteur de MG4Zorst s'il est installé. Les tuiles que la voiture ne gère pas ne sont pas proposées.
 - **Appui long** sur le menu pour choisir ses tuiles. Dans ce mode édition, la barre de luminosité est une tuile à part : touchez-la pour masquer ou afficher la barre.
 - **Luminosité de l'écran** sous les tuiles, avec **AUTO** (voir [luminosité](#apparence--thèmes-couleurs-et-luminosité)).
 - Réglages › **Accueil** › *Menu de raccourcis* (activé par défaut, affiché avec *Avancé* activé, commun à tous les profils) cache aussi le bouton antibrouillard de MG avec une surcouche, à partir du prochain démarrage de l'autoradio, et rend son coin à la barre.
@@ -299,13 +303,12 @@ La carte média suit la source active de la voiture (radio DAB / FM, Bluetooth, 
 - **Appui long sur la carte** pour ses réglages, par catégories : source et lecture au démarrage, *Pause en sortie du mode READY*, *Masquer la pochette*, les bandes de MG4Radio et les logos des stations FM.
 - **Logos des stations** : avec MG4Radio, le logo de la station FM (et celui de la station DAB+) s'affiche sur la carte, *À droite* ou *En filigrane* ; les logos transparents ont un fond. Les options des logos règlent le pays FM (*Automatique* d'après la position, ou un pays), coupent leur téléchargement et montrent combien sont gardés, avec *Tout effacer*.
 - **Ouvrir Android Auto de partout** : avec un téléphone connecté, glissez un doigt depuis le bord gauche ou droit de l'écran.
-- **Couper la connexion du téléphone** : la tuile *Couper Android Auto* du menu de raccourcis coupe l'appli de connexion ; l'icône Android Auto de la barre passe au rouge, barrée, et le téléphone reste en Bluetooth pour les appels et la musique. Touchez à nouveau la tuile pour ramener Android Auto.
 
-**Au démarrage** (appui long sur la carte média) : la *Source au démarrage* est *Automatique* par défaut (retour à la dernière source encore disponible), *Comme la voiture*, ou une source fixe. La *Lecture au démarrage* reprend *Comme à l'arrêt de la voiture*, *Toujours en pause* ou *Toujours en lecture*. La séquence de démarrage et le son de démarrage attendent que la voiture soit vraiment utilisée : écran allumé, et READY, ou une lecture que vous lancez vous-même (déverrouiller ou ouvrir une portière ne suffit pas). Ouvrir le coffre d'une voiture verrouillée ne fait rien jouer ([#133](https://github.com/Skittle6938/MG4Dash/issues/133)). *Pause en sortie du mode READY* (désactivée par défaut) met la lecture en pause quand la voiture quitte le mode READY ; elle reprend quand la voiture repasse en READY.
+**Au démarrage** (appui long sur la carte média) : la *Source au démarrage* est *Automatique* par défaut (retour à la dernière source encore disponible), *Comme la voiture*, ou une source fixe. Une source fixe (Android Auto, Bluetooth ou USB) en retard ou qui se coupe revient sur la carte dès qu'elle est là depuis 5 s, sauf si vous avez choisi une autre source entre-temps. La *Lecture au démarrage* reprend *Comme à l'arrêt de la voiture*, *Toujours en pause* ou *Toujours en lecture*. La séquence de démarrage et le son de démarrage attendent que la voiture soit vraiment utilisée : écran allumé, et READY, ou une lecture que vous lancez vous-même (déverrouiller ou ouvrir une portière ne suffit pas). Ouvrir le coffre d'une voiture verrouillée ne fait rien jouer ([#133](https://github.com/Skittle6938/MG4Dash/issues/133)). *Pause en sortie du mode READY* (désactivée par défaut) met la lecture en pause quand la voiture quitte le mode READY ; elle reprend quand la voiture repasse en READY.
 
 ### Paroles synchronisées
 
-Placez la carte facultative **Paroles** depuis le mode édition de l'accueil. Quand un morceau n'est pas en cache, MG4Dash envoie son artiste, son titre et sa durée à LRCLIB pour trouver des paroles synchronisées ou simples. Les paroles téléchargées sont gardées en cache dans l'écran ; la taille du cache et l'option Wi-Fi uniquement sont dans les réglages de la carte (appui long), et les morceaux en cache restent disponibles hors connexion. Sur la radio (FM, AM, DAB), il n'y a pas de paroles. Dans MG4Control, créez un raccourci personnalisé avec **Envoyer un broadcast**, l'action `app.mg4dash.action.TOGGLE_LYRICS_OVERLAY` et MG4Dash comme appli cible pour afficher ou cacher la bulle de paroles flottante depuis un bouton du volant ou une bulle de raccourci.
+Placez la carte facultative **Paroles** depuis le mode édition de l'accueil. Quand un morceau n'est pas en cache, MG4Dash envoie son artiste, son titre et sa durée à LRCLIB pour trouver des paroles synchronisées ou simples. Les paroles téléchargées sont gardées en cache dans l'écran ; la taille du cache et l'option Wi-Fi uniquement sont dans les réglages de la carte (appui long), et les morceaux en cache restent disponibles hors connexion. Sur la radio (FM, AM, DAB), il n'y a pas de paroles. La taille du texte s'adapte à l'emplacement et à la chanson, la ligne suivante est aussi grande que la ligne en cours, et le *Décalage des paroles* (0,4 s en avance par défaut, par pas de 0,1 s) montre chaque ligne un peu avant qu'elle soit chantée. Dans MG4Control, créez un raccourci personnalisé avec **Envoyer un broadcast**, l'action `app.mg4dash.action.TOGGLE_LYRICS_OVERLAY` et MG4Dash comme appli cible pour afficher ou cacher la bulle de paroles flottante depuis un bouton du volant ou une bulle de raccourci.
 
 <details>
 <summary>Volant, autres applis et bouton Android Auto</summary>
@@ -373,7 +376,7 @@ Chaque recharge AC et DC et chaque session V2L est enregistrée (appui long sur 
 
 ![Page Véhicule](docs/screenshots/vehicle.png)
 
-Votre voiture au centre, à vos couleurs : touchez-la pour l'autre vue (trois-quarts ou profil), appui long pour **Couleurs et style** (version, jantes, toit noir, couleurs MG et fun, livrées). Pression et température des pneus sous les roues. Comme sur la carte Voiture, les clignotants clignotent, les feux stop s'allument au freinage et les roues tournent à la vitesse de la voiture. Une mention sous chaque valeur signale en ambre une pression sous 2,40 bar et en rouge sous 2,20 bar. Les alertes de la voiture s'affichent en rouge : « TPMS · À vérifier ». En haut à droite, le rapport engagé (P R N D), avec le témoin de frein de parking en P. Les feux de jour sont toujours doucement allumés ; feux allumés, en thème sombre, les phares, le feu arrière et la lumière sur la route devant s'allument aussi. À gauche, mode de conduite, direction et pédale de frein (mode Perso), récupération et conduite à une pédale, économie d'énergie, maintien de voie (seulement les modes que la voiture propose pour ce modèle), freinage d'urgence, régulateur (ACC ou TJA), reconnaissance des panneaux et alerte de somnolence, chacun se change d'un toucher, sur les voitures qui les ont. Un câble branché pour la recharge ou le V2L s'affiche dans la trappe, dans les deux vues. À droite, autonomie, trajets du jour, état de la voiture et applis en cours de l'autoradio (touchez la section autoradio). À droite de la voiture, un cadenas verrouille ou déverrouille les portes, et une bascule ferme (haut) ou ouvre (bas) toutes les vitres, avec Stop entre les deux et *C* (*Mémo* sur la page en trois volets) pour la position mémorisée ; les vitres descendent dans les portes de la voiture à mesure qu'elles s'ouvrent. Là où le firmware ne donne pas accès aux vitres, seul le cadenas reste.
+Votre voiture au centre, à vos couleurs : touchez-la pour l'autre vue (trois-quarts ou profil), appui long pour **Couleurs et style** (version, jantes, toit noir, couleurs MG et fun, livrées). Pression et température des pneus sous les roues. Comme sur la carte Voiture, les clignotants clignotent, les feux stop s'allument au freinage et les roues tournent à la vitesse de la voiture, dans le reflet au sol aussi en vue de profil. Une mention sous chaque valeur signale en ambre une pression sous 2,40 bar et en rouge sous 2,20 bar. Les alertes de la voiture s'affichent en rouge : « TPMS · À vérifier ». En haut à droite, le rapport engagé (P R N D), avec le témoin de frein de parking en P. Les feux de jour sont toujours doucement allumés ; feux allumés, en thème sombre, les phares, le feu arrière et la lumière sur la route devant s'allument aussi. À gauche, mode de conduite, direction et pédale de frein (mode Perso), récupération et conduite à une pédale, économie d'énergie, maintien de voie (seulement les modes que la voiture propose pour ce modèle), freinage d'urgence, régulateur (ACC ou TJA), reconnaissance des panneaux et alerte de somnolence, chacun se change d'un toucher, sur les voitures qui les ont. Un câble branché pour la recharge ou le V2L s'affiche dans la trappe, dans les deux vues. À droite, autonomie, trajets du jour, état de la voiture et applis en cours de l'autoradio (touchez la section autoradio). À droite de la voiture, un cadenas verrouille ou déverrouille les portes, et une bascule ferme (haut) ou ouvre (bas) toutes les vitres, avec Stop entre les deux et *C* (*Mémo* sur la page en trois volets) pour la position mémorisée ; les vitres descendent dans les portes de la voiture à mesure qu'elles s'ouvrent. Là où le firmware ne donne pas accès aux vitres, seul le cadenas reste.
 
 ![Page Véhicule, thème clair](docs/screenshots/vehicle_light.png)
 
@@ -387,7 +390,7 @@ Ouvrez-la depuis la page Véhicule ou par un appui long sur lecture / pause. La 
 
 ![Page Téléphone](docs/screenshots/phone.png)
 
-Appels récents, contacts avec recherche et clavier, depuis le téléphone connecté en Bluetooth. L'écran d'appel d'origine est conservé. En trois volets, la page montre aussi l'appel : *Répondre* et *Refuser* quand ça sonne, puis *Raccrocher* et sa durée. Une recherche en chiffres porte sur les numéros et sur les noms. Sur SWI68 et les firmwares proches, un appel lancé depuis MG4Dash ouvre l'écran d'appel de la voiture, et pendant un appel un bandeau rouge en haut de l'accueil et des pages montre le nom ou le numéro avec un bouton pour raccrocher ; touchez-le pour revenir à l'écran d'appel.
+Appels récents, contacts avec recherche et clavier, depuis le téléphone connecté en Bluetooth. Les numéros s'écrivent comme dans le pays de la voiture. L'écran téléphone de la voiture ne s'ouvre jamais de lui-même, que l'appel soit lancé depuis MG4Dash, depuis le téléphone ou reçu : l'écran où l'on était reste, et l'appel s'affiche en petite carte avec *Raccrocher* (un bandeau rouge en haut des écrans de MG4Dash sur certains firmwares). Touchez-la pour ouvrir cette page. L'appli téléphone de la voiture reste accessible par un appui long sur l'icône téléphone de la barre (et par le bouton de l'en-tête sur la page complète), et Android Auto garde son propre écran téléphone. En trois volets, la page montre aussi l'appel : *Répondre* et *Refuser* quand ça sonne, puis *Raccrocher* et sa durée. Une recherche en chiffres porte sur les numéros et sur les noms.
 
 ### Trajets
 
@@ -459,7 +462,7 @@ Réglages › **Système** › *Données 4G* montre les données 4G de la voitur
 <details>
 <summary>Langue et formats</summary>
 
-Réglages › **Système** › *Langue et formats* regroupe la *Langue* (*Automatique (comme la voiture)* ou l'une des huit ; une langue choisie ne suit plus celle de la voiture), les *Unités*, l'unité de *Pression des pneus* et l'*Horloge* (12 h ou 24 h).
+Réglages › **Système** › *Langue et formats* regroupe la *Langue* (*Automatique (comme la voiture)* ou l'une des neuf ; une langue choisie ne suit plus celle de la voiture), les *Unités*, l'unité de *Pression des pneus* et l'*Horloge* (12 h ou 24 h).
 
 </details>
 
@@ -492,7 +495,7 @@ Réglages › **Apparence** › *Image de fond · Sombre*, *Image de fond · Cla
 - Chaque profil a ses propres images ; une image qu'aucun profil n'utilise plus est supprimée. Elles font partie de la [sauvegarde des réglages](#mises-à-jour-sauvegardes-et-applis-compagnons).
 - *Fond des widgets sur une image* : 0, 25, 50 (par défaut), 75 ou 100 %, noir en apparence sombre et blanc en apparence claire. La carte, la Web app, les cartes Android Auto, Guidage et Média restent opaques.
 
-![Réglages, Aspect, les lignes des images](docs/screenshots/settings_look_pictures.png)
+![Réglages, Apparence, les lignes des images](docs/screenshots/settings_look_pictures.png)
 
 **Luminosité** (Réglages › **Apparence** › *Luminosité*) : *Intelligente* par défaut, *D'origine* est le mode automatique d'Android. Le capteur de lumière de la voiture ne donne pas de vraie mesure à Android : le mode intelligent estime donc la lumière extérieure à partir de la hauteur du soleil à la position de la voiture, de la couverture nuageuse des prévisions et des feux. Chaque correction faite avec la barre de luminosité du menu de raccourcis devient un point de sa courbe.
 
@@ -507,40 +510,53 @@ Par défaut, la courbe donne 15 % la nuit, 35 % au crépuscule, 70 % par temps g
 
 ## Profils
 
-Tu peux créer jusqu’à cinq profils et les choisir en haut des **Réglages** ou depuis la tuile *Profil*. Dans **Gérer les profils**, touche le nom du conducteur pour le renommer et coche les catégories à appliquer. Sous **Téléphone associé**, choisis un téléphone jumelé. L’interrupteur permet de suspendre ou de réactiver la sélection automatique du profil.
+Vous pouvez créer jusqu’à cinq profils et les choisir en haut des **Réglages** ou depuis la tuile *Profil*. Dans **Gérer les profils**, touchez le nom du conducteur pour le renommer et cochez les catégories à appliquer. Sous **Téléphone associé**, choisissez un téléphone jumelé. L’interrupteur permet de suspendre ou de réactiver la sélection automatique du profil.
 
-- **Tableau de bord** regroupe la disposition, les widgets, les raccourcis, l’apparence (images de fond comprises), les médias et les réglages radar. Décoche-le pour garder le tableau de bord à l’écran.
+- **Tableau de bord** regroupe la disposition, les widgets, les raccourcis, l’apparence (images de fond comprises), les médias et les réglages radar. Décochez-le pour garder le tableau de bord à l’écran.
 - Dash applique d’abord les **Aides à la conduite**, puis la **Conduite**, le **Tableau de bord** et enfin le **Confort**. *Conserver* laisse un réglage à sa valeur actuelle. *Lire les valeurs de la voiture…* permet de choisir celles à recopier. **Réappliquer le profil** rétablit les valeurs enregistrées.
 - **Copier depuis…** copie les catégories choisies et garde les interrupteurs du profil destinataire. **Dupliquer le profil** copie les catégories et leurs interrupteurs. Le nouveau profil peut ensuite être associé à son propre téléphone.
-- Dans **Réglages › Voiture › Touches étoile**, associe un appui court, long ou double sur **★ gauche** ou **☆ droite** à un profil, une page de Dash, *Basculer Android Auto*, l’ouverture, la fermeture ou l’arrêt de toutes les vitres, les sièges ou le volant chauffants (voitures équipées), ACC / TJA en alternance, le mode suivant du maintien de voie, une action Home Assistant si tu l’as configuré, ou sur SWI69 à la [Pop-up Climatisation](#pop-up-climatisation-au-volant-swi69) (appui court seulement).
+- Dans **Réglages › Voiture › Touches étoile**, associez un appui court, long ou double sur **★ gauche** ou **☆ droite** à un profil, une page de Dash, *Basculer Android Auto*, l’ouverture, la fermeture ou l’arrêt de toutes les vitres, les sièges ou le volant chauffants (voitures équipées), ACC / TJA en alternance, le mode suivant du maintien de voie, une action Home Assistant si vous l’avez configuré, ou sur SWI69 à la [Pop-up Climatisation](#pop-up-climatisation-au-volant-swi69) (appui court seulement).
 
 ![Gestion des profils](docs/screenshots/profile_window_fr.png)
 
 ## Avertisseur de radars
 
-Activez *Radars* dans Réglages › **Voiture**, avec sa tuile du menu de raccourcis, ou en plaçant la carte **Avertisseur** sur l'accueil (pincez l'accueil). La carte affiche la limitation de vitesse de la route et vous avertit dans les zones de radars, à partir des seules données [OpenStreetMap](https://www.openstreetmap.org/copyright). L'avertisseur fonctionne tant qu'il est activé, avec ou sans sa carte, et ses alertes s'affichent par-dessus Android Auto. Un appui long sur sa tuile ouvre ses réglages.
+Activez *Radars* dans Réglages › **Voiture**, avec sa tuile du menu de raccourcis, ou en plaçant la carte **Avertisseur** sur l'accueil (pincez l'accueil). La carte affiche la limitation de vitesse de la route et vous avertit dans les zones de radars, à partir des données [OpenStreetMap](https://www.openstreetmap.org/copyright) et, en France, de la liste officielle si vous l'activez. L'avertisseur fonctionne tant qu'il est activé, avec ou sans sa carte, et ses alertes s'affichent par-dessus Android Auto. Un appui long sur sa tuile ouvre ses réglages.
 
 ![Fenêtre de l'avertisseur de radars](docs/screenshots/radar_window.png)
 
 **Appui long sur la carte** pour tous ses réglages, dans une seule fenêtre :
 
 - **Seuils** : une alerte légère (orange) et une alerte forte (rouge) au-dessus de la limite, en km/h, en % ou mixte, réglées avec − et + ou saisies à la valeur près ; une correction de la vitesse GPS.
-- **Affichage** : *Vitesse en couleur* sur la carte, et le *Bandeau par-dessus les applis*, affiché seulement quand on dépasse la vitesse dans une zone radar (alerte forte).
+- **Affichage** : *Vitesse en couleur* sur la carte ; *Vitesse et zone sur la carte* (désactivé par défaut, [ci-dessous](#vitesse-et-zone-sur-la-carte)) ; et le *Bandeau par-dessus les applis*, affiché seulement quand on dépasse la vitesse dans une zone radar (alerte forte).
 - **Sons** : un par alerte, parmi 9 sons ou aucun ; touchez la ligne d'un son pour son volume et sa répétition.
 - **Trajets habituels** : *Préparer mes trajets habituels* télécharge à l'avance les zones dans un rayon de 5 à 50 km autour de la voiture, pour les avoir hors ligne.
+- **Sources des radars** : *OpenStreetMap* (activé par défaut) et la *Liste officielle (France)* (désactivée par défaut), les radars fixes publiés par le ministère de l'Intérieur, téléchargés une fois par mois. Cette liste ne donne pas le sens : un radar présent seulement là est signalé dans les deux sens ; un radar présent dans les deux sources n'est signalé qu'une fois.
 - **En roulant** : téléchargement en Wi-Fi uniquement, et fréquence de rafraîchissement d'une zone.
-- **Stockage** : la place occupée, et *Effacer*.
+- **Stockage** : la place occupée, les données du mois, et *Vider*.
+
+### Vitesse et zone sur la carte
+
+![Vitesse, limite et zone radar sur la carte Android Auto](docs/screenshots/radar_on_map.png)
+
+Activez *Radars*, puis appui long sur sa carte (ou Réglages › **Voiture** › *Radars*) › *Affichage* › *Vitesse et zone sur la carte*. Une petite bulle s'affiche alors en bas à gauche de la carte routière d'Android Auto sur l'accueil, dans la carte **Android Auto** et au centre de l'accueil **Épuré** pendant un guidage :
+
+- **Votre vitesse** : blanche, orange un peu au-dessus de la limite, rouge nettement au-dessus, selon les seuils réglés pour l'avertisseur (elle reste blanche si *Vitesse en couleur* est désactivé).
+- **La limitation**, en petit panneau à côté, grisé quand elle est estimée. Quand elle n'est pas connue, la vitesse s'affiche seule.
+- **Une zone radar** : un cercle rouge et un petit radar tant que vous êtes dans la zone. L'emplacement exact du radar n'est jamais montré.
+
+C'est MG4Dash qui la dessine par-dessus l'image : elle s'affiche donc avec Google Maps, Waze ou une autre appli, et pas dans Android Auto en plein écran. Toucher la carte marche comme avant. Il faut la *Carte supplémentaire* de MG4Link ([carte Android Auto](#les-cartes-et-ce-quelles-affichent)).
 
 ## Mises à jour, sauvegardes et applis compagnons
 
-**Mises à jour** (Réglages › **Système**) : une ligne pour MG4Dash, MG4Radio et MG4Link, avec la version installée. *Rechercher les mises à jour* vérifie les trois à la fois ; une ligne qui a du nouveau reçoit son bouton *Installer*, qui affiche les notes de version et installe, même en roulant (seul le mode Entretien l'empêche). *Vérification automatique* (activée par défaut) cherche chaque jour tant que *Inclure les versions bêta* est activé (par défaut), ou une fois par semaine sans. Une nouvelle version officielle est aussi proposée sur l'accueil. Si la liste des versions de GitHub manque une nouvelle version, le tag le plus récent est utilisé à la place. Un téléchargement coupé par le réseau reprend là où il s'est arrêté ; *Réessayer* après un échec interroge GitHub à nouveau. Avec *Mises à jour seulement en Wi-Fi* (détail des données 4G), vérifications et téléchargements attendent le Wi-Fi. L'appli publiée est réduite avec R8 et ses images et sons sont compressés : environ 16 Mo.
+**Mises à jour** (Réglages › **Système**) : une ligne pour MG4Dash, MG4Radio et MG4Link, avec la version installée. *Rechercher les mises à jour* vérifie les trois à la fois ; une ligne qui a du nouveau reçoit son bouton *Installer*, qui affiche les notes de version et installe, même en roulant (seul le mode Entretien l'empêche). *Vérification automatique* (activée par défaut) cherche chaque jour tant que *Inclure les versions bêta* est activé (par défaut), ou une fois par semaine sans. Une nouvelle version officielle est aussi proposée sur l'accueil. Si la liste des versions de GitHub manque une nouvelle version, le tag le plus récent est utilisé à la place. Un téléchargement coupé par le réseau reprend là où il s'est arrêté ; *Réessayer* après un échec interroge GitHub à nouveau. Avec *Mises à jour seulement en Wi-Fi* (détail des données 4G), vérifications et téléchargements attendent le Wi-Fi. L'appli publiée est réduite avec R8 et ses images et sons sont compressés : environ 15 Mo.
 
 **Sauvegarde des réglages** (Réglages › **Système**) : *Sauvegarder sur la clé USB* écrit tous les réglages, les profils, le son au démarrage, les images de fond et les adresses web dans `mg4dash_settings_AAAAMMJJ_HHMM.json` à la racine de la clé. *Inclure l'historique* (activé par défaut) ajoute les trajets, la consommation et la santé de la batterie (pas l'historique des recharges, qui reste sur l'autoradio) ; *Inclure le token Home Assistant* ajoute le token, en clair. *Restaurer…* liste les sauvegardes de la clé ; MG4Dash remplace ses réglages et redémarre.
 
 <details>
 <summary>MG4Radio, le moteur web récent et la désinstallation</summary>
 
-- **[MG4Radio](https://github.com/Skittle6938/MG4Radio)** est la radio redessinée dans le style de MG4Dash. Elle s'installe depuis la même page et remplace la radio d'origine. Elle est testée sur SWI69 et SWI165 R11 ; sur les autres firmwares, elle est proposée après un avertissement, sauf si la radio de la voiture ne peut pas être remplacée. Redémarrez ensuite l'autoradio en maintenant Accueil environ 20 s.
+- **[MG4Radio](https://github.com/Skittle6938/MG4Radio)** est la radio redessinée dans le style de MG4Dash. Elle s'installe depuis la même page et remplace la radio d'origine. Elle est testée sur SWI69, SWI68, SWI133 et SWI165 R11 (sur SWI68 et SWI133, à partir de la 1.6.5-beta.20) ; sur les autres firmwares, elle est proposée après un avertissement, sauf si la radio de la voiture ne peut pas être remplacée. Redémarrez ensuite l'autoradio en maintenant Accueil environ 20 s.
 - **Moteur web récent** : une ligne de plus installe Chromium 138 à la place de la WebView de la voiture (Chromium 66), pour que les sites d'aujourd'hui s'ouvrent dans la carte Web app (ABRP, Waze…). C'est un téléchargement de 243 Mo depuis [MG4Dash-WebView](https://github.com/Skittle6938/MG4Dash-WebView), de préférence en Wi-Fi. *Remettre l'origine* remet le moteur de la voiture ; les données des sites sont perdues dans les deux sens.
 - **Désinstaller** : *Désinstaller MG4Dash, MG4Radio ou MG4Link…* sur la même page, puis *Maintenir pour désinstaller*. Pour MG4Dash, il remet d'abord l'accueil SAIC, puis supprime MG4Dash, son appli de secours et tous ses réglages ; MG4Radio et MG4Link restent installés. Pour réinstaller MG4Dash ensuite, il faut refaire une [première installation](#installer-mg4dash), depuis une clé USB.
 
@@ -557,6 +573,14 @@ Réglages › **Système** › **Mode Entretien** remet l'accueil SAIC en un ges
 - **Ouvert depuis la liste d'applis d'un autre launcher**, MG4Dash fonctionne comme une appli normale et l'accueil SAIC reste l'écran d'accueil.
 - Si MG4Dash plante 3 fois en 3 minutes, l'accueil SAIC revient tout seul.
 
+**Revenir à l'accueil SAIC sans l'écran** (figé ou qui ne répond pas), avec MG4Dash Rescue :
+
+- **Attendre** : Rescue repère un accueil figé ou qui plante et remet l'accueil SAIC en une ou deux minutes.
+- **Volant** : tenez **les deux boutons étoile ensemble pendant 10 secondes**. Cela marche dès le démarrage de la voiture, même si MG4Dash est figé.
+- **Clé USB** : branchez une clé USB avec un fichier vide nommé `mg4dash_rescue.txt` à sa racine.
+
+Après chaque retour, Rescue vérifie que le bouton Accueil ouvre bien l'accueil SAIC. Pour revenir à MG4Dash : trois doigts vers le bas › *Remettre MG4Dash*.
+
 ## Gestes
 
 Les plus utiles ; le [tuto des gestes](#premiers-pas) les montre à l'écran.
@@ -567,7 +591,6 @@ Les plus utiles ; le [tuto des gestes](#premiers-pas) les montre à l'écran.
 | Pincement à deux doigts | l'accueil | choisir les cartes |
 | Un doigt vers le bas depuis le haut | partout | menu de raccourcis |
 | Un doigt depuis le bord gauche ou droit | partout | Android Auto, quand un téléphone est connecté |
-| Toucher | tuile *Couper Android Auto* du menu de raccourcis | couper / rétablir la connexion du téléphone |
 | Appui long | bouton Android Auto | Android Auto, CarPlay ou une autre appli |
 | Appui long | roue dentée | les réglages de la voiture |
 | Balayage | un emplacement de cartes | carte suivante |
@@ -584,7 +607,7 @@ Les plus utiles ; le [tuto des gestes](#premiers-pas) les montre à l'écran.
 - Touchez un segment de la jauge de régénération : niveau de régénération ; appui long : conduite à une pédale, sur les voitures qui l'ont.
 - Balayez la carte météo : par heure ↔ par jour.
 - Appui long sur un raccourci : le modifier. Appui long sur un favori du téléphone : le changer.
-- Appui long sur les icônes de connexion : choisir lesquelles s'affichent (USB-A et USB-C sont masquées par défaut).
+- Toucher les icônes de connexion : le détail des connexions ; le panneau se ferme tout seul après 10 s sans toucher. Appui long : choisir lesquelles s'affichent (USB-A et USB-C sont masquées par défaut).
 - Étoiles du volant : réglées dans Réglages › **Voiture** › *Touches étoile* (appui court, long ou double : une page, *Basculer Android Auto*, un profil, les vitres, la pop-up clim…). Une étoile laissée sur la caméra dans les réglages de la voiture ouvre la caméra 360.
 - Carte Guidage en petite ou moyenne place : un toucher ouvre le parcours complet.
 - Deux doigts vers le bas depuis le haut sur une autre appli : retour à l'accueil de MG4Dash. Trois doigts sur la projection de MG4Link terminent sa session.
@@ -605,7 +628,7 @@ C'est l'écran d'attente d'Android lui-même, affiché pendant que MG4Dash est a
 <details>
 <summary>MG4Dash ne démarre plus après une installation</summary>
 
-MG4Dash Rescue le répare tout seul : il recompile et relance MG4Dash, et remet l'accueil SAIC si cela ne suffit pas. Pour supprimer MG4Dash : Réglages › **Système** › *Désinstaller MG4Dash, MG4Radio ou MG4Link…* (avec *Avancé* activé), puis *Maintenir pour désinstaller*.
+MG4Dash Rescue le répare tout seul : il recompile et relance MG4Dash, et remet l'accueil SAIC si cela ne suffit pas. Si l'écran reste figé, tenez les deux boutons étoile pendant 10 secondes, ou branchez une clé USB avec un fichier `mg4dash_rescue.txt` vide ([détails](#mode-entretien-et-retour-à-laccueil-saic)). Pour supprimer MG4Dash : Réglages › **Système** › *Désinstaller MG4Dash, MG4Radio ou MG4Link…* (avec *Avancé* activé), puis *Maintenir pour désinstaller*.
 
 </details>
 
@@ -626,7 +649,7 @@ Le firmware ne l'expose probablement pas (voir [Avant d'installer](#avant-dinsta
 <details>
 <summary>Signaler un bug avec le journal</summary>
 
-MG4Dash garde son journal sur l'autoradio pendant 7 jours (20 Mo au maximum), malgré l'arrêt de la voiture, les redémarrages et les plantages. Les versions officielles ne gardent que les erreurs ; activez *Journal complet de MG4Dash* au même endroit avant de reproduire un problème. Réglages › **Système** › *Diagnostic* › *Journal* affiche les dernières lignes ; *Exporter sur la clé USB* écrit `mg4dash_log_AAAAMMJJ_HHMM.txt` avec le rapport de compatibilité, les relevés d'Android lui-même sur les plantages et blocages (ANR) de MG4Dash et sur les redémarrages du système, la pile complète du dernier plantage, puis le journal gardé. Au-delà de 20 Mo, il est compressé en zip, pour pouvoir être joint à une issue GitHub. *Éjecter la clé USB* avant de la retirer. Si la voiture refuse d'écrire sur la clé, le fichier va dans `Download/MG4Dash` de sa mémoire.
+MG4Dash garde son journal sur l'autoradio pendant 7 jours (20 Mo au maximum), malgré l'arrêt de la voiture, les redémarrages et les plantages. Les versions officielles ne gardent que les erreurs ; activez *Journal complet de MG4Dash* au même endroit avant de reproduire un problème. Réglages › **Système** › *Diagnostic* › *Journal* (avec *Avancé* activé) affiche les dernières lignes ; *Exporter sur la clé USB* écrit `mg4dash_log_AAAAMMJJ_HHMM.txt` avec le rapport de compatibilité, les relevés d'Android lui-même sur les plantages et blocages (ANR) de MG4Dash et sur les redémarrages du système, la pile complète du dernier plantage, puis le journal gardé. Au-delà de 20 Mo, il est compressé en zip, pour pouvoir être joint à une issue GitHub. *Éjecter la clé USB* avant de la retirer. Si la voiture refuse d'écrire sur la clé, le fichier va dans `Download/MG4Dash` de sa mémoire.
 
 </details>
 
@@ -717,7 +740,7 @@ override fun options(popup: OptionsPopup): OptionsPopup =
 python i18n/gen.py
 ```
 
-**g. Essayez-la dans l'appli.** Compilez la version émulateur, ou compilez la version voiture et installez son APK depuis une clé USB, puis pincez l'accueil et touchez votre carte dans un emplacement. Si elle n'apparaît pas dans le mode édition, vérifiez qu'elle est cochée dans Réglages › **Accueil** › *Cartes proposées*.
+**g. Essayez-la dans l'appli.** Compilez la version émulateur, ou compilez la version voiture et installez son APK depuis une clé USB, puis pincez l'accueil et touchez votre carte dans un emplacement. Si elle n'apparaît pas dans le mode édition, vérifiez qu'elle est cochée dans Réglages › **Accueil** › *Cartes proposées…* (avec *Avancé* activé).
 
 ### 4. Réutiliser, pour un aspect et un comportement cohérents
 
@@ -793,7 +816,7 @@ Les versions publiées sont réduites, optimisées et renommées avec R8 ; ce qu
   - `car/` : l'accès à la voiture (`CarBridge`, `CarProps`, `LegacyCar` pour les anciens firmwares, `ReadyState`)
   - `energy/` : énergie mesurée chaque seconde, courbes de consommation, santé de la batterie
   - `media/MediaHub.kt` : lecteur actif et sources audio, séquence de démarrage, volant pour les applis
-  - `radar/` : l'avertisseur de radars (données OpenStreetMap via Overpass)
+  - `radar/` : l'avertisseur de radars (données OpenStreetMap via Overpass, liste officielle française)
   - `settings/` : la page Réglages, les profils, la fenêtre Home Assistant, le rapport de compatibilité
   - `ui/` : les éléments de l'accueil, les fenêtres (`Windows`, `Rows`, `OptionsPopup`), les thèmes
   - `system/` : détection du firmware, mises à jour, lien avec Rescue, sauvegarde, Mode Entretien
@@ -826,7 +849,7 @@ Les versions publiées sont réduites, optimisées et renommées avec R8 ; ce qu
 - [MG4Control](https://github.com/SliDeeN/MG4Control) (SliDeeN) : le chemin de l'API voiture A9.
 - [MG4-Custom-Launcher](https://github.com/adammcdonagh/MG4-Custom-Launcher) (adammcdonagh) : les pochettes Bluetooth, les clés de test AOSP et le SDK du launcher d'origine sur SWI68.
 - [MG4_Simple_Launcher](https://github.com/Tommasov/MG4_Simple_Launcher) (Tommasov) : notes sur le service d'adaptation véhicule des autres firmwares.
-- Cartes et données radars © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/)), via osmdroid et l'[API Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API). Météo par [Open-Meteo](https://open-meteo.com/).
+- Cartes et données radars © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/)), via osmdroid et l'[API Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API). Liste officielle des radars en France : ministère de l'Intérieur, [data.gouv.fr](https://www.data.gouv.fr/), Licence Ouverte. Météo par [Open-Meteo](https://open-meteo.com/).
 
 **Soutien** : MG4Dash est gratuit et le restera. S'il vous est utile, vous pouvez laisser quelques euros sur [Ko-fi](https://ko-fi.com/skittle6938). Entièrement facultatif, merci !
 
@@ -853,8 +876,8 @@ Si l'écran reste sur le logo MG à chaque démarrage, Android ne finit jamais d
 
 1. Brancher un clavier USB qui a une touche **Volume bas** sur la prise USB-A (la plus grande, rectangulaire).
 2. Redémarrer l'écran en maintenant le bouton **Accueil** de la voiture.
-3. Dès qu'il redémarre, appuyer encore et encore, vite, sur la touche **Volume bas** du clavier, pendant environ 30 secondes. Si Volume bas partage sa touche avec une autre fonction (souvent F2 ou F3), tenir **Fn** en même temps.
-4. *Mode sécurisé* doit alors s'afficher en bas à gauche de l'écran. Sinon, recommencer, puis avec un autre clavier.
+3. Dès qu'il redémarre, appuyer encore et encore, vite, sur la touche **Volume bas** du clavier, pendant environ 30 secondes. Sur certaines voitures, cela ne marche qu'en gardant la touche enfoncée : essayer les deux. Si Volume bas partage sa touche avec une autre fonction (souvent F2 ou F3), tenir **Fn** en même temps.
+4. *Mode sécurisé* doit alors s'afficher en bas à gauche de l'écran. Sinon, recommencer de l'autre façon (appuis répétés, ou touche gardée enfoncée), puis avec un autre clavier.
 5. En mode sans échec, ouvrir les paramètres d'Android de la même façon que pour la [première installation](#installer-mg4dash), désinstaller l'appli en cause ou MG4Dash, puis redémarrer la voiture normalement.
 
 Seule la touche multimédia du clavier fonctionne : l'écran ignore les lettres des claviers USB (le S ne fait donc rien), et Android ne lit pas encore les boutons de volume de la voiture à ce moment du démarrage.

@@ -303,9 +303,11 @@ object Updater {
     fun isNewer(remote: String, local: String = BuildConfig.VERSION_NAME): Boolean {
         if (local.endsWith(DEV)) { val base = local.removeSuffix(DEV); return remote == base || isNewer(remote, base) }
         fun core(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        // Fork ASSE03 : « 1.8.1-beta16-swi68.3 » → 16, 3 : nombre par nombre (le numéro du fork compte)
-        fun pre(v: String): List<Int>? = if (!v.contains('-')) null else
+        // Fork ASSE03 : « 1.8.1-beta16-swi68.3 » → 16, 3 : nombre par nombre (le numéro du fork compte).
+        // « 1.9.2-fork.25 » (version finale de Skittle + numéro du fork) passe avant toute bêta de 1.9.2 (22/12)
+        fun pre(v: String): List<Int>? = if (!v.contains('-') || v.substringAfter('-').startsWith("fork")) null else
             Regex("\\d+").findAll(v.substringAfter('-')).map { it.value.toIntOrNull() ?: 0 }.toList()
+        fun forkNo(v: String): Int = if (v.substringAfter('-', "").startsWith("fork")) Regex("\\d+").find(v.substringAfter('-'))?.value?.toIntOrNull() ?: 0 else 0
         val a = core(remote); val b = core(local)
         for (i in 0 until maxOf(a.size, b.size)) {
             val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
@@ -313,6 +315,7 @@ object Updater {
         }
         val pa = pre(remote); val pb = pre(local)
         return when {
+            pa == null && pb == null -> forkNo(remote) > forkNo(local)   // two finals: the fork's number
             pa == null -> pb != null      // final against beta: newer
             pb == null -> false           // beta against final: older
             else -> {

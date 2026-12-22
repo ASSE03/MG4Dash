@@ -327,6 +327,8 @@ class Prefs(context: Context) {
     val radarOn: Boolean get() = app.mg4dash.radar.RadarWarner.on(this)
     /** Orange and red speed on the card when over the limit. */
     var radarVisual by bool("radar_visual", true)
+    /** The speed, the limit and the camera zone over the Android Auto card's map ([app.mg4dash.radar.SpeedBubble]). */
+    var radarOnMap by bool("radar_on_map", false)
     /** Thresholds in % of the limit instead of the speed unit. */
     var radarThresholdMode: app.mg4dash.radar.ThresholdMode
         get() = app.mg4dash.radar.ThresholdMode.entries.firstOrNull { it.name == sp.getString("radar_threshold_mode", null) }
@@ -598,6 +600,8 @@ class Prefs(context: Context) {
     /** Simple home: the pages of its pane on the driver's side (ui.SimplePages' bits) and the one shown at the start. */
     var simplePages by int("simple_pages", 7)
     var simpleStart by int("simple_start", 0)
+    /** Simple home: show heated seats and steering wheel row on the climate card when equipped (default on). */
+    var simpleHeating by bool("simple_heating", true)
 
     /** The page opened when the car starts (#239), a [WheelPage] name; null: home. Read through [StartPage.chosen]. */
     var startPage by string("start_page", null)

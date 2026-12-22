@@ -113,6 +113,39 @@ class SimpleScreenTest {
         }
     }
 
+    @Test fun vehicleHeaderPadlockMatchesGearAndTogglesDoors() = checkPage(VehicleActivity::class.java) {
+        val ui = simpleView!!
+        val toggled = mutableListOf<Boolean?>()
+        doorToggleForTest = { toggled += it }
+        val gear = views().filterIsInstance<TextView>().single { it.text.toString() == "P" }
+        val lock = views().filterIsInstance<ImageButton>().single {
+            it.contentDescription in setOf(getString(R.string.vh_locked), getString(R.string.vh_unlocked), getString(R.string.vh_doors))
+        }
+        assertEquals("same size as gear chip", gear.width to gear.height, lock.width to lock.height)
+        assertEquals("aligned vertically with gear chip", at(gear).top to at(gear).bottom, at(lock).top to at(lock).bottom)
+        assertTrue("on the right of gear chip", at(lock).left > at(gear).right)
+
+        ui.openings(1, VehicleActivity.MOCK_WINDOWS, true, true)
+        assertTrue(lock.isSelected)
+        assertEquals(R.drawable.ic_sc_doors, lock.tag)
+        assertEquals(getString(R.string.vh_locked), lock.contentDescription)
+        lock.performClick()
+
+        ui.openings(1, VehicleActivity.MOCK_WINDOWS, false, true)
+        assertFalse(lock.isSelected)
+        assertEquals(R.drawable.ic_sc_doors_open, lock.tag)
+        assertEquals(getString(R.string.vh_unlocked), lock.contentDescription)
+        lock.performClick()
+
+        ui.openings(1, VehicleActivity.MOCK_WINDOWS, null, true)
+        assertFalse(lock.isSelected)
+        assertEquals(R.drawable.ic_sc_doors, lock.tag)
+        assertEquals(getString(R.string.vh_doors), lock.contentDescription)
+        lock.performClick()
+
+        assertEquals(listOf(true, false, null), toggled)
+    }
+
     @Test fun climateWithoutHoldKeepsTheWholeDriverPaneForTemperatureAndFan() {
         prefs.homeStyle = Prefs.STYLE_STANDARD
         prefs.climateLayout = 1
@@ -179,10 +212,10 @@ class SimpleScreenTest {
     }
 
     @Test fun phoneCardFollowsTheCall() {
-        val end = CallBanner.endCall; val accept = CallBanner.acceptCall; val screen = CallBanner.screen
+        val end = CallBanner.endCall; val accept = CallBanner.acceptCall; val hfp = CallBanner.hfpAccept
         fun wait(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
         val done = mutableListOf<String>()
-        CallBanner.endCall = { done += "end"; true }; CallBanner.acceptCall = { done += "answer"; true }; CallBanner.screen = { done += "screen" }
+        CallBanner.endCall = { done += "end"; true }; CallBanner.acceptCall = { done += "answer"; true }; CallBanner.hfpAccept = { done += "hfp"; true }
         try {
             checkPage(PhoneActivity::class.java) {
                 fun key(id: Int) = views().filterIsInstance<TextView>().singleOrNull { it.isClickable && it.text.toString() == getString(id) }
@@ -196,9 +229,9 @@ class SimpleScreenTest {
                 wait(1100)
                 key(R.string.call_decline)!!.performClick(); key(R.string.call_answer)!!.performClick()
                 assertEquals(listOf("end", "answer"), done)
-                // Still ringing as far as the page knows: the car's own screen
+                // Still ringing as far as the page knows: the hands-free profile's own answer, never the car's screen
                 ui.show(CallBanner.LiveCall("Alice", active = false, ringing = true)); wait(3100)
-                assertEquals("screen", done.last())
+                assertEquals("hfp", done.last())
                 val since = android.os.SystemClock.elapsedRealtime() - 600_000
                 ui.show(CallBanner.LiveCall("Alice", active = true, since = since)); layout()
                 assertNull(key(R.string.call_decline)); assertNull(key(R.string.call_answer))
@@ -213,7 +246,7 @@ class SimpleScreenTest {
                 assertNull(key(R.string.call_hang_up))
                 assertNotNull(key(R.string.ph_call))
             }
-        } finally { CallBanner.endCall = end; CallBanner.acceptCall = accept; CallBanner.screen = screen }
+        } finally { CallBanner.endCall = end; CallBanner.acceptCall = accept; CallBanner.hfpAccept = hfp }
     }
 
     @Test fun climateHeadingTellsHeatFromCold() = checkPage(ClimateActivity::class.java) {

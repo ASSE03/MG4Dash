@@ -338,7 +338,7 @@
     <string name="temp_cal_title">Calibration de la température</string>
     <string name="temp_cal_preview">Affiché : %1$s</string>
     <string name="temp_cal_reset">Remettre à 0</string>
-    <string name="st_valet_msg">L’accueil SAIC d’origine va être réactivé et redevenir l’écran d’accueil. MG4Dash reste installé mais ne fait plus rien ; pour y revenir, glissez trois doigts vers le bas depuis le haut de l’écran. Si la voiture a sa propre radio à côté de Radio Dash, Radio Dash est désactivé pendant ce temps. Continuer ?</string>
+    <string name="st_valet_msg">L’accueil SAIC d’origine va être réactivé et redevenir l’écran d’accueil. MG4Dash reste installé mais ne fait plus rien ; pour y revenir, glissez trois doigts vers le bas depuis le haut de l’écran. Si la voiture a sa propre radio à côté de MG4Radio, MG4Radio est désactivé pendant ce temps. Continuer ?</string>
     <string name="activate">Activer</string>
     <string name="st_boot_screen_conflict">Un autre lanceur (%1$s) a aussi un écran de démarrage. L\'animation de démarrage de MG4Dash est coupée pour que la voiture finisse de démarrer.</string>
     <string name="st_home_changed">Accueil modifié</string>
@@ -436,7 +436,6 @@
     <string name="st_style_simple">Épuré</string>
     <string name="st_style_big">Grand affichage</string>
     <string name="st_style_standard">Standard</string>
-    <string name="sc_big">Grand affichage</string>
     <string name="big_more">Plus</string>
     <string name="st_style_desc">Épuré : trois colonnes. Côté conducteur, la climatisation, la conduite et l\'énergie ; au centre, la charge, Android Auto, le prochain virage ou les prévisions, avec l\'heure, les connexions et la météo dessous ; de l\'autre côté, le multimédia avec trois raccourcis dessous (appui long sur l\'un d\'eux pour le choisir). Le changement s\'applique au retour sur l\'accueil.</string>
     <string name="en_heating">RÉCHAUFFAGE BATTERIE</string>
@@ -554,11 +553,8 @@
     <string name="sr_plug">prise mal branchée</string>
     <string name="sr_voltage">tension incompatible</string>
     <string name="sr_other">autre cause</string>
-    <string name="st_rd_state">MG4Radio : %1$s</string>
     <string name="st_rd_none">non installée</string>
     <string name="st_rd_unknown">installée (version inconnue)</string>
-    <string name="st_rd_desc">Installe la dernière version de MG4Radio depuis GitHub (uniquement sur ce firmware). La nouvelle radio s\'applique après un redémarrage de l\'écran central (appui long sur Home environ 20 s).</string>
-    <string name="st_rd_check">Mettre à jour MG4Radio</string>
     <string name="st_rd_available">MG4Radio %1$s disponible</string>
     <string name="st_rd_installing">Installation de MG4Radio…</string>
     <string name="st_rd_done">MG4Radio est installée. Redémarre l\'écran central (appui long sur Home environ 20 s) pour l\'utiliser.</string>
@@ -566,7 +562,7 @@
     <string name="st_upd_new">Mise à jour disponible - %1$s → %2$s</string>
     <string name="st_upd_none_new">non installée · %1$s disponible</string>
     <string name="st_upd_install_ver">Installer la %1$s</string>
-    <string name="st_upd_note">La mise à jour de MG4Dash redémarre l\'écran à la fin. MG4Radio est uniquement pour %1$s ; elle s\'applique après un redémarrage de l\'écran central (appui long sur Accueil environ 20 s).</string>
+    <string name="st_upd_note">La mise à jour de MG4Dash redémarre l\'écran à la fin. MG4Radio est testée sur %1$s, où elle prend la place de la radio de la voiture ; sur les autres firmwares, elle est proposée après un avertissement. Elle s\'applique après un redémarrage de l\'écran central (appui long sur Accueil environ 20 s).</string>
     <string name="st_update_auto">Vérification automatique : %1$s</string>
     <string name="st_update_auto_desc">Une fois par semaine, chaque jour avec les bêtas</string>
     <string name="st_rd_newer_radio">la radio de cette voiture est plus récente que MG4Radio, qui ne peut pas la remplacer</string>
@@ -928,7 +924,6 @@
     <string name="st_pause_ready_desc">Met la lecture en pause quand la voiture quitte le mode READY.</string>
     <string name="dock_conn_disabled">%1$s désactivé : le téléphone ne se connectera plus. Nouvel appui long pour le rétablir.</string>
     <string name="dock_conn_enabled">%1$s rétabli</string>
-    <string name="dock_conn_off">%1$s est désactivé : la tuile Couper Android Auto du menu de raccourcis le rétablit.</string>
     <string name="tu_welcome_t">Bienvenue dans MG4Dash</string>
     <string name="tu_welcome_1">Les gestes essentiels, en quelques étapes.</string>
     <string name="tu_home_t">MG4Dash comme écran d\'accueil</string>
@@ -1090,7 +1085,6 @@
     <string name="sc_one_pedal">1 pédale</string>
     <string name="sc_clim">Climatisation</string>
     <string name="sc_screen">Éteindre l’écran</string>
-    <string name="sc_aa">Couper Android Auto</string>
     <string name="sc_v2l">Prise V2L</string>
     <string name="sc_doors">Portes</string>
     <string name="sc_charge_lock">Verrou de prise</string>
@@ -1106,7 +1100,6 @@
     <string name="sc_locked">Verrouillées</string>
     <string name="sc_unlocked">Déverrouillées</string>
     <string name="sc_connected">Connecté</string>
-    <string name="sc_cut">Coupé</string>
     <string name="tu_shortcuts_t">Menu de raccourcis</string>
     <string name="tu_shortcuts_1">Un doigt glissé vers le bas depuis tout en haut de l\'écran, sur tous les écrans et par-dessus les autres applis.</string>
     <string name="tu_shortcuts_2">Appui long sur le menu pour choisir et déplacer ses raccourcis.</string>
@@ -1234,6 +1227,8 @@
     <string name="rp_strong_over">Forte au-delà de</string>
     <string name="rp_visual">Vitesse en couleur</string>
     <string name="rp_visual_sub">Sur la carte, la vitesse passe en orange un peu au-dessus de la limite, en rouge nettement au-dessus</string>
+    <string name="rp_on_map">Vitesse et zone sur la carte</string>
+    <string name="rp_on_map_sub">Sur la carte routière du widget Android Auto de l\'accueil : la vitesse, la limite et un petit radar quand on est dans une zone radar</string>
     <string name="rp_banner">Bandeau par-dessus les applis</string>
     <string name="rp_banner_sub">Apparaît seulement quand on dépasse la vitesse dans une zone radar (alerte forte)</string>
     <string name="rp_sounds">Son de chaque alerte</string>
@@ -1331,8 +1326,9 @@
     <string name="dm_note_at_set">La voiture reste allumée (clim coupée, environ 0,2 kW) et verrouillée jusqu\'au premier cycle, puis lance la clim à %1$s, ventilation %2$d. Elle s\'éteint après le dernier cycle ou sous 20 %% de batterie, et tout s\'arrête au déverrouillage des portes.</string>
     <string name="st_rd_not_validated">Non validée sur ce firmware</string>
     <string name="st_rd_not_validated_how">Non validée sur ce firmware. Pour la faire valider : publie ton rapport de compatibilité sur GitHub</string>
+    <string name="st_rd_version_unconfirmed">Cette version n\'est pas confirmée sur ce firmware ; une plus récente l\'est</string>
     <string name="st_rd_install_anyway">Installer quand même</string>
-    <string name="st_rd_anyway_msg">Radio Dash n\'est pas officiellement testée sur ce firmware.</string>
+    <string name="st_rd_anyway_msg">Cette version de MG4Radio n\'a pas encore été confirmée sur ce firmware. Si elle ne reconnaît pas la radio de la voiture, elle tourne à côté.</string>
     <string name="un_data_kept">Ses données (favoris, réglages) sont conservées.</string>
     <string name="un_data_lost">Ses données (favoris, réglages) sont effacées.</string>
     <string name="pf_main">Principal</string>
@@ -2001,6 +1997,7 @@
     <string name="sh_energy_sub">Batterie, autonomie, ce trajet</string>
     <string name="sh_start">Page au démarrage</string>
     <string name="sh_start_desc">Affichée quand la voiture démarre</string>
+    <string name="sh_heating_desc">Afficher sur la carte climatisation</string>
     <string name="sh_more">Plus</string>
     <string name="sh_trip">Ce trajet</string>
     <string name="sh_limit">Limite de charge %1$d %%</string>
@@ -2117,6 +2114,8 @@
     <string name="call_answer">Répondre</string>
     <string name="call_decline">Refuser</string>
     <string name="call_incoming">Appel entrant</string>
+    <string name="call_answer_failed">Impossible de répondre : utilisez le téléphone ou le volant</string>
+    <string name="call_end_failed">Impossible de raccrocher : utilisez le téléphone ou le volant</string>
     <string name="simple_mode_normal">Normal</string>
     <string name="simple_mode_custom">Perso</string>
     <string name="simple_window_memo">Mémo</string>

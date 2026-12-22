@@ -55,7 +55,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     private val lights = HeadLights(context).apply { dark = !light; car = this@CarCard.car }
     /** #182: the indicators blinking on the car, its wheels turning with its speed. */
     private val motion = app.mg4dash.showroom.CarMotion(context).apply {
-        picture = { car.picture }; settled = { car.settled }; config = { car.shown }; appear = { car.appear() }; car.followers.add(this)
+        picture = { car.picture }; settled = { car.settled }; config = { car.shown }; appear = { car.appear() }; mirror = car; car.followers.add(this)
     }
     private val live = CardScope()
 
@@ -269,9 +269,14 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     /** The car's and the column's views (tests: the column drawn over the car's film). */
     internal val carView: View get() = car
     internal val columnView: View? get() = col
+    internal val frontPressures: View get() = frontPair
     internal val rearPressures: View get() = rearPair
     /** The live power's value as shown, null when the row is hidden (tests). */
     internal val powerRow: String? get() = if (powerShown) barKw.text.toString() else null
+    /** The live power bar's bounds when shown (tests). */
+    internal val powerBounds: android.graphics.RectF? get() = if (powerShown) android.graphics.RectF(
+        bar.left.toFloat(), minOf(bar.top, barKw.top).toFloat(), barKw.right.toFloat(), maxOf(bar.bottom, barKw.bottom).toFloat()
+    ) else null
 
     /** The car render's frame in the card (tests). */
     internal val carBox: android.graphics.RectF get() = car.box
@@ -285,9 +290,9 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
             unit = u
             column(u)
             fun px(v: TextView, size: Float) = v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u)
-            tyres.forEach { px(it, 20f) }   // 6 % smaller, with the car
-            temps.forEach { px(it, 20f) }   // 20 at least, as the pressures
-            cells[1].setPadding((12 * u).toInt(), 0, 0, 0); cells[3].setPadding((12 * u).toInt(), 0, 0, 0)
+            tyres.forEach { px(it, 24f) }   // #246: larger bare figures, legible at driving distance
+            temps.forEach { px(it, 20f) }
+            cells[1].setPadding((14 * u).toInt(), 0, 0, 0); cells[3].setPadding((14 * u).toInt(), 0, 0, 0)
             px(percent, 46f); px(plugText, 20f); px(range, 20f); px(barKw, 26f)
             plugText.setPadding((14 * u).toInt(), 0, 0, 0)
             (range.layoutParams as? LinearLayout.LayoutParams)?.topMargin = (4 * u).toInt()
@@ -325,7 +330,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         battery.layout((PAD_L * u).toInt(), bTop.toInt(), (PAD_L * u).toInt() + battery.measuredWidth, bTop.toInt() + bh)
         // The free room: from the inner left edge to the column, from the top margin to the bottom line
         val lineTop = minOf(bTop, gb - gear.measuredHeight * gs)
-        val freeL = PAD_L * u; val freeR = colLeft; val freeT = PAD_T * u; var freeB = lineTop - 8f * u
+        val freeL = PAD_L * u; val freeR = colLeft; val freeT = PAD_T * u; var freeB = lineTop - 6f * u
         // #178: the live power above the bottom line, the whole free width, its value on the right; the car above it
         if (powerShown) {
             val rowH = BAR_H * u
@@ -346,8 +351,8 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         fun pt(key: String, part: String, i: Int) = an.getJSONObject(key).getJSONArray(part).getDouble(i).toFloat()
         val (left, top, right) = if (q) Triple(166f, 79f, 1442f) else Triple(61f, 31f, 1782f)
         val gF = pt("front", "ground", 1); val gR = pt("rear", "ground", 1)
-        val labelH = frontPair.measuredHeight.toFloat()
-        val gap = 6f * u
+        val labelH = maxOf(frontPair.measuredHeight, rearPair.measuredHeight).toFloat()
+        val gap = 5f * u
         // The car at its size (CAR_W units wide), smaller only when the free room is too short or too narrow; the
         // car and its pressures centred in it; the plug's film may go on behind the column (drawn over it)
         fun scaleOf(three: Boolean): Float {
@@ -374,13 +379,23 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         lights.box.set(car.box); lights.threeQuarter = q; lights.invalidate()
         motion.box.set(car.box); motion.threeQuarter = q; motion.invalidate()
         car.show(look.config(view), (m.w * k).toInt())
-        fun under(p: LinearLayout, wheel: String, ground: Float) {
-            // Under its wheel, never under the column (the rear pair in three-quarter view)
-            val x = (bx + pt(wheel, "c", 0) * k - p.measuredWidth / 2f).coerceAtMost(colLeft - 6f * u - p.measuredWidth)
-            val y = by + ground * k + gap
-            p.layout(x.toInt(), y.toInt(), x.toInt() + p.measuredWidth, y.toInt() + p.measuredHeight)
+        // Under each wheel, clamped inside the free width and pushed apart if a short card brings both pairs together
+        val maxR = colLeft - (if (hideOpenings) 0f else 6f) * u
+        val fw = frontPair.measuredWidth.toFloat(); val rw = rearPair.measuredWidth.toFloat()
+        var fx = (bx + pt("front", "c", 0) * k - fw / 2f).coerceIn(freeL, (maxR - fw).coerceAtLeast(freeL))
+        var rx = (bx + pt("rear", "c", 0) * k - rw / 2f).coerceIn(freeL, (maxR - rw).coerceAtLeast(freeL))
+        val pairGap = 8f * u
+        if (fx + fw + pairGap > rx) {
+            val mid = (fx + fw / 2f + rx + rw / 2f) / 2f
+            val total = fw + pairGap + rw
+            val start = (mid - total / 2f).coerceIn(freeL, (maxR - total).coerceAtLeast(freeL))
+            fx = start
+            rx = (start + fw + pairGap).coerceAtMost((maxR - rw).coerceAtLeast(freeL))
         }
-        under(frontPair, "front", gF); under(rearPair, "rear", gR)
+        val fy = by + gF * k + gap
+        val ry = by + gR * k + gap
+        frontPair.layout(fx.toInt(), fy.toInt(), fx.toInt() + frontPair.measuredWidth, fy.toInt() + frontPair.measuredHeight)
+        rearPair.layout(rx.toInt(), ry.toInt(), rx.toInt() + rearPair.measuredWidth, ry.toInt() + rearPair.measuredHeight)
         car.invalidate()
     }
 
@@ -515,7 +530,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
             tyres[i].text = pressure(p)
             tyres[i].setTextColor(TyreStatus.color(TyreStatus.from(p, state), light, Themes.color(context, R.color.text_value), Themes.color(context, R.color.accent_danger)))
         }
-        frontPair.requestLayout()
+        frontPair.requestLayout(); rearPair.requestLayout(); requestLayout()
     }
 
     // ── A debug way to show the plug without a charger (debug builds only) ──

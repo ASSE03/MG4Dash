@@ -338,7 +338,7 @@
     <string name="temp_cal_title">Temperatuurkalibratie</string>
     <string name="temp_cal_preview">Weergegeven: %1$s</string>
     <string name="temp_cal_reset">Herstellen</string>
-    <string name="st_valet_msg">Het originele SAIC-startscherm wordt weer ingeschakeld en wordt weer het startscherm. MG4Dash blijft geïnstalleerd maar doet intussen niets; om terug te gaan, veeg met drie vingers omlaag vanaf de bovenkant van het scherm. Heeft de auto naast Radio Dash een eigen radio, dan wordt Radio Dash intussen uitgeschakeld. Doorgaan?</string>
+    <string name="st_valet_msg">Het originele SAIC-startscherm wordt weer ingeschakeld en wordt weer het startscherm. MG4Dash blijft geïnstalleerd maar doet intussen niets; om terug te gaan, veeg met drie vingers omlaag vanaf de bovenkant van het scherm. Heeft de auto naast MG4Radio een eigen radio, dan wordt MG4Radio intussen uitgeschakeld. Doorgaan?</string>
     <string name="activate">Activeren</string>
     <string name="st_boot_screen_conflict">Een andere launcher (%1$s) heeft ook een opstartscherm. De opstartanimatie van MG4Dash staat uit zodat de auto kan opstarten.</string>
     <string name="st_home_changed">Startscherm gewijzigd</string>
@@ -436,7 +436,6 @@
     <string name="st_style_simple">Eenvoudig</string>
     <string name="st_style_big">Groot scherm</string>
     <string name="st_style_standard">Standaard</string>
-    <string name="sc_big">Groot scherm</string>
     <string name="big_more">Meer</string>
     <string name="st_style_desc">Eenvoudig: drie kolommen. Aan de bestuurderskant klimaat, rijden en energie; in het midden het laden, Android Auto, de volgende afslag of de voorspelling, met daaronder de tijd, de verbindingen en het weer; aan de andere kant de media met daaronder drie snelkoppelingen (houd er een ingedrukt om die te kiezen). De wijziging geldt zodra je terugkeert naar het startscherm.</string>
     <string name="en_heating">ACCUVERWARMING</string>
@@ -554,11 +553,8 @@
     <string name="sr_plug">stekker niet goed aangesloten</string>
     <string name="sr_voltage">spanning past niet</string>
     <string name="sr_other">andere oorzaak</string>
-    <string name="st_rd_state">MG4Radio: %1$s</string>
     <string name="st_rd_none">niet geïnstalleerd</string>
     <string name="st_rd_unknown">geïnstalleerd (versie onbekend)</string>
-    <string name="st_rd_desc">Installeert de nieuwste MG4Radio-versie van GitHub (alleen op deze firmware). De nieuwe radio werkt na een herstart van het scherm (Home ongeveer 20 s ingedrukt houden).</string>
-    <string name="st_rd_check">MG4Radio bijwerken</string>
     <string name="st_rd_available">MG4Radio %1$s beschikbaar</string>
     <string name="st_rd_installing">MG4Radio installeren…</string>
     <string name="st_rd_done">MG4Radio is geïnstalleerd. Herstart het scherm (Home ongeveer 20 s ingedrukt houden) om het te gebruiken.</string>
@@ -566,7 +562,7 @@
     <string name="st_upd_new">Update beschikbaar - %1$s → %2$s</string>
     <string name="st_upd_none_new">niet geïnstalleerd · %1$s beschikbaar</string>
     <string name="st_upd_install_ver">%1$s installeren</string>
-    <string name="st_upd_note">De update van MG4Dash herstart het scherm aan het eind. MG4Radio is alleen voor %1$s; het werkt na een herstart van het centrale scherm (Home ongeveer 20 s ingedrukt houden).</string>
+    <string name="st_upd_note">De update van MG4Dash herstart het scherm aan het eind. MG4Radio is getest op %1$s, waar het de radio van de auto vervangt; op andere firmware wordt het na een waarschuwing aangeboden. Het werkt na een herstart van het centrale scherm (Home ongeveer 20 s ingedrukt houden).</string>
     <string name="st_update_auto">Automatisch controleren: %1$s</string>
     <string name="st_update_auto_desc">Eén keer per week, dagelijks met bèta\'s</string>
     <string name="st_rd_newer_radio">de radio van deze auto is nieuwer dan MG4Radio, dat hem niet kan vervangen</string>
@@ -928,7 +924,6 @@
     <string name="st_pause_ready_desc">Pauzeert het afspelen wanneer de auto READY verlaat.</string>
     <string name="dock_conn_disabled">%1$s uitgeschakeld: de telefoon maakt geen verbinding meer. Nogmaals lang drukken om te herstellen.</string>
     <string name="dock_conn_enabled">%1$s hersteld</string>
-    <string name="dock_conn_off">%1$s is uitgeschakeld: de tegel Android Auto loskoppelen in het snelmenu herstelt het.</string>
     <string name="tu_welcome_t">Welkom bij MG4Dash</string>
     <string name="tu_welcome_1">De belangrijkste gebaren, in een paar stappen.</string>
     <string name="tu_home_t">MG4Dash als startscherm</string>
@@ -1090,7 +1085,6 @@
     <string name="sc_one_pedal">Eén pedaal</string>
     <string name="sc_clim">Klimaat</string>
     <string name="sc_screen">Scherm uit</string>
-    <string name="sc_aa">Android Auto loskoppelen</string>
     <string name="sc_v2l">V2L-stopcontact</string>
     <string name="sc_doors">Deuren</string>
     <string name="sc_charge_lock">Laadstekkerslot</string>
@@ -1106,7 +1100,6 @@
     <string name="sc_locked">Vergrendeld</string>
     <string name="sc_unlocked">Ontgrendeld</string>
     <string name="sc_connected">Verbonden</string>
-    <string name="sc_cut">Losgekoppeld</string>
     <string name="tu_shortcuts_t">Snelmenu</string>
     <string name="tu_shortcuts_1">Eén vinger omlaag vanaf de bovenrand van het scherm, op elk scherm en over andere apps.</string>
     <string name="tu_shortcuts_2">Houd het menu ingedrukt om snelkoppelingen te kiezen en te verplaatsen.</string>
@@ -1234,6 +1227,8 @@
     <string name="rp_strong_over">Sterk boven</string>
     <string name="rp_visual">Snelheid in kleur</string>
     <string name="rp_visual_sub">Op de kaart wordt de snelheid oranje net boven de limiet, rood ruim erboven</string>
+    <string name="rp_on_map">Snelheid en zone op de kaart</string>
+    <string name="rp_on_map_sub">Over de kaart van de Android Auto-tegel op het startscherm: de snelheid, de limiet en een kleine camera in een flitszone</string>
     <string name="rp_banner">Banner boven de apps</string>
     <string name="rp_banner_sub">Verschijnt alleen als je te snel rijdt in een flitszone (sterke waarschuwing)</string>
     <string name="rp_sounds">Geluid per waarschuwing</string>
@@ -1331,8 +1326,9 @@
     <string name="dm_note_at_set">De auto blijft aan (klimaat uit, ongeveer 0,2 kW) en vergrendeld tot de eerste cyclus en start dan de klimaatregeling op %1$s, ventilatie %2$d. Hij schakelt uit na de laatste cyclus of onder 20 %% accu, en alles stopt bij ontgrendelen.</string>
     <string name="st_rd_not_validated">Niet gevalideerd op deze firmware</string>
     <string name="st_rd_not_validated_how">Niet gevalideerd op deze firmware. Om ze te laten valideren: plaats je compatibiliteitsrapport op GitHub</string>
+    <string name="st_rd_version_unconfirmed">Deze versie is niet bevestigd op deze firmware, een nieuwere wel</string>
     <string name="st_rd_install_anyway">Toch installeren</string>
-    <string name="st_rd_anyway_msg">Radio Dash is niet officieel getest op deze firmware.</string>
+    <string name="st_rd_anyway_msg">Deze versie van MG4Radio is nog niet bevestigd op deze firmware. Herkent ze de radio van de auto niet, dan draait ze ernaast.</string>
     <string name="un_data_kept">De gegevens (favorieten, instellingen) blijven bewaard.</string>
     <string name="un_data_lost">De gegevens (favorieten, instellingen) worden gewist.</string>
     <string name="pf_main">Hoofd</string>
@@ -2001,6 +1997,7 @@
     <string name="sh_energy_sub">Accu, bereik, deze rit</string>
     <string name="sh_start">Pagina bij het starten</string>
     <string name="sh_start_desc">Wordt getoond als de auto start</string>
+    <string name="sh_heating_desc">Tonen op de klimaatkaart</string>
     <string name="sh_more">Meer</string>
     <string name="sh_trip">Deze rit</string>
     <string name="sh_limit">Laadlimiet %1$d %%</string>
@@ -2117,6 +2114,8 @@
     <string name="call_answer">Opnemen</string>
     <string name="call_decline">Weigeren</string>
     <string name="call_incoming">Inkomende oproep</string>
+    <string name="call_answer_failed">Opnemen niet gelukt: gebruik de telefoon of het stuur</string>
+    <string name="call_end_failed">Ophangen niet gelukt: gebruik de telefoon of het stuur</string>
     <string name="simple_mode_normal">Norm.</string>
     <string name="simple_mode_custom">Eigen</string>
     <string name="simple_window_memo">Memo</string>

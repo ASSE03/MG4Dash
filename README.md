@@ -21,7 +21,7 @@ MG4Dash replaces the home screen of the **MG4** with a full-screen dashboard mad
 It runs on every known MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI133, SWI165, SWI181), in English, French, German, Spanish, Italian, Dutch, Turkish, Czech and Greek, with km or miles. It is free software, made by an MG4 owner, not by SAIC / MG.
 
 > [!NOTE]
-> Latest stable version: **1.9.1** ([releases](https://github.com/Skittle6938/MG4Dash/releases)). This page describes the current version on `main`; what comes after 1.9.1 is first published as betas, which the app offers by default; turn off *Include beta versions (MG4Dash and MG4Radio)* in Settings › **System** (with *Advanced* on) to get only stable versions ([Updates](#updates-backups-and-companion-apps)).
+> Latest stable version: **1.9.2** ([releases](https://github.com/Skittle6938/MG4Dash/releases)). This page describes the current version on `main`; what comes after 1.9.2 is first published as betas, which the app offers by default; turn off *Include beta versions (MG4Dash and MG4Radio)* in Settings › **System** (with *Advanced* on) to get only stable versions ([Updates](#updates-backups-and-companion-apps)).
 
 ![MG4Dash home screen](docs/screenshots/home.png)
 
@@ -62,9 +62,9 @@ It runs on every known MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI
 |---|---|---|
 | SWI69 | Tested daily by the author | Everything works, including [MG4Radio](https://github.com/Skittle6938/MG4Radio), which replaces the stock radio. |
 | SWI131, SWI132, SWI173 | Beta, same car access as SWI69 | SWI173 reported in [#33](https://github.com/Skittle6938/MG4Dash/issues/33) and [#35](https://github.com/Skittle6938/MG4Dash/issues/35). |
-| SWI68 | Beta, tested by users ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Climate, charging, V2L, radio and driving aids through the stock launcher's SDK. MG4Radio offered after a warning, beside the stock radio. |
-| SWI133 | Beta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Like SWI68; battery and range read from the car properties. MG4Radio as on SWI68. |
-| SWI165 | Beta, tested by users ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Like SWI68. MG4Radio tested on SWI165 R11, beside the stock radio. |
+| SWI68 | Beta, tested by users ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Climate, charging, V2L, radio and driving aids through the stock launcher's SDK. MG4Radio takes the place of the stock radio (confirmed by users on R46, R59 and R67). |
+| SWI133 | Beta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Like SWI68; battery and range read from the car properties. MG4Radio as on SWI68 (confirmed on R36). |
+| SWI165 | Beta, tested by users ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Like SWI68. On R11, MG4Radio takes the place of the stock radio: FM and the steering wheel are confirmed, DAB+ was reworked since and awaits a report. |
 | SWI181 | Reported by a user ([#198](https://github.com/Skittle6938/MG4Dash/issues/198)) | Not identified by name yet: each feature is used if the car answers it; the climate answers through the old SDK, as on SWI68. |
 | Others | Not tested | Send the compatibility report (below) to help support it. |
 
@@ -74,7 +74,7 @@ It runs on every known MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI
 - **Charge limit**: shown only where the car applies it itself. MG4Dash cannot stop a charge for the car: it is shut down when the car is locked.
 - **Connection bars** (mobile network) need a readable T-box, so they are missing on older firmwares.
 - **Old firmwares** (SWI68, SWI133, SWI165): the stock launcher opens its own climate screen; MG4Dash can come back in front of it (climate card options).
-- **MG4Radio** replaces the stock radio on SWI69; on SWI68, SWI133 and SWI165 it runs beside the stock radio, which takes over again in maintenance mode. On SWI68 and SWI133, its own setting *Replace the stock radio* puts it in the stock radio's place; MG4Dash then leaves it on in maintenance mode, and uninstalling it puts the stock radio back. It is refused only where Android cannot let it in (a newer radio, or one signed with another key).
+- **MG4Radio** replaces the stock radio. On SWI69 it installs over it. On SWI68, SWI133 and SWI165 R11, where the stock radio is another app, it takes its place by itself from 1.6.5-beta.20 on: the top bar, the cluster and the steering wheel then show and control MG4Radio, and the screen asks once for a restart. Its setting *Replace the stock radio* turns this off, and uninstalling it puts the stock radio back. Where it does not know the car's radio, it runs beside it, and MG4Dash switches it off in maintenance mode. It is refused only where Android cannot let it in (a newer radio, or one signed with another key).
 - **Recent web engine** (for the web app card): offered on the firmwares where it can replace the car's own.
 
 All known MG4 firmwares share the screen and the system signature, so the same APK installs on every one of them.
@@ -183,13 +183,13 @@ Every place of the home screen holds one or more cards; a swipe on a place shows
 | **Phone** | Favourite contacts; tap to call | |
 | **Recent trips** | Current trip, previous trips, today | |
 | **Driving** | Drive mode, regeneration, Custom mode steering and brake pedal, lane keeping and collision warning, changed from the card. Lane keeping offers only the modes the car itself offers; one-pedal driving is hidden on cars that do not have it | *One-pedal driving*: Auto / Yes / No |
-| **Speed cameras** | Speed limit and speed camera zones | [the whole alerter](#speed-camera-alerter) |
+| **Speed cameras** | Speed limit and speed camera zones; both can also show over the Android Auto card's map | [the whole alerter](#speed-camera-alerter) |
 | **Guidance** | Turn-by-turn from MG4Link / Headunit Revived, and the stops Google Maps plans | |
 | **Lyrics** | Lyrics of the song playing, synchronized when available; a tap opens the karaoke view | Wi-Fi only, cache, lyrics timing, floating pill and its previous line |
 | **Chrono** | 0-50, 0-100 and 80-120 km/h timing, last 10 runs and records | Sport mode and climate off during a run, history, each run's power curve |
 | **Voice memos** | Records voice memos, even when another screen is shown | play back, rename, delete, copy or move to a USB stick, recording settings |
-| **Car** | Your car in your colours, with tyre pressures and temperatures; the indicators blink, the stop lights come on when braking and the wheels turn with the speed; a cable plugged in for charging or V2L shows going into the charge port | animations, colours and style |
-| **Android Auto** | The phone's Android Auto picture (MG4Link's extra map); a tap opens Android Auto | |
+| **Car** | Your car in your colours, with tyre pressures and temperatures; the indicators blink, the stop lights come on when braking and the wheels turn with the speed, in profile in the floor's reflection too; a cable plugged in for charging or V2L shows going into the charge port | animations, colours and style |
+| **Android Auto** | The phone's Android Auto picture (MG4Link's extra map), with your speed, the limit and the speed camera zones over it if you turn them on; a tap opens Android Auto | |
 
 Energy flow, Recent trips, Driving, Speed cameras, Guidance, Lyrics, Chrono, Voice memos and Android Auto only show where you place them, from the home screen's edit mode.
 
@@ -205,6 +205,8 @@ With [MG4Link](https://github.com/Skittle6938/MG4Link) and its *Extra map*, the 
 - *Needs a recent MG4Link*.
 
 The card needs MG4Link 2.2.8-beta13 or later; the reasons above come with MG4Link 2.2.8-beta26 or later.
+
+Your speed, the speed limit and the speed camera zones can show over this map: see [Speed and zone on the map](#speed-and-zone-on-the-map).
 
 </details>
 
@@ -259,8 +261,10 @@ The card needs MG4Link 2.2.8-beta13 or later; the reasons above come with MG4Lin
 **Home styles** (Settings › **Home** › *Home style*):
 
 - **Standard**: eight layouts: *Full* (default), the map on the right, left or in the centre, a big square on the left or right, a band at the top or bottom.
-- **Large display** (*Grand affichage*): everything a third bigger, with stronger contrast. Seven layouts of two to four places (*Four* by default). The *Large display* tile of the shortcuts menu switches it on and off.
+- **Large display** (*Grand affichage*): everything a third bigger, with stronger contrast. Seven layouts of two to four places (*Four* by default).
 - **Simple**: three columns, nothing under 28 px, no cards to choose. Next to the driver, the climate, the driving and the energy, changed by a swipe or the tabs (*Left pane* chooses them and the one shown at the start). In the middle, by itself, the charge, Android Auto's picture during guidance, the next turn or the forecast, and below it the time, the connections and the weather. On the other side, the media and, below it, up to three shortcuts: an app, a Home Assistant action, a contact to call or a tile of the shortcuts menu, with the car's state (hold their place to choose). The bar stays on the driver's side, wide.
+  - In the climate pane, one button goes through AUTO, A/C and A/C off (hold it for intermittent A/C), and the next one through the air directions. The fan reads *AUTO* while the car sets it. Hold the temperature to calibrate it and, on equipped cars, to hide the heated seats and steering wheel row.
+  - Over Android Auto's picture, your speed, the limit and the speed camera zones can show: see [Speed and zone on the map](#speed-and-zone-on-the-map).
 
 In **Settings › Home › Page layouts**, choose **Match home**, **Simple** or **Full** separately for Climate, Phone, Energy and Vehicle. By default, only the Simple home opens these pages with three panes. Tap a bottom tab or swipe either side pane. The controls stay on the driver's side.
 
@@ -284,7 +288,7 @@ The **bar** can be vertical on the driver's side (default), forced left or right
 
 Slide one finger down from the very top of the screen. The panel follows the finger, over every MG4Dash screen and over other apps, Android Auto included. Slide it back up or touch beside it to close it.
 
-- Each tile sends one command and shows the car's state: rear fog light, switch the car off (refused while driving), ESP, driving aids, rear defrost, drive mode, and to add: regeneration, one pedal, climate, battery preheat, heated wheel, left and right heated seats (with their level), doors, charge lock, V2L, lane keeping and ACC / TJA (one icon per mode, on cars that have them), screen off, cut Android Auto, profile, large display, speed cameras, Wi-Fi, Bluetooth, towing mode (cars with parking sensors) and the engine sound of MG4Zorst when it is installed. Tiles the car does not support are not offered.
+- Each tile sends one command and shows the car's state: rear fog light, switch the car off (refused while driving), ESP, driving aids, rear defrost, drive mode, and to add: regeneration, one pedal, climate, battery preheat, heated wheel, left and right heated seats (with their level), doors, charge lock, V2L, lane keeping and ACC / TJA (one icon per mode, on cars that have them), screen off, profile, speed cameras, Wi-Fi, Bluetooth, towing mode (cars with parking sensors) and the engine sound of MG4Zorst when it is installed. Tiles the car does not support are not offered.
 - **Long press** the menu to choose its tiles. In this edit mode, the brightness bar is a tile of its own: touch it to hide or show the bar.
 - **Screen brightness** under the tiles, with **AUTO** (see [brightness](#look-themes-colours-and-brightness)).
 - Settings › **Home** › *Shortcuts menu* (on by default, shown with *Advanced* on, the same for all profiles) also hides MG's fog light button with an overlay, from the head unit's next start, and gives its corner back to the bar.
@@ -299,7 +303,6 @@ The media card follows the car's active source (DAB / FM radio, Bluetooth, USB, 
 - **Long press the card** for its settings, by category: source and playback at startup, *Pause when leaving READY*, *Hide the album art*, MG4Radio's bands, and the FM station logos.
 - **Station logos**: with MG4Radio, the FM station's logo (and the DAB+ station's) shows on the card, *On the right* or *As a watermark*; see-through logos get a background. The logos' options set the FM country (*Automatic* from the position, or a country), switch their download off, and show how many are kept, with *Clear all*.
 - **Open Android Auto from anywhere**: with a phone connected, slide one finger in from the left or right edge of the screen.
-- **Cut the phone connection**: the *Cut Android Auto* tile of the shortcuts menu turns the connection app off; the bar's Android Auto icon turns red and crossed out, and the phone stays on Bluetooth for calls and music. Touch the tile again to bring Android Auto back.
 
 **At startup** (long press the media card): the *Source at startup* is *Automatic* by default (back to the last source still available), the car's choice, or a fixed source. A fixed source (Android Auto, Bluetooth or USB) that is late or drops comes back on the card once it is there again for 5 s, unless you picked another source in the meantime. *Playback at startup* resumes as when the car was switched off, always paused or always playing. The startup sequence and the startup sound wait until the car is really in use: screen on, and READY, or playback started by you (unlocking or opening a door is not enough). Opening the boot of a locked car plays nothing ([#133](https://github.com/Skittle6938/MG4Dash/issues/133)). *Pause when leaving READY* (off by default) pauses playback when the car leaves READY; it plays again when READY comes back.
 
@@ -373,7 +376,7 @@ Every AC and DC charge and every V2L session is recorded (energy card's long pre
 
 ![Vehicle page](docs/screenshots/vehicle.png)
 
-Your car in the centre, in your colours: touch it for the other view (three-quarter or profile), long press it for **Colours and style** (version, wheels, black roof, MG and fun colours, liveries). Tyre pressures and temperatures hang under the wheels. As on the Car card, the indicators blink, the stop lights come on when you brake and the wheels turn with the car's speed. A label below each reading marks pressures under 2.40 bar in amber and under 2.20 bar in red. Warnings from the vehicle appear in red as “TPMS · Check”. Top right, the gear engaged (P R N D), with the parking brake telltale in P. The daytime running lights always glow softly; with the lights on, in the dark theme, the headlights, the rear lamp and the light on the road ahead come on too. On the left, drive mode, steering and brake pedal (Custom mode), regeneration and one-pedal driving, energy saving, lane keeping (only the modes the car offers for this model), emergency braking, cruise control (ACC or TJA), sign recognition and drowsiness warning, each changed with a touch, on the cars that have them. A cable plugged in for charging or V2L shows going into the charge port, in both views. On the right, range, today's trips, the car's state, and the running apps of the head unit (tap the head unit section). Right of the car, a padlock locks or unlocks the doors, and a toggle closes (up) or opens (down) all the windows, with Stop between them and *C* (*Memo* on the three-pane page) for the position you saved; the windows go down in the car's doors as they open. Where the firmware has no windows access, only the padlock stays.
+Your car in the centre, in your colours: touch it for the other view (three-quarter or profile), long press it for **Colours and style** (version, wheels, black roof, MG and fun colours, liveries). Tyre pressures and temperatures hang under the wheels. As on the Car card, the indicators blink, the stop lights come on when you brake and the wheels turn with the car's speed, in the floor's reflection too in profile. A label below each reading marks pressures under 2.40 bar in amber and under 2.20 bar in red. Warnings from the vehicle appear in red as “TPMS · Check”. Top right, the gear engaged (P R N D), with the parking brake telltale in P. The daytime running lights always glow softly; with the lights on, in the dark theme, the headlights, the rear lamp and the light on the road ahead come on too. On the left, drive mode, steering and brake pedal (Custom mode), regeneration and one-pedal driving, energy saving, lane keeping (only the modes the car offers for this model), emergency braking, cruise control (ACC or TJA), sign recognition and drowsiness warning, each changed with a touch, on the cars that have them. A cable plugged in for charging or V2L shows going into the charge port, in both views. On the right, range, today's trips, the car's state, and the running apps of the head unit (tap the head unit section). Right of the car, a padlock locks or unlocks the doors, and a toggle closes (up) or opens (down) all the windows, with Stop between them and *C* (*Memo* on the three-pane page) for the position you saved; the windows go down in the car's doors as they open. Where the firmware has no windows access, only the padlock stays.
 
 ![Vehicle page, light theme](docs/screenshots/vehicle_light.png)
 
@@ -387,11 +390,11 @@ Open it from the Vehicle page or with a long press on play / pause. The car is s
 
 ![Phone page](docs/screenshots/phone.png)
 
-Recent calls, contacts with search and a keypad, from the phone connected over Bluetooth. The stock in-call screen is kept. In three panes, the page also shows the call itself: *Answer* and *Decline* while it rings, then *Hang up* and its duration. A search with digits looks in the numbers and in the names. On SWI68 and similar firmwares, a call started from MG4Dash opens the car's own call screen, and during a call a red banner at the top of the home screen and the pages shows the caller's name or number with a hang-up button; touch it to go back to the call screen.
+Recent calls, contacts with search and a keypad, from the phone connected over Bluetooth. Numbers are written the way the car's country does. The car's own phone screen never opens by itself, whether the call is made from MG4Dash, from the phone or answered: the screen you were on stays, and the call shows as a small card with *Hang up* (a red banner at the top of MG4Dash's screens on some firmwares). Touch it to open this page. The car's phone app stays within reach with a long press on the bar's phone icon (and with the button in the header of the full page), and Android Auto keeps its own phone screen. In three panes, the page also shows the call itself: *Answer* and *Decline* while it rings, then *Hang up* and its duration. A search with digits looks in the numbers and in the names.
 
 ### Trips
 
-Every trip with its distance, energy and consumption. The *kWh price* button gives each trip its cost. Open it from the Recent trips card.
+Every trip with its distance, energy and consumption. The *Price of a kWh* button gives each trip its cost. Open it from the Recent trips card.
 
 ## Settings
 
@@ -459,7 +462,7 @@ Settings › **System** › *4G data* shows the car's 4G data this month: the co
 <details>
 <summary>Language and formats</summary>
 
-Settings › **System** › *Language and formats* groups the *Language* (*Automatic (like the car)* or one of the eight; a chosen language no longer follows the car's), the *Units*, the *Tyre pressure* unit and the *Clock* (12 h or 24 h).
+Settings › **System** › *Language and formats* groups the *Language* (*Automatic (like the car)* or one of the nine; a chosen language no longer follows the car's), the *Units*, the *Tyre pressure* unit and the *Clock* (12 h or 24 h).
 
 </details>
 
@@ -518,29 +521,42 @@ Choose one of up to five profiles at the top of **Settings** or from the *Profil
 
 ## Speed camera alerter
 
-Turn on *Speed cameras* in Settings › **Car**, with its tile in the shortcuts menu, or by placing the **Speed cameras** card on the home screen (pinch the home screen). The card shows the speed limit of the road and warns you in speed camera zones, from [OpenStreetMap](https://www.openstreetmap.org/copyright) data only. The alerter runs while it is on, with or without its card, and its alerts show over Android Auto. A long press on its tile opens its settings.
+Turn on *Speed cameras* in Settings › **Car**, with its tile in the shortcuts menu, or by placing the **Speed cameras** card on the home screen (pinch the home screen). The card shows the speed limit of the road and warns you in speed camera zones, from [OpenStreetMap](https://www.openstreetmap.org/copyright) data and, in France, the official list if you turn it on. The alerter runs while it is on, with or without its card, and its alerts show over Android Auto. A long press on its tile opens its settings.
 
 ![Speed camera alerter window](docs/screenshots/radar_window.png)
 
 **Long press the card** for all its settings, in one window:
 
 - **Thresholds**: a light (orange) and a strong (red) alert above the limit, in km/h, % or mixed, set with − and + or typed exactly; a GPS speed correction.
-- **Display**: *Coloured speed* on the card, and the *Banner over the apps*, shown only when you are over the limit in a camera zone (strong alert).
+- **Display**: *Coloured speed* on the card; *Speed and zone on the map* (off by default, [below](#speed-and-zone-on-the-map)); and the *Banner over the apps*, shown only when you are over the limit in a camera zone (strong alert).
 - **Sounds**: one per alert, among 9 sounds or none; touch a sound's row for its volume and its repeat.
 - **Usual trips**: *Prepare my usual trips* downloads in advance the zones within 5 to 50 km around the car, so they are ready offline.
+- **Speed camera sources**: *OpenStreetMap* (on by default) and the *Official list (France)* (off by default), the fixed cameras published by the French Ministry of the Interior, downloaded once a month. That list gives no direction, so a camera found only there is announced both ways; a camera in both sources is announced once.
 - **While driving**: download over Wi-Fi only, and how often an area is refreshed.
-- **Storage**: the space used, and *Clear*.
+- **Storage**: the space used, the data of this month, and *Clear*.
+
+### Speed and zone on the map
+
+![Speed, limit and camera zone over the Android Auto map](docs/screenshots/radar_on_map.png)
+
+Turn on *Speed cameras*, then long press its card (or Settings › **Car** › *Speed cameras*) › *Display* › *Speed and zone on the map*. A small round then shows at the bottom left of the Android Auto map on the home screen, in the **Android Auto** card and in the middle of the **Simple** home during guidance:
+
+- **Your speed**: white, orange a little over the limit, red well over it, with the thresholds you set for the alerter (it stays white with *Coloured speed* off).
+- **The speed limit**, as a small sign beside it, in grey when it is estimated. Where the limit is not known, the speed shows alone.
+- **A speed camera zone**: a red ring and a small camera while you are in the zone. The exact place of the camera is never shown.
+
+It is drawn by MG4Dash over the picture, so it shows with Google Maps, Waze or any other app in it, and not in Android Auto in full screen. A touch on the map works as before. It needs MG4Link's *Extra map* ([Android Auto card](#cards-what-each-one-shows)).
 
 ## Updates, backups and companion apps
 
-**Updates** (Settings › **System**): one line each for MG4Dash, MG4Radio and MG4Link, with the installed version. *Check for updates* checks the three at once; a line with something new gets its *Install* button, which shows the release notes and installs, also while driving (only maintenance mode blocks it). *Check automatically* (on by default) looks every day while *Include beta versions* is on (the default), or once a week without it. A new official release is also offered on the home screen. If GitHub's release list misses a new release, the newest tag is used instead. A download cut by the network goes on where it stopped; *Try again* after a failure checks GitHub afresh. With *Updates on Wi-Fi only* (in the *4G data* window), checks and downloads wait for the Wi-Fi. The published app is shrunk with R8 and its pictures and sounds are compressed: about 16 MB.
+**Updates** (Settings › **System**): one line each for MG4Dash, MG4Radio and MG4Link, with the installed version. *Check for updates* checks the three at once; a line with something new gets its *Install* button, which shows the release notes and installs, also while driving (only maintenance mode blocks it). *Check automatically* (on by default) looks every day while *Include beta versions* is on (the default), or once a week without it. A new official release is also offered on the home screen. If GitHub's release list misses a new release, the newest tag is used instead. A download cut by the network goes on where it stopped; *Try again* after a failure checks GitHub afresh. With *Updates on Wi-Fi only* (in the *4G data* window), checks and downloads wait for the Wi-Fi. The published app is shrunk with R8 and its pictures and sounds are compressed: about 15 MB.
 
 **Settings backup** (Settings › **System**): *Save to the USB stick* writes every setting, the profiles, the startup sound, the background pictures and the web addresses to `mg4dash_settings_YYYYMMDD_HHMM.json` at the root of the stick. *Include the history* (on by default) adds the trips, consumption and battery health (not the charge history, which stays on the head unit); *Include the Home Assistant token* adds the token, in plain text. *Restore…* lists the backups on the stick; MG4Dash replaces its settings and restarts.
 
 <details>
 <summary>MG4Radio, the recent web engine and uninstalling</summary>
 
-- **[MG4Radio](https://github.com/Skittle6938/MG4Radio)** is the radio redesigned in the MG4Dash style. It installs from the same page and replaces the stock radio. It is tested on SWI69 and SWI165 R11; on other firmwares it is offered after a warning, unless the car's radio cannot be replaced. Restart the head unit afterwards by holding Home about 20 s.
+- **[MG4Radio](https://github.com/Skittle6938/MG4Radio)** is the radio redesigned in the MG4Dash style. It installs from the same page and replaces the stock radio. It is tested on SWI69, SWI68, SWI133 and SWI165 R11 (on SWI68 and SWI133, from 1.6.5-beta.20 on); on other firmwares it is offered after a warning, unless the car's radio cannot be replaced. Restart the head unit afterwards by holding Home about 20 s.
 - **Recent web engine**: a further line installs Chromium 138 over the car's own WebView (Chromium 66), so that today's sites open in the web app card (ABRP, Waze…). It is a 243 MB download from [MG4Dash-WebView](https://github.com/Skittle6938/MG4Dash-WebView), best over Wi-Fi. *Back to the original* puts the car's engine back; site data is lost either way.
 - **Uninstall**: *Uninstall MG4Dash, MG4Radio or MG4Link…* on the same page, then *Hold to uninstall*. For MG4Dash, it puts the SAIC home back first, then removes MG4Dash, its rescue app and all its settings; MG4Radio and MG4Link stay installed. Reinstalling MG4Dash afterwards means a [first install](#install-mg4dash) again, from a USB stick.
 
@@ -575,7 +591,6 @@ The most useful ones; the [gesture tour](#first-steps) shows them on screen.
 | Pinch with two fingers | home screen | choose the cards |
 | One finger down from the top | anywhere | shortcuts menu |
 | One finger in from the left or right edge | anywhere | Android Auto, when a phone is connected |
-| Touch | *Cut Android Auto* tile of the shortcuts menu | cut / restore the phone connection |
 | Long press | Android Auto button | Android Auto, CarPlay or another app |
 | Long press | gear | the car's settings |
 | Swipe | a card place | next card |
@@ -592,7 +607,7 @@ The most useful ones; the [gesture tour](#first-steps) shows them on screen.
 - Tap a segment of the regeneration gauge: regeneration level; long press: one-pedal driving, on cars that have it.
 - Swipe the weather card: by hour ↔ by day.
 - Long press a shortcut: edit it. Long press a phone favourite: change it.
-- Long press the connection icons: choose which show (USB-A and USB-C are off by default).
+- Tap the connection icons: the connections in detail; the panel closes by itself after 10 s without a touch. Long press them: choose which show (USB-A and USB-C are off by default).
 - Steering wheel stars: set in Settings › **Car** › *Steering wheel stars* (short, long or double press: a page, *Toggle Android Auto*, a profile, the windows, the climate pop-up…). A star left on the camera in the car's own settings opens the 360 camera.
 - Guidance card in a small or medium place: a touch opens the whole route.
 - Two fingers down from the top over another app: back to MG4Dash's home. Three fingers over MG4Link's projection end its session.
@@ -801,7 +816,7 @@ Release builds are shrunk, optimised and renamed with R8; what is looked up by n
   - `car/`: vehicle access (`CarBridge`, `CarProps`, `LegacyCar` for the old firmwares, `ReadyState`)
   - `energy/`: energy measured every second, consumption curves, battery health
   - `media/MediaHub.kt`: active player and audio sources, startup sequence, steering wheel for apps
-  - `radar/`: the speed camera alerter (OpenStreetMap data through Overpass)
+  - `radar/`: the speed camera alerter (OpenStreetMap data through Overpass, the official French list)
   - `settings/`: the Settings page, profiles, Home Assistant window, compatibility report
   - `ui/`: home screen pieces, windows (`Windows`, `Rows`, `OptionsPopup`), themes
   - `system/`: firmware detection, updates, Rescue link, backup, maintenance mode
@@ -834,7 +849,7 @@ Release builds are shrunk, optimised and renamed with R8; what is looked up by n
 - [MG4Control](https://github.com/SliDeeN/MG4Control) (SliDeeN): the A9 car API path.
 - [MG4-Custom-Launcher](https://github.com/adammcdonagh/MG4-Custom-Launcher) (adammcdonagh): Bluetooth album art, the AOSP test keys and the stock launcher SDK on SWI68.
 - [MG4_Simple_Launcher](https://github.com/Tommasov/MG4_Simple_Launcher) (Tommasov): notes on the vehicle adapter service of other firmwares.
-- Maps and speed camera data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors ([ODbL](https://opendatacommons.org/licenses/odbl/)), through osmdroid and the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). Weather by [Open-Meteo](https://open-meteo.com/).
+- Maps and speed camera data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors ([ODbL](https://opendatacommons.org/licenses/odbl/)), through osmdroid and the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). Official list of speed cameras in France: Ministère de l'Intérieur, [data.gouv.fr](https://www.data.gouv.fr/), Licence Ouverte. Weather by [Open-Meteo](https://open-meteo.com/).
 
 **Support**: MG4Dash is free and will stay free. If it is useful to you, you can leave a few euros on [Ko-fi](https://ko-fi.com/skittle6938). Entirely optional, thank you!
 

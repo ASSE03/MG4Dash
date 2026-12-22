@@ -454,7 +454,8 @@ object Dock {
 
     /** Connection cut: red icon, crossed out. */
     private fun markOff(activity: Activity, icon: ImageView) {
-        if (!app.mg4dash.system.ConnectionToggle.isOff(activity)) return
+        // Cut by an older version: being switched on again (at the start, or by the button itself)
+        if (Prefs(activity).connectionOff != null || !app.mg4dash.system.ConnectionToggle.isOff(activity)) return
         val red = ContextCompat.getColor(activity, R.color.accent_danger)
         icon.setColorFilter(red)
         icon.foreground = StrikeDrawable(red, activity.resources.displayMetrics.density * 3f)
@@ -522,13 +523,11 @@ object Dock {
     }
 
     /**
-     * The Android Auto button pressed elsewhere (Radio Dash's bars, MG4Radio #5): as on MG4Dash's bar, a connection
-     * cut by a long press is reminded, otherwise the chosen app or the phone's projection opens.
+     * The Android Auto button pressed elsewhere (Radio Dash's bars, MG4Radio #5): restores any app cut by an older
+     * version, otherwise opens the chosen app or the phone's projection.
      */
     fun pressProjection(activity: Activity, done: () -> Unit = {}) {
-        if (app.mg4dash.system.ConnectionToggle.isOff(activity)) {
-            Toasts.show(activity, activity.getString(R.string.dock_conn_off, connectionName(activity)), long = true); done(); return
-        }
+        if (Prefs(activity).connectionOff != null) app.mg4dash.system.ConnectionToggle.restore(activity)
         openProjection(activity, done)
     }
 
@@ -565,10 +564,7 @@ object Dock {
         (activity as? app.mg4dash.MainActivity)?.exitMapFullscreen()
         when (item.label) {
             R.string.dock_aa -> {
-                // Connection cut by a long press: remind it instead of opening an empty screen
-                if (app.mg4dash.system.ConnectionToggle.isOff(activity)) {
-                    Toasts.show(activity, activity.getString(R.string.dock_conn_off, connectionName(activity)), long = true); return
-                }
+                if (Prefs(activity).connectionOff != null) app.mg4dash.system.ConnectionToggle.restore(activity)
                 openProjection(activity)
                 return
             }

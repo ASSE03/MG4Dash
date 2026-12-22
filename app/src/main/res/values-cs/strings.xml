@@ -338,7 +338,7 @@
     <string name="temp_cal_title">Kalibrace teploty</string>
     <string name="temp_cal_preview">Zobrazeno: %1$s</string>
     <string name="temp_cal_reset">Obnovit výchozí</string>
-    <string name="st_valet_msg">Původní domovská obrazovka SAIC se znovu zapne a opět bude domovskou obrazovkou. MG4Dash zůstane nainstalován, ale mezitím nic nedělá; pro návrat přejeďte třemi prsty dolů od horního okraje obrazovky. Má-li auto vedle Radio Dash vlastní rádio, Radio Dash se mezitím vypne. Pokračovat?</string>
+    <string name="st_valet_msg">Původní domovská obrazovka SAIC se znovu zapne a opět bude domovskou obrazovkou. MG4Dash zůstane nainstalován, ale mezitím nic nedělá; pro návrat přejeďte třemi prsty dolů od horního okraje obrazovky. Má-li auto vedle MG4Radio vlastní rádio, MG4Radio se mezitím vypne. Pokračovat?</string>
     <string name="activate">Aktivovat</string>
     <string name="st_boot_screen_conflict">Jiný launcher (%1$s) má také úvodní obrazovku. Úvodní animace MG4Dash je vypnutá, aby auto mohlo dokončit start.</string>
     <string name="st_home_changed">Domovská obrazovka změněna</string>
@@ -436,7 +436,6 @@
     <string name="st_style_simple">Jednoduché</string>
     <string name="st_style_big">Velké zobrazení</string>
     <string name="st_style_standard">Standardní</string>
-    <string name="sc_big">Velké zobrazení</string>
     <string name="big_more">Více</string>
     <string name="st_style_desc">Jednoduché: tři sloupce. Na straně řidiče klimatizace, jízda a energie; uprostřed nabíjení, Android Auto, další odbočka nebo předpověď, pod nimi čas, připojení a počasí; na druhé straně média a pod nimi tři zkratky (vyberete je podržením). Změna se projeví po návratu na domovskou obrazovku.</string>
     <string name="en_heating">OHŘEV BATERIE</string>
@@ -554,11 +553,8 @@
     <string name="sr_plug">konektor není správně připojen</string>
     <string name="sr_voltage">nesoulad napětí</string>
     <string name="sr_other">jiná příčina</string>
-    <string name="st_rd_state">MG4Radio: %1$s</string>
     <string name="st_rd_none">nenainstalováno</string>
     <string name="st_rd_unknown">nainstalováno (verze neznámá)</string>
-    <string name="st_rd_desc">Nainstaluje nejnovější verzi MG4Radio z GitHubu (pouze na tomto firmwaru). Nové rádio se projeví po restartu jednotky (podržte Domů asi 20 s).</string>
-    <string name="st_rd_check">Aktualizovat MG4Radio</string>
     <string name="st_rd_available">K dispozici MG4Radio %1$s</string>
     <string name="st_rd_installing">Instalace MG4Radio…</string>
     <string name="st_rd_done">MG4Radio je nainstalováno. Pro použití restartujte jednotku (podržte Domů asi 20 s).</string>
@@ -566,7 +562,7 @@
     <string name="st_upd_new">K dispozici aktualizace - %1$s → %2$s</string>
     <string name="st_upd_none_new">nenainstalováno · k dispozici %1$s</string>
     <string name="st_upd_install_ver">Nainstalovat %1$s</string>
-    <string name="st_upd_note">Aktualizace MG4Dash na konci restartuje obrazovku. MG4Radio je pouze pro %1$s; projeví se po restartu centrální obrazovky (dlouhý stisk Domů asi 20 s).</string>
+    <string name="st_upd_note">Aktualizace MG4Dash na konci restartuje obrazovku. MG4Radio je otestováno na %1$s, kde nahrazuje rádio vozu; na jiném firmwaru se nabízí po varování. Projeví se po restartu centrální obrazovky (dlouhý stisk Domů asi 20 s).</string>
     <string name="st_update_auto">Kontrolovat automaticky: %1$s</string>
     <string name="st_update_auto_desc">Jednou týdně, s beta verzemi denně</string>
     <string name="st_rd_newer_radio">rádio v tomto voze je novější než MG4Radio, které ho nemůže nahradit</string>
@@ -928,7 +924,6 @@
     <string name="st_pause_ready_desc">Pozastaví přehrávání, když auto opustí režim READY.</string>
     <string name="dock_conn_disabled">%1$s zakázáno: telefon se už nepřipojí. Dalším dlouhým stiskem obnovíte.</string>
     <string name="dock_conn_enabled">%1$s obnoveno</string>
-    <string name="dock_conn_off">%1$s je zakázáno: obnovíte ho dlaždicí Přerušit Android Auto v nabídce zkratek.</string>
     <string name="tu_welcome_t">Vítejte v MG4Dash</string>
     <string name="tu_welcome_1">Hlavní gesta v několika krocích.</string>
     <string name="tu_home_t">MG4Dash jako domovská obrazovka</string>
@@ -1090,7 +1085,6 @@
     <string name="sc_one_pedal">Jeden pedál</string>
     <string name="sc_clim">Klimatizace</string>
     <string name="sc_screen">Vypnout displej</string>
-    <string name="sc_aa">Odpojit Android Auto</string>
     <string name="sc_v2l">Zásuvka V2L</string>
     <string name="sc_doors">Dveře</string>
     <string name="sc_charge_lock">Zámek nabíjení</string>
@@ -1106,7 +1100,6 @@
     <string name="sc_locked">Zamčeno</string>
     <string name="sc_unlocked">Odemčeno</string>
     <string name="sc_connected">Připojeno</string>
-    <string name="sc_cut">Odpojeno</string>
     <string name="tu_shortcuts_t">Nabídka zkratek</string>
     <string name="tu_shortcuts_1">Jedním prstem dolů od úplného horního okraje obrazovky, na každé obrazovce i přes ostatní aplikace.</string>
     <string name="tu_shortcuts_2">Podržením nabídky vyberete a přesunete zkratky.</string>
@@ -1234,6 +1227,8 @@
     <string name="rp_strong_over">Silné nad</string>
     <string name="rp_visual">Barevná rychlost</string>
     <string name="rp_visual_sub">Na kartě se rychlost mírně nad limitem zbarví oranžově, výrazně nad ním červeně</string>
+    <string name="rp_on_map">Rychlost a zóna na mapě</string>
+    <string name="rp_on_map_sub">Přes mapu karty Android Auto na domovské obrazovce: rychlost, limit a malý radar v radarové zóně</string>
     <string name="rp_banner">Pruh přes aplikace</string>
     <string name="rp_banner_sub">Zobrazí se jen při překročení rychlosti v zóně radaru (silné varování)</string>
     <string name="rp_sounds">Zvuk každého upozornění</string>
@@ -1331,8 +1326,9 @@
     <string name="dm_note_at_set">Vůz zůstane zapnutý (klimatizace vypnutá, asi 0,2 kW) a zamčený až do prvního cyklu, pak spustí klimatizaci na %1$s, ventilátor %2$d. Vypne se po posledním cyklu nebo pod 20 %% baterie a vše se zastaví při odemčení dveří.</string>
     <string name="st_rd_not_validated">Na tomto firmwaru neověřeno</string>
     <string name="st_rd_not_validated_how">Na tomto firmwaru neověřeno. Pro ověření: zveřejněte svou zprávu o kompatibilitě na GitHubu</string>
+    <string name="st_rd_version_unconfirmed">Tato verze není na tomto firmwaru potvrzena, novější ano</string>
     <string name="st_rd_install_anyway">Přesto nainstalovat</string>
-    <string name="st_rd_anyway_msg">Radio Dash není na tomto firmwaru oficiálně otestována.</string>
+    <string name="st_rd_anyway_msg">Tato verze MG4Radio zatím nebyla na tomto firmwaru potvrzena. Pokud nerozpozná rádio vozu, běží vedle něj.</string>
     <string name="un_data_kept">Jeho data (oblíbené, nastavení) zůstanou zachována.</string>
     <string name="un_data_lost">Jeho data (oblíbené, nastavení) budou smazána.</string>
     <string name="pf_main">Hlavní</string>
@@ -2001,6 +1997,7 @@
     <string name="sh_energy_sub">Baterie, dojezd, tato jízda</string>
     <string name="sh_start">Stránka při startu</string>
     <string name="sh_start_desc">Zobrazí se při startu vozu</string>
+    <string name="sh_heating_desc">Zobrazit na kartě klimatizace</string>
     <string name="sh_more">Více</string>
     <string name="sh_trip">Tato jízda</string>
     <string name="sh_limit">Limit nabití %1$d %%</string>
@@ -2117,6 +2114,8 @@
     <string name="call_answer">Přijmout</string>
     <string name="call_decline">Odmítnout</string>
     <string name="call_incoming">Příchozí hovor</string>
+    <string name="call_answer_failed">Nelze přijmout: použijte telefon nebo volant</string>
+    <string name="call_end_failed">Nelze zavěsit: použijte telefon nebo volant</string>
     <string name="simple_mode_normal">Normal</string>
     <string name="simple_mode_custom">Vlastní</string>
     <string name="simple_window_memo">Paměť</string>

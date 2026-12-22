@@ -130,6 +130,8 @@ class LauncherApp : Application() {
         installCrashGuard()
         // The car's own radio switched on again if an older MG4Dash had it off (its trial is gone), in maintenance mode too
         Thread({ app.mg4dash.system.RadioBridge.stockRadioBack(this, "start") }, "stock-radio").start()
+        // Any phone connection app disabled by the removed Cut Android Auto tile is restored once, in maintenance mode too
+        Thread({ app.mg4dash.system.ConnectionToggle.restore(this) }, "connection-restore").start()
         registerReceiver(object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: android.content.Intent) {
                 if (!BuildConfig.MOCK && i.data?.schemeSpecificPart != c.packageName)
@@ -143,13 +145,7 @@ class LauncherApp : Application() {
         if (!BuildConfig.MOCK && app.mg4dash.system.Maintenance.on(this)) { startMaintenance(); return }
         // Android's own records (crashes, freezes, restarts) copied into the log, out of maintenance mode only
         Log.collectDropBox(this)
-        // A profile switch cut by the car switching off: finished before anything reads the settings
-        app.mg4dash.system.Profiles.resume(this)
-        app.mg4dash.system.StartTimes.mark("profiles resumed")
-        // The battery shared with MG4Link: the older hand choice taken over once, then the key followed (10/12)
-        if (!BuildConfig.MOCK) try { app.mg4dash.system.BatteryStore.start(this) } catch (e: Throwable) { Log.e("App", "battery store", e) }
-        // True SOC (17/12): the bands learnt read back, the table and the key shared with MG4Link brought up to date
-        try { app.mg4dash.system.TrueSocStore.start(this) } catch (e: Throwable) { Log.e("App", "true soc", e) }
+        firstSettings(this)
         // Storage kept from filling up (26/11): once a day, a while after the start
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ app.mg4dash.system.StorageCleaner.runIfDue(this, "start") }, 120_000)
         app.mg4dash.system.StorageCleaner.watchCarLogs(this)
@@ -183,6 +179,8 @@ class LauncherApp : Application() {
         // Fork ASSE03 (repris du portage SWI68) : journal des recharges et des trajets, résumé de fin de trajet
         app.mg4dash.journal.ChargeLog.start(this)
         app.mg4dash.journal.TripLog.start(this)
+        // The car's phone screen never opens by itself during a call (21/12)
+        if (!BuildConfig.MOCK) app.mg4dash.system.CallScreenGuard.start(this)
         app.mg4dash.system.StartTimes.mark("shortcuts, brightness, SAIC log")
         Log.i("App", "start ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         // Data out of the settings file (#111): moved once, then the files' sizes now and their writes every hour
@@ -211,10 +209,6 @@ class LauncherApp : Application() {
             java.io.File(filesDir, "consumption_map.json").takeIf { it.exists() }?.let { it.delete(); Log.i("App", "old consumption map deleted") }
             java.io.File(applicationInfo.dataDir, "shared_prefs/accel_cal.xml").takeIf { it.exists() }?.delete()
         }.start()
-        // First install: Full layout, full screen and the wide vertical bar on the left by default (wide since 29/11).
-        // Existing installs keep their settings (the preferences file is not empty).
-        if (!BuildConfig.MOCK && firstInstallDefaults(app.mg4dash.system.Prefs(this).raw))
-            Log.i("App", "first install: Full layout, full screen, wide vertical bar")
         app.mg4dash.car.VehicleState.tempOffset = app.mg4dash.system.Prefs(this).tempOffset
         app.mg4dash.system.HomeSwitcher.init(this)
         // Default home lost during an update (Android's chooser at the next Home): MG4Dash set as home again
@@ -377,6 +371,24 @@ class LauncherApp : Application() {
         @Volatile private var guardApp: LauncherApp? = null
         @Volatile private var guardInstalled = false
         @Volatile private var switchListener: ((app.mg4dash.system.Profiles.Profile) -> Unit)? = null
+
+        /**
+         * The start's first steps on the settings, in this order: a new install is told by its empty settings file, so its
+         * defaults come before anything that writes in it (the battery's "taken over" mark hid every new install).
+         */
+        internal fun firstSettings(c: android.content.Context, car: Boolean = !BuildConfig.MOCK) {
+            // First install: Full layout, full screen and the wide vertical bar on the left by default (wide since 29/11).
+            // Existing installs keep their settings (the preferences file is not empty).
+            if (car && firstInstallDefaults(app.mg4dash.system.Prefs(c).raw))
+                Log.i("App", "first install: Full layout, full screen, wide vertical bar")
+            // A profile switch cut by the car switching off: finished before anything reads the settings
+            app.mg4dash.system.Profiles.resume(c)
+            app.mg4dash.system.StartTimes.mark("profiles resumed")
+            // The battery shared with MG4Link: the older hand choice taken over once, then the key followed (10/12)
+            if (car) try { app.mg4dash.system.BatteryStore.start(c) } catch (e: Throwable) { Log.e("App", "battery store", e) }
+            // True SOC (17/12): the bands learnt read back, the table and the key shared with MG4Link brought up to date
+            try { app.mg4dash.system.TrueSocStore.start(c) } catch (e: Throwable) { Log.e("App", "true soc", e) }
+        }
 
         /**
          * The first install's defaults, written once ([defaults_v1] marks it done) and only on an empty preferences file:

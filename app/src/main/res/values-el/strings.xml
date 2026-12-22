@@ -338,7 +338,7 @@
     <string name="temp_cal_title">Βαθμονόμηση θερμοκρασίας</string>
     <string name="temp_cal_preview">Ένδειξη: %1$s</string>
     <string name="temp_cal_reset">Επαναφορά</string>
-    <string name="st_valet_msg">Η αρχική οθόνη SAIC θα ενεργοποιηθεί ξανά και θα γίνει πάλι η αρχική οθόνη. Το MG4Dash παραμένει εγκατεστημένο αλλά ανενεργό στο μεταξύ· για να επιστρέψετε σε αυτό, σύρετε τρία δάχτυλα προς τα κάτω από το επάνω μέρος της οθόνης. Όπου το αυτοκίνητο διαθέτει δικό του ραδιόφωνο δίπλα στο Radio Dash, το Radio Dash απενεργοποιείται στο μεταξύ. Συνέχεια;</string>
+    <string name="st_valet_msg">Η αρχική οθόνη SAIC θα ενεργοποιηθεί ξανά και θα γίνει πάλι η αρχική οθόνη. Το MG4Dash παραμένει εγκατεστημένο αλλά ανενεργό στο μεταξύ· για να επιστρέψετε σε αυτό, σύρετε τρία δάχτυλα προς τα κάτω από το επάνω μέρος της οθόνης. Όπου το αυτοκίνητο διαθέτει δικό του ραδιόφωνο δίπλα στο MG4Radio, το MG4Radio απενεργοποιείται στο μεταξύ. Συνέχεια;</string>
     <string name="activate">Ενεργοποίηση</string>
     <string name="st_boot_screen_conflict">Μια άλλη εφαρμογή εκκίνησης (%1$s) έχει επίσης οθόνη έναρξης. Η κίνηση έναρξης του MG4Dash είναι απενεργοποιημένη, ώστε το αυτοκίνητο να ολοκληρώσει την εκκίνησή του.</string>
     <string name="st_home_changed">Η αρχική οθόνη άλλαξε</string>
@@ -436,7 +436,6 @@
     <string name="st_style_simple">Απλή</string>
     <string name="st_style_big">Μεγάλη προβολή</string>
     <string name="st_style_standard">Τυπική</string>
-    <string name="sc_big">Μεγάλη προβολή</string>
     <string name="big_more">Περισσότερα</string>
     <string name="st_style_desc">Απλή: τρεις στήλες. Στην πλευρά του οδηγού, ο κλιματισμός, η οδήγηση και η ενέργεια· στη μέση, η φόρτιση, το Android Auto, η επόμενη στροφή ή η πρόγνωση, με την ώρα, τις συνδέσεις και τον καιρό από κάτω· στην άλλη πλευρά, τα πολυμέσα με τρεις συντομεύσεις από κάτω (κρατήστε πατημένη μία για να την επιλέξετε). Η αλλαγή εφαρμόζεται όταν επιστρέψετε στην αρχική οθόνη.</string>
     <string name="en_heating">ΘΕΡΜΑΝΣΗ ΜΠΑΤΑΡΙΑΣ</string>
@@ -554,11 +553,8 @@
     <string name="sr_plug">το βύσμα δεν είναι σωστά συνδεδεμένο</string>
     <string name="sr_voltage">ασυμφωνία τάσης</string>
     <string name="sr_other">άλλη αιτία</string>
-    <string name="st_rd_state">MG4Radio: %1$s</string>
     <string name="st_rd_none">δεν είναι εγκατεστημένο</string>
     <string name="st_rd_unknown">εγκατεστημένο (άγνωστη έκδοση)</string>
-    <string name="st_rd_desc">Εγκαθιστά την τελευταία έκδοση του MG4Radio από το GitHub (μόνο σε αυτό το υλικολογισμικό). Το νέο ραδιόφωνο ισχύει μετά την επανεκκίνηση της κεντρικής μονάδας (κρατήστε πατημένο το Αρχική για περίπου 20 s).</string>
-    <string name="st_rd_check">Ενημέρωση MG4Radio</string>
     <string name="st_rd_available">Διαθέσιμο MG4Radio %1$s</string>
     <string name="st_rd_installing">Εγκατάσταση MG4Radio…</string>
     <string name="st_rd_done">Το MG4Radio εγκαταστάθηκε. Επανεκκινήστε την κεντρική μονάδα (κρατήστε πατημένο το Αρχική για περίπου 20 s) για να το χρησιμοποιήσετε.</string>
@@ -566,7 +562,7 @@
     <string name="st_upd_new">Διαθέσιμη ενημέρωση - %1$s → %2$s</string>
     <string name="st_upd_none_new">δεν είναι εγκατεστημένο · διαθέσιμο %1$s</string>
     <string name="st_upd_install_ver">Εγκατάσταση %1$s</string>
-    <string name="st_upd_note">Το MG4Dash επανεκκινεί την οθόνη στο τέλος της ενημέρωσής του. Το MG4Radio προορίζεται μόνο για %1$s· ισχύει μετά την επανεκκίνηση της κεντρικής μονάδας (κρατήστε πατημένο το Αρχική για περίπου 20 s).</string>
+    <string name="st_upd_note">Το MG4Dash επανεκκινεί την οθόνη στο τέλος της ενημέρωσής του. Το MG4Radio έχει δοκιμαστεί σε %1$s, όπου παίρνει τη θέση του ραδιοφώνου του αυτοκινήτου· σε άλλο υλικολογισμικό προσφέρεται μετά από προειδοποίηση. Ισχύει μετά την επανεκκίνηση της κεντρικής μονάδας (κρατήστε πατημένο το Αρχική για περίπου 20 s).</string>
     <string name="st_update_auto">Αυτόματος έλεγχος: %1$s</string>
     <string name="st_update_auto_desc">Μία φορά την εβδομάδα, κάθε μέρα με τις εκδόσεις beta</string>
     <string name="st_rd_newer_radio">το ραδιόφωνο αυτού του αυτοκινήτου είναι νεότερο από το MG4Radio, το οποίο δεν μπορεί να το αντικαταστήσει</string>
@@ -928,7 +924,6 @@
     <string name="st_pause_ready_desc">Θέτει την αναπαραγωγή σε παύση όταν το αυτοκίνητο βγαίνει από READY.</string>
     <string name="dock_conn_disabled">Το %1$s απενεργοποιήθηκε: το τηλέφωνο δεν θα συνδέεται πλέον. Παρατεταμένο πάτημα ξανά για επαναφορά.</string>
     <string name="dock_conn_enabled">Το %1$s επανήλθε</string>
-    <string name="dock_conn_off">Το %1$s είναι απενεργοποιημένο: το πλακίδιο Διακοπή Android Auto του μενού συντομεύσεων το επαναφέρει.</string>
     <string name="tu_welcome_t">Καλώς ήρθατε στο MG4Dash</string>
     <string name="tu_welcome_1">Οι βασικές κινήσεις, σε λίγα βήματα.</string>
     <string name="tu_home_t">Το MG4Dash ως αρχική οθόνη</string>
@@ -1090,7 +1085,6 @@
     <string name="sc_one_pedal">Ένα πεντάλ</string>
     <string name="sc_clim">Κλιματισμός</string>
     <string name="sc_screen">Σβήσιμο οθόνης</string>
-    <string name="sc_aa">Διακοπή Android Auto</string>
     <string name="sc_v2l">Πρίζα V2L</string>
     <string name="sc_doors">Πόρτες</string>
     <string name="sc_charge_lock">Κλείδωμα φόρτισης</string>
@@ -1106,7 +1100,6 @@
     <string name="sc_locked">Κλειδωμένες</string>
     <string name="sc_unlocked">Ξεκλείδωτες</string>
     <string name="sc_connected">Συνδεδεμένο</string>
-    <string name="sc_cut">Διακοπή</string>
     <string name="tu_shortcuts_t">Μενού συντομεύσεων</string>
     <string name="tu_shortcuts_1">Ένα δάχτυλο προς τα κάτω από το πολύ επάνω μέρος της οθόνης, σε κάθε οθόνη και πάνω από τις άλλες εφαρμογές.</string>
     <string name="tu_shortcuts_2">Παρατεταμένο πάτημα στο μενού για επιλογή και μετακίνηση των συντομεύσεων.</string>
@@ -1234,6 +1227,8 @@
     <string name="rp_strong_over">Ισχυρή υπέρβαση</string>
     <string name="rp_visual">Χρωματιστή ταχύτητα</string>
     <string name="rp_visual_sub">Στην κάρτα, η ταχύτητα γίνεται πορτοκαλί λίγο πάνω από το όριο και κόκκινη με σημαντική υπέρβαση</string>
+    <string name="rp_on_map">Ταχύτητα και ζώνη στον χάρτη</string>
+    <string name="rp_on_map_sub">Πάνω στον χάρτη της κάρτας Android Auto στην αρχική: η ταχύτητα, το όριο και μια μικρή κάμερα μέσα σε ζώνη κάμερας</string>
     <string name="rp_banner">Banner πάνω από τις εφαρμογές</string>
     <string name="rp_banner_sub">Εμφανίζεται μόνο όταν υπερβαίνετε το όριο ταχύτητας σε ζώνη κάμερας ταχύτητας (ισχυρή ειδοποίηση)</string>
     <string name="rp_sounds">Ήχος κάθε ειδοποίησης</string>
@@ -1331,8 +1326,9 @@
     <string name="dm_note_at_set">Το αυτοκίνητο μένει σε λειτουργία (κλιματισμός ανενεργός, περίπου 0,2 kW) και κλειδωμένο έως τον πρώτο κύκλο, έπειτα λειτουργεί τον κλιματισμό στους %1$s, ανεμιστήρας %2$d. Σβήνει μετά τον τελευταίο κύκλο ή κάτω από 20 %% μπαταρίας και σταματά όταν ξεκλειδωθούν οι πόρτες.</string>
     <string name="st_rd_not_validated">Δεν έχει επικυρωθεί σε αυτό το υλικολογισμικό</string>
     <string name="st_rd_not_validated_how">Δεν έχει επικυρωθεί σε αυτό το υλικολογισμικό. Για να επικυρωθεί: δημοσιεύστε την αναφορά συμβατότητάς σας στο GitHub</string>
+    <string name="st_rd_version_unconfirmed">Αυτή η έκδοση δεν έχει επιβεβαιωθεί σε αυτό το υλικολογισμικό· μια νεότερη έχει</string>
     <string name="st_rd_install_anyway">Εγκατάσταση παρ\' όλα αυτά</string>
-    <string name="st_rd_anyway_msg">Το Radio Dash δεν έχει δοκιμαστεί επίσημα σε αυτό το υλικολογισμικό.</string>
+    <string name="st_rd_anyway_msg">Αυτή η έκδοση του MG4Radio δεν έχει επιβεβαιωθεί ακόμη σε αυτό το υλικολογισμικό. Αν δεν αναγνωρίσει το ραδιόφωνο του αυτοκινήτου, λειτουργεί δίπλα του.</string>
     <string name="un_data_kept">Τα δεδομένα του (αγαπημένα, ρυθμίσεις) διατηρούνται.</string>
     <string name="un_data_lost">Τα δεδομένα του (αγαπημένα, ρυθμίσεις) διαγράφονται.</string>
     <string name="pf_main">Κύριο</string>
@@ -2001,6 +1997,7 @@
     <string name="sh_energy_sub">Μπαταρία, αυτονομία, αυτή η διαδρομή</string>
     <string name="sh_start">Σελίδα στην εκκίνηση</string>
     <string name="sh_start_desc">Εμφανίζεται όταν ξεκινά το αυτοκίνητο</string>
+    <string name="sh_heating_desc">Εμφάνιση στην κάρτα κλιματισμού</string>
     <string name="sh_more">Άλλα</string>
     <string name="sh_trip">Αυτή η διαδρομή</string>
     <string name="sh_limit">Όριο φόρτισης %1$d %%</string>
@@ -2117,6 +2114,8 @@
     <string name="call_answer">Απάντηση</string>
     <string name="call_decline">Απόρριψη</string>
     <string name="call_incoming">Εισερχόμενη κλήση</string>
+    <string name="call_answer_failed">Δεν ήταν δυνατή η απάντηση: χρησιμοποιήστε το τηλέφωνο ή το τιμόνι</string>
+    <string name="call_end_failed">Δεν ήταν δυνατός ο τερματισμός: χρησιμοποιήστε το τηλέφωνο ή το τιμόνι</string>
     <string name="simple_mode_normal">Κανον.</string>
     <string name="simple_mode_custom">Ατομ.</string>
     <string name="simple_window_memo">Μνήμη</string>

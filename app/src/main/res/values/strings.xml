@@ -338,7 +338,7 @@
     <string name="temp_cal_title">Temperature calibration</string>
     <string name="temp_cal_preview">Displayed: %1$s</string>
     <string name="temp_cal_reset">Reset</string>
-    <string name="st_valet_msg">The original SAIC home screen will be switched back on and become the home screen again. MG4Dash stays installed but does nothing meanwhile; to come back to it, slide three fingers down from the top of the screen. Where the car has its own radio beside Radio Dash, Radio Dash is switched off meanwhile. Continue?</string>
+    <string name="st_valet_msg">The original SAIC home screen will be switched back on and become the home screen again. MG4Dash stays installed but does nothing meanwhile; to come back to it, slide three fingers down from the top of the screen. Where the car has its own radio beside MG4Radio, MG4Radio is switched off meanwhile. Continue?</string>
     <string name="activate">Activate</string>
     <string name="st_boot_screen_conflict">Another launcher (%1$s) also has a start-up screen. MG4Dash\'s start-up animation is off so the car can finish starting.</string>
     <string name="st_home_changed">Home screen changed</string>
@@ -436,7 +436,6 @@
     <string name="st_style_simple">Simple</string>
     <string name="st_style_big">Large display</string>
     <string name="st_style_standard">Standard</string>
-    <string name="sc_big">Large display</string>
     <string name="big_more">More</string>
     <string name="st_style_desc">Simple: three columns. On the driver\'s side, the climate, the driving and the energy; in the middle, the charge, Android Auto, the next turn or the forecast, with the time, the connections and the weather below; on the other side, the media with three shortcuts below (hold one to choose it). The change applies when you go back to the home screen.</string>
     <string name="en_heating">BATTERY HEATING</string>
@@ -554,11 +553,8 @@
     <string name="sr_plug">plug not properly connected</string>
     <string name="sr_voltage">voltage mismatch</string>
     <string name="sr_other">other cause</string>
-    <string name="st_rd_state">MG4Radio: %1$s</string>
     <string name="st_rd_none">not installed</string>
     <string name="st_rd_unknown">installed (version unknown)</string>
-    <string name="st_rd_desc">Installs the latest MG4Radio release from GitHub (only on this firmware). The new radio applies after restarting the head unit (hold Home about 20 s).</string>
-    <string name="st_rd_check">Update MG4Radio</string>
     <string name="st_rd_available">MG4Radio %1$s available</string>
     <string name="st_rd_installing">Installing MG4Radio…</string>
     <string name="st_rd_done">MG4Radio is installed. Restart the head unit (hold Home about 20 s) to use it.</string>
@@ -566,7 +562,7 @@
     <string name="st_upd_new">Update available - %1$s → %2$s</string>
     <string name="st_upd_none_new">not installed · %1$s available</string>
     <string name="st_upd_install_ver">Install %1$s</string>
-    <string name="st_upd_note">MG4Dash restarts the screen at the end of its update. MG4Radio is for %1$s only; it applies after restarting the head unit (hold Home about 20 s).</string>
+    <string name="st_upd_note">MG4Dash restarts the screen at the end of its update. MG4Radio is tested on %1$s, where it takes the place of the car\'s radio; on other firmwares it is offered after a warning. It applies after restarting the head unit (hold Home about 20 s).</string>
     <string name="st_update_auto">Check automatically: %1$s</string>
     <string name="st_update_auto_desc">Once a week, every day with beta versions</string>
     <string name="st_rd_newer_radio">this car\'s radio is newer than MG4Radio, which can\'t replace it</string>
@@ -928,7 +924,6 @@
     <string name="st_pause_ready_desc">Pauses playback when the car leaves READY.</string>
     <string name="dock_conn_disabled">%1$s disabled: the phone will no longer connect. Long press again to restore it.</string>
     <string name="dock_conn_enabled">%1$s restored</string>
-    <string name="dock_conn_off">%1$s is disabled: the Cut Android Auto tile of the shortcuts menu restores it.</string>
     <string name="tu_welcome_t">Welcome to MG4Dash</string>
     <string name="tu_welcome_1">The main gestures, in a few steps.</string>
     <string name="tu_home_t">MG4Dash as the home screen</string>
@@ -1090,7 +1085,6 @@
     <string name="sc_one_pedal">One pedal</string>
     <string name="sc_clim">Climate</string>
     <string name="sc_screen">Screen off</string>
-    <string name="sc_aa">Cut Android Auto</string>
     <string name="sc_v2l">V2L socket</string>
     <string name="sc_doors">Doors</string>
     <string name="sc_charge_lock">Charge lock</string>
@@ -1106,7 +1100,6 @@
     <string name="sc_locked">Locked</string>
     <string name="sc_unlocked">Unlocked</string>
     <string name="sc_connected">Connected</string>
-    <string name="sc_cut">Cut</string>
     <string name="tu_shortcuts_t">Shortcuts menu</string>
     <string name="tu_shortcuts_1">One finger down from the very top of the screen, on every screen and over the other apps.</string>
     <string name="tu_shortcuts_2">Long press the menu to choose and move its shortcuts.</string>
@@ -1234,6 +1227,8 @@
     <string name="rp_strong_over">Strong over</string>
     <string name="rp_visual">Coloured speed</string>
     <string name="rp_visual_sub">On the card, the speed turns orange slightly over the limit, red well over it</string>
+    <string name="rp_on_map">Speed and zone on the map</string>
+    <string name="rp_on_map_sub">Over the Android Auto card\'s map on home: the speed, the limit and a small camera while in a speed camera zone</string>
     <string name="rp_banner">Banner over the apps</string>
     <string name="rp_banner_sub">Shown only when you are over the speed limit in a speed camera zone (strong alert)</string>
     <string name="rp_sounds">Sound of each alert</string>
@@ -1331,8 +1326,9 @@
     <string name="dm_note_at_set">The car stays on (climate off, about 0.2 kW) and locked until the first run, then runs the climate at %1$s, fan %2$d. It switches off after the last run, below 20 %% battery, and stops when the doors are unlocked.</string>
     <string name="st_rd_not_validated">Not validated on this firmware</string>
     <string name="st_rd_not_validated_how">Not validated on this firmware. To get it validated: post your compatibility report on GitHub</string>
+    <string name="st_rd_version_unconfirmed">This version is not confirmed on this firmware; a newer one is</string>
     <string name="st_rd_install_anyway">Install anyway</string>
-    <string name="st_rd_anyway_msg">Radio Dash is not officially tested on this firmware.</string>
+    <string name="st_rd_anyway_msg">This version of MG4Radio has not been confirmed on this firmware yet. If it does not recognise the car\'s radio, it runs beside it.</string>
     <string name="un_data_kept">Its data (favourites, settings) is kept.</string>
     <string name="un_data_lost">Its data (favourites, settings) is erased.</string>
     <string name="pf_main">Main</string>
@@ -2001,6 +1997,7 @@
     <string name="sh_energy_sub">Battery, range, this trip</string>
     <string name="sh_start">Page at start</string>
     <string name="sh_start_desc">Shown when the car starts</string>
+    <string name="sh_heating_desc">Show on the climate card</string>
     <string name="sh_more">More</string>
     <string name="sh_trip">This trip</string>
     <string name="sh_limit">Charge limit %1$d %%</string>
@@ -2117,6 +2114,8 @@
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
     <string name="call_incoming">Incoming call</string>
+    <string name="call_answer_failed">Could not answer: use the phone or the steering wheel</string>
+    <string name="call_end_failed">Could not hang up: use the phone or the steering wheel</string>
     <string name="simple_mode_normal">Normal</string>
     <string name="simple_mode_custom">Custom</string>
     <string name="simple_window_memo">Memo</string>

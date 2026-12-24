@@ -61,7 +61,7 @@
     <string name="wh_set_in_car">Deze sterknop in de auto-instellingen op Klimaat zetten.</string>
     <string name="wh_set_none_in_car">Deze sterknop in de auto-instellingen op geen functie zetten.</string>
     <string name="wh_climate_long">MG4Dash-joystick en klimaatpop-up</string>
-    <string name="wh_climate_long_desc">Stuur op klimaat: midden opnieuw ingedrukt in AUTO, handmatig; midden vasthouden, klimaat uit; omhoog of omlaag vasthouden, ontwasemen; links, recirculatie; rechts, A/C; lampjes op de pop-up. Uit: originele joystick en pop-up.</string>
+    <string name="wh_climate_long_desc">MG4Dash opent de klimaatpop-up en de joystick regelt temperatuur, ventilatie en AUTO, zonder het volume of de zender te wijzigen. Vasthouden: omhoog of omlaag, ontwasemen; links, recirculatie; rechts, A/C; midden, klimaat uit. Uit: originele joystick en pop-up.</string>
     <string name="wh_title">Sterknoppen op het stuur</string>
     <string name="wh_left">★ Linker ster</string>
     <string name="wh_right">☆ Rechter ster</string>
@@ -76,7 +76,7 @@
     <string name="wh_close_windows">Alle ramen sluiten</string>
     <string name="wh_stop_windows">Alle ramen stoppen</string>
     <string name="wh_configure">Snelkoppelingen instellen</string>
-    <string name="wh_service_desc">Leest de sterknop op het stuur die in MG4Dash is toegewezen.</string>
+    <string name="wh_service_desc">Leest de sterknoppen en de joystick op het stuur voor de snelkoppelingen en de klimaatpop-up van MG4Dash. Het scherm wordt niet gelezen.</string>
     <string name="app_name">MG4Dash</string>
     <string name="title_climate">KLIMAAT</string>
     <string name="title_energy">ENERGIE</string>
@@ -196,6 +196,35 @@
     <string name="cl_eco_link">ECO-modus volgen</string>
     <string name="cl_stock">Origineel klimaatscherm  ›</string>
     <string name="cl_outside">Buiten %1$d°</string>
+    <string name="cl_inside">Binnen %1$s</string>
+    <string name="cl_in">Binnen %1$s</string>
+    <string name="cl_out">Buiten %1$s</string>
+    <string name="cabin_title">Binnentemperatuur</string>
+    <string name="cabin_desc">Wordt bij de klimaatregeling getoond, naast de ingestelde temperatuur. De auto geeft ze niet door aan het scherm: ze komt van de bron die je hier kiest. Ze vervangt nooit de buitentemperatuur of het weer, en er wordt niets gelezen zolang ze niet op het scherm staat.</string>
+    <string name="cabin_src_ble">Bluetooth-thermometer</string>
+    <string name="cabin_now">Huidige meting</string>
+    <string name="cabin_reading">Bezig met lezen…</string>
+    <string name="cabin_no_value">Deze bron geeft nu geen binnentemperatuur</string>
+    <string name="cabin_offline">Geen antwoord van MG: MG4Dash probeert het vanzelf opnieuw</string>
+    <string name="cabin_refused">MG heeft het account geweigerd: controleer de regio, het account en het wachtwoord. MG4Dash probeert het pas na een dag vanzelf opnieuw.</string>
+    <string name="cabin_taken">Het account is open op een ander apparaat, meestal de telefoon: MG4Dash opent het over enkele minuten opnieuw</string>
+    <string name="cabin_silent">Geen signaal van de thermometer: controleer de batterij en of hij in de auto is</string>
+    <string name="cabin_bt_off">Bluetooth staat uit of kan hier geen thermometers ontvangen</string>
+    <string name="cabin_region">Regio van het account</string>
+    <string name="cabin_europe">Europa</string>
+    <string name="cabin_account">MG iSMART-account</string>
+    <string name="cabin_account_desc">E-mailadres, of telefoonnummer met landcode (+31…). Een account kan maar op één plek open zijn: met dat van je telefoon zouden MG4Dash en de app elkaar steeds afmelden. Beter: deel de auto in de telefoon-app met een tweede MG iSMART-account en gebruik dat hier.</string>
+    <string name="cabin_password">Wachtwoord</string>
+    <string name="cabin_password_desc">Alleen versleuteld in deze auto bewaard, nooit in een back-up of op een USB-stick</string>
+    <string name="cabin_not_kept">Dit scherm kan het account niet versleutelen: er is niets bewaard</string>
+    <string name="cabin_phone_code">Typ een e-mailadres, of een telefoonnummer dat met de landcode begint (+31…)</string>
+    <string name="cabin_ismart_desc">Geen officiële toegang: MG kan die elk moment sluiten. MG4Dash leest alleen de toestand van de auto en bedient niets.</string>
+    <string name="cabin_forget">Account uit deze auto wissen</string>
+    <string name="cabin_forget_ask">Het account en het wachtwoord worden uit deze auto gewist. Je MG iSMART-account zelf verandert niet.</string>
+    <string name="cabin_sensor">Home Assistant-sensor</string>
+    <string name="cabin_no_sensor">Home Assistant heeft geen temperatuursensor</string>
+    <string name="cabin_ble_desc">Blijft in de auto en wordt ontvangen zonder koppelen en zonder internet. Herkende modellen: Shelly BLU H&amp;T en andere in BTHome-formaat, Xiaomi met ATC- of pvvx-firmware, Govee H5072 en H5075, SwitchBot Meter, RuuviTag.</string>
+    <string name="cabin_ble_listening">Thermometers in de buurt, zodra ze worden ontvangen: wacht tot een minuut op de jouwe</string>
     <string name="cl_calibrating">Grenzen kalibreren…</string>
     <string name="en_stock">Originele energie-app  ›</string>
     <string name="en_charging">LADEN</string>
@@ -219,7 +248,7 @@
     <string name="cc_curve_title">VERBRUIK (%1$s)</string>
     <string name="en_power">Vermogen %1$s kW</string>
     <string name="en_ends_in">klaar over %1$d u %2$02d</string>
-    <string name="en_no_limit" formatted="false">Geen limiet: laadt tot 100 %.</string>
+    <string name="en_no_limit">Geen limiet</string>
     <string name="en_car_only">Limiet alleen naar de auto gestuurd</string>
     <string name="en_drive">Rijden</string>
     <string name="en_climate">Klimaatregeling</string>
@@ -451,8 +480,8 @@
     <string name="st_update_checking">Controleren…</string>
     <string name="st_update_error">GitHub onbereikbaar of downloaden mislukt.</string>
     <string name="st_update_no_internet">Geen internettoegang: de radio bereikt geen enkele server (wifi of mobiele data).</string>
-    <string name="st_update_rate_limited">GitHub beperkt updatecontroles via deze verbinding. Probeer het na %1$s opnieuw.</string>
-    <string name="st_update_rate_limited_later">GitHub beperkt updatecontroles via deze verbinding. Probeer het later of via een andere verbinding.</string>
+    <string name="st_update_rate_limited">GitHub beperkt updatecontroles via deze verbinding. Wacht enkele minuten en probeer het na %1$s opnieuw.</string>
+    <string name="st_update_rate_limited_later">GitHub beperkt updatecontroles via deze verbinding. Wacht enkele minuten en probeer het opnieuw, of gebruik een andere verbinding.</string>
     <string name="st_update_clock">Beveiligde verbinding met GitHub geweigerd: controleer de datum en tijd van de auto.</string>
     <string name="st_update_busy">Er loopt al een update…</string>
     <string name="upd_data_warning">Deze update downloadt %1$s MB aan gegevens: bij voorkeur via wifi vanaf een hotspot, of via USB indien mogelijk.</string>
@@ -1090,6 +1119,7 @@
     <string name="sc_charge_lock">Laadstekkerslot</string>
     <string name="sc_wheel_heat">Stuurverwarming</string>
     <string name="sc_battery_heat">Batterij voorverwarmen</string>
+    <string name="sc_charge_limit">Laadlimiet</string>
     <string name="sc_on">Aan</string>
     <string name="sc_off">Uit</string>
     <string name="sc_active">Aan</string>
@@ -1632,7 +1662,6 @@
     <string name="sr_wh_lux18_sub">Luxury-afdekking</string>
     <string name="sr_wh_xp18">18″ XPower</string>
     <string name="sr_wh_xp18_sub">Oranje remklauwen</string>
-    <string name="sr_limit_at">limiet %1$d %%</string>
     <string name="sr_car_stops_at">De auto stopt bij %1$d %%</string>
     <string name="cl_side_hint">Lang drukken: links- of rechtsgestuurd</string>
     <string name="cl_side_title">Bestuurdersplaats</string>
@@ -1726,6 +1755,8 @@
     <string name="wc_wake_label">Pagina actief na aanraking</string>
     <string name="wc_conn">Verbindingsbalk</string>
     <string name="wc_double_tap_short">Dubbeltik</string>
+    <string name="wc_direct_touch">Directe aanraking</string>
+    <string name="wc_direct_touch_alone">Laat alleen deze kaart op deze plek voor directe aanraking</string>
     <string name="st_lang_formats">Taal en notaties</string>
     <string name="st_lang_formats_desc">Taal, eenheden, bandenspanning en klok</string>
     <string name="st_language">Taal</string>
@@ -2125,4 +2156,11 @@
     <string name="tu_quick_t">De drie snelkoppelingen</string>
     <string name="tu_quick_1">Onder de media. Lang drukken om te kiezen: een contact, een app, een Home Assistant-actie of een tegel van het snelmenu.</string>
     <string name="tu_climate_3">Klimaatpagina: bij een verwarmd stuur zet de knop in het midden de verwarming aan of uit.</string>
+    <string name="st_upd_all_count">Alles bijwerken (%1$d)</string>
+    <string name="st_upd_all_title">%1$d apps bijwerken</string>
+    <string name="st_upd_all_dash_note">(herstart het scherm)</string>
+    <string name="st_upd_all_size">Totale download: %1$s MB. Bij voorkeur via wifi vanaf een hotspot.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Alle apps bijgewerkt.</string>
+    <string name="st_upd_all_failed">%1$s mislukt: %2$s (reeks gestopt)</string>
 </resources>

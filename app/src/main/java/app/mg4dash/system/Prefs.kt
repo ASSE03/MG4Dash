@@ -126,6 +126,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("web_urls", org.json.JSONArray(v.filter { it.isNotBlank() }.distinct()).toString()).apply()
     /** A web page or an app in a card stays awake this long after its last touch, then rests (#98). */
     var webWakeSeconds by int("web_wake_s", 10)
+    /** App card takes touches straight away without resting first, when alone in its place (#259). */
+    var mapDirectTouch by bool("map_direct_touch", false)
+    /** Web app card takes touches straight away without resting first, when alone in its place (#259). */
+    var webDirectTouch by bool("web_direct_touch", false)
     /** Double tap on the web app (trial): false = the fixed full screen (as before), true = a window detached over home. */
     var webFloat by bool("web_float", false)
     /** The web app's window detached over home: it stays so after a rebuild or a new start. */
@@ -556,6 +560,15 @@ class Prefs(context: Context) {
         get() = sp.getString("ha_token", "") ?: ""
         set(v) = sp.edit().putString("ha_token", v.trim()).apply()
     val haConfigured: Boolean get() = haUrl.isNotBlank() && haToken.isNotBlank()
+
+    /** Inside temperature: where it is read (CabinTemp.Source), none by default; the Home Assistant sensor, the thermometer. */
+    var cabinTempSource by int("cabin_temp_source", 0)
+    var cabinHaEntity by string("cabin_ha_entity", null)
+    var cabinHaName by string("cabin_ha_name", null)
+    var cabinBleMac by string("cabin_ble_mac", null)
+    var cabinBleName by string("cabin_ble_name", null)
+    /** The MG iSMART account, encrypted (climate/Ismart): of this car only, in no backup. */
+    var cabinIsmart by string("cabin_ismart", null)
 
     /** Energy data recorder (diagnostic, CSV file). */
     /** "Map" layout: page shown in the stack (0 energy, 1 trip, 2 power, 3 phone). */

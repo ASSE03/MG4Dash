@@ -64,14 +64,14 @@ Il fonctionne sur tous les firmwares connus d'autoradio de la MG4 (SWI69, SWI131
 | SWI131, SWI132, SWI173 | Bêta, même accès voiture que SWI69 | SWI173 signalé dans [#33](https://github.com/Skittle6938/MG4Dash/issues/33) et [#35](https://github.com/Skittle6938/MG4Dash/issues/35). |
 | SWI68 | Bêta, testé par des utilisateurs ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Clim, charge, V2L, radio et aides à la conduite via le SDK du launcher d'origine. MG4Radio prend la place de la radio d'origine (confirmé par des utilisateurs sur R46, R59 et R67). |
 | SWI133 | Bêta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Comme SWI68 ; batterie et autonomie lues dans les propriétés de la voiture. MG4Radio comme sur SWI68 (confirmé sur R36). |
-| SWI165 | Bêta, testé par des utilisateurs ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Comme SWI68. Sur R11, MG4Radio prend la place de la radio d'origine : la FM et le volant sont confirmés, le DAB+ a été refait depuis et attend un retour. |
+| SWI165 | Bêta, testé par des utilisateurs ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Comme SWI68. Sur R11, MG4Radio prend la place de la radio d'origine : confirmé par un utilisateur avec MG4Radio 1.6.5 (FM, AM et DAB+, combiné et volant). |
 | SWI181 | Signalé par un utilisateur ([#198](https://github.com/Skittle6938/MG4Dash/issues/198)) | Pas encore reconnu par son nom : chaque fonction sert si la voiture y répond ; la clim répond par l'ancien SDK, comme sur SWI68. |
 | Autres | Non testé | Envoyez le rapport de compatibilité (ci-dessous) pour aider à le prendre en charge. |
 
 <details>
 <summary>Ce qui change d'un firmware à l'autre, et comment aider à prendre en charge le vôtre</summary>
 
-- **Limite de charge** : affichée seulement là où la voiture l'applique elle-même. MG4Dash ne peut pas arrêter une charge à la place de la voiture : il est éteint quand la voiture est verrouillée.
+- **Limite de charge** (40 à 100 %) : sur tous les firmwares, pour les 64 et 77 kWh. La 51 kWh l'ignore, elle y est donc masquée. MG4Dash ne peut pas arrêter une charge à la place de la voiture : il est éteint quand la voiture est verrouillée.
 - **Barres de réseau mobile** : il faut une T-box lisible, elles manquent donc sur les anciens firmwares.
 - **Anciens firmwares** (SWI68, SWI133, SWI165) : le launcher d'origine ouvre son propre écran clim ; MG4Dash peut revenir devant (réglages de la carte clim).
 - **MG4Radio** remplace la radio d'origine. Sur SWI69, elle s'installe par-dessus. Sur SWI68, SWI133 et SWI165 R11, où la radio d'origine est une autre appli, elle prend sa place toute seule à partir de la 1.6.5-beta.20 : la barre du haut, le combiné et le volant montrent et commandent alors MG4Radio, et l'écran demande une fois un redémarrage. Son réglage *Remplacer la radio d'origine* le désactive, et la désinstaller remet la radio d'origine. Là où elle ne connaît pas la radio de la voiture, elle tourne à côté, et MG4Dash l'éteint en mode Entretien. Elle n'est refusée que là où Android ne peut pas l'accepter (une radio plus récente, ou signée avec une autre clé).
@@ -288,7 +288,7 @@ La **barre** peut être verticale côté conducteur (par défaut), forcée à ga
 
 Glissez un doigt vers le bas depuis tout en haut de l'écran. Le panneau suit le doigt, sur tous les écrans de MG4Dash et sur les autres applis, Android Auto compris. Remontez-le ou touchez à côté pour le fermer.
 
-- Chaque tuile envoie une commande et affiche l'état de la voiture : antibrouillard arrière, éteindre la voiture (refusé en roulant), ESP, aides à la conduite, dégivrage arrière, mode de conduite, et à ajouter : régénération, one pedal, clim, préchauffage batterie, volant chauffant, sièges chauffants gauche et droit (avec leur niveau), portes, verrou de charge, V2L, maintien de voie et ACC / TJA (une icône par mode, sur les voitures qui les ont), écran éteint, profil, radars, Wi-Fi, Bluetooth, mode remorque (voitures à radars de stationnement) et le son moteur de MG4Zorst s'il est installé. Les tuiles que la voiture ne gère pas ne sont pas proposées.
+- Chaque tuile envoie une commande et affiche l'état de la voiture : antibrouillard arrière, éteindre la voiture (refusé en roulant), ESP, aides à la conduite, dégivrage arrière, mode de conduite, et à ajouter : régénération, one pedal, clim, préchauffage batterie, limite de charge (64 et 77 kWh), volant chauffant, sièges chauffants gauche et droit (avec leur niveau), portes, verrou de charge, V2L, maintien de voie et ACC / TJA (une icône par mode, sur les voitures qui les ont), écran éteint, profil, radars, Wi-Fi, Bluetooth, mode remorque (voitures à radars de stationnement) et le son moteur de MG4Zorst s'il est installé. Les tuiles que la voiture ne gère pas ne sont pas proposées.
 - **Appui long** sur le menu pour choisir ses tuiles. Dans ce mode édition, la barre de luminosité est une tuile à part : touchez-la pour masquer ou afficher la barre.
 - **Luminosité de l'écran** sous les tuiles, avec **AUTO** (voir [luminosité](#apparence--thèmes-couleurs-et-luminosité)).
 - Réglages › **Accueil** › *Menu de raccourcis* (activé par défaut, affiché avec *Avancé* activé, commun à tous les profils) cache aussi le bouton antibrouillard de MG avec une surcouche, à partir du prochain démarrage de l'autoradio, et rend son coin à la barre.
@@ -316,7 +316,7 @@ Placez la carte facultative **Paroles** depuis le mode édition de l'accueil. Qu
 - **Volant** : gauche / droite changent de morceau sur la source affichée, applis comprises. La voiture donne pourtant ces boutons à sa dernière source à elle (souvent la radio) ; MG4Dash remet la radio sur sa station et revient aussitôt à l'appli.
 - **Les autres applis** qui jouent de la musique (MG4Link, SimpMusic…) sont proposées comme sources. Passer sur une appli lui envoie lecture, la quitter la met en pause.
 - **Le bouton Android Auto de la barre** ouvre Android Auto d'origine, CarPlay ou une autre appli comme MG4Link : appui long dessus pour choisir.
-- Avec **MG4Radio**, le DAB et la FM peuvent être deux sources séparées, et la bande AM peut être ajoutée là où la radio de la voiture l'a (appui long sur la carte média).
+- Avec **MG4Radio**, le DAB et la FM peuvent être deux sources séparées, et la bande AM peut être ajoutée là où la radio de la voiture l'a (appui long sur la carte média) : c'est alors une source de plus.
 - Un **son au démarrage** à vous (un fichier audio d'une clé USB ou de la mémoire interne, 30 s et 20 Mo au maximum) peut jouer au démarrage de la voiture, avec son propre volume (Réglages › **Apparence** › *Son de démarrage*).
 
 </details>
@@ -361,7 +361,9 @@ Un mode camping, pour quand vous êtes absent ou que vous dormez dans la voiture
 
 ![Page Énergie](docs/screenshots/energy.png)
 
-Une voiture transparente avec sa batterie à sa vraie place, qui se remplit avec la charge. Le réchauffage de la batterie est posé juste au-dessus, la prise et le câble s'allument quand c'est branché. Autour : charge (marche / arrêt, limite de charge là où la voiture l'applique, courant, temps restant, verrou du câble), charge programmée, V2L (avec ce qui reste avant l'arrêt automatique), et consommation par période avec la part de la conduite, de la clim, du chauffage de la batterie et des accessoires.
+Une voiture transparente avec sa batterie à sa vraie place, qui se remplit avec la charge. Le réchauffage de la batterie est posé juste au-dessus, la prise et le câble s'allument quand c'est branché. Autour : charge (marche / arrêt, limite de charge sur les 64 et 77 kWh, courant, temps restant, verrou du câble), charge programmée, V2L (avec ce qui reste avant l'arrêt automatique), et consommation par période avec la part de la conduite, de la clim, du chauffage de la batterie et des accessoires.
+
+La limite de charge a aussi un curseur sur la batterie : glissez-le avec le doigt, une bulle montre la valeur, envoyée quand le doigt se lève. La batterie de l'accueil **Épuré** a le même curseur.
 
 La ligne **batterie** sous la voiture estime la santé de la batterie : en roulant, MG4Dash mesure l'énergie prise à la batterie par rapport à la baisse du %, et à partir de 15 % de baisse donne une mesure datée de la capacité utile. Sa fenêtre (touchez cette ligne) règle le modèle de batterie et votre propre capacité neuve. C'est une estimation, pas une mesure officielle. MG4Dash reconnaît seul la batterie (51, 64 ou 77 kWh) d'après sa tension au repos, et la partage avec MG4Link ; choisir un modèle à la main dans l'une des deux applis le change dans l'autre. *Réinitialiser l’estimation* relance la mesure de santé.
 
@@ -853,7 +855,7 @@ Les versions publiées sont réduites, optimisées et renommées avec R8 ; ce qu
 
 **Soutien** : MG4Dash est gratuit et le restera. S'il vous est utile, vous pouvez laisser quelques euros sur [Ko-fi](https://ko-fi.com/skittle6938). Entièrement facultatif, merci !
 
-**Licence** : logiciel libre sous [GNU General Public License v3](COPYING) ou ultérieure, pour toutes les versions publiées. Une partie de la détection du firmware et du code clim des anciens firmwares est adaptée de [MG4Control](https://github.com/SliDeeN/MG4Control) (GPL v3 ; code plus ancien sous licence MIT, notice dans [licenses/MG4Control-MIT.txt](licenses/MG4Control-MIT.txt)). Projet personnel, sans lien avec SAIC / MG. Utilisation à vos risques.
+**Licence** : logiciel libre sous [GNU General Public License v3](COPYING) ou ultérieure, pour toutes les versions publiées. Une partie de la détection du firmware et du code clim des anciens firmwares est adaptée de [MG4Control](https://github.com/SliDeeN/MG4Control) (GPL v3 ; code plus ancien sous licence MIT, notice dans [licenses/MG4Control-MIT.txt](licenses/MG4Control-MIT.txt)). Les requêtes à MG iSMART suivent [saic-python-client-ng](https://github.com/SAIC-iSmart-API/saic-python-client-ng) (licence MIT, notice dans [licenses/saic-python-client-ng-MIT.txt](licenses/saic-python-client-ng-MIT.txt)). Projet personnel, sans lien avec SAIC / MG. Utilisation à vos risques.
 
 <details>
 <summary>Annexe : capacités de batterie de la MG4 utilisées par défaut</summary>

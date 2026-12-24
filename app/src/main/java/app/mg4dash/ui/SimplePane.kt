@@ -1,10 +1,7 @@
 package app.mg4dash.ui
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -22,16 +19,19 @@ import androidx.core.content.ContextCompat
 import app.mg4dash.R
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.VehicleState
+import app.mg4dash.climate.CabinTemp
+import app.mg4dash.energy.ChargeLimit
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.TripLog
 import app.mg4dash.map.NavRepo
 import app.mg4dash.pages.ClimateActivity
 import app.mg4dash.pages.EnergyActivity
-import app.mg4dash.system.Firmware
 import app.mg4dash.system.Prefs
 import app.mg4dash.system.Profiles
 import app.mg4dash.system.TrueSocStore
 import app.mg4dash.system.Units
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 
 /** The pages of the Simple home's pane, in their fixed order, and which ones are chosen (Settings › Home). */
 object SimplePages {
@@ -88,8 +88,17 @@ class SimplePane(private val a: Activity) {
     private var energy: EnergyPage? = null
     private var driving: DrivingCard? = null
     private var seen = false
+    /** The climate page in sight: what starts and stops the readings of the temperature inside (#251). */
+    private val climateShown = MutableStateFlow(false)
+    /** The temperature inside as written; null: no source chosen for it, nothing shown. */
+    private var insideText: String? = null
 
     init { fill() }
+
+    /** While home is in sight: the temperature inside, read only when the climate page shows it. */
+    suspend fun followInside() = climateShown.collectLatest { on ->
+        if (on) CabinTemp.follow(a) { insideText = it; climate?.render(CarBridge.state.value) }
+    }
 
     /** Back on home: the pages as chosen now. */
     fun refresh() { if (builtFor != key()) fill() }
@@ -130,6 +139,7 @@ class SimplePane(private val a: Activity) {
         views.forEach { (k, v) -> v.animate().cancel(); v.translationX = 0f; v.alpha = 1f; v.visibility = if (k == p) View.VISIBLE else View.GONE }
         if (from != 0) views[p]?.apply { translationX = from * kit.dp(60).toFloat(); alpha = 0f; animate().translationX(0f).alpha(1f).setDuration(180L).start() }
         driving?.shown(seen && p == SimplePages.Page.DRIVING)
+        climateShown.value = p == SimplePages.Page.CLIMATE
         tabs.forEach { (k, t) -> t.light(k == p) }
     }
 
@@ -200,6 +210,9 @@ class SimplePane(private val a: Activity) {
     private inner class ClimatePage {
         private val temp = kit.text("—", 96f, light = true).apply { gravity = Gravity.CENTER; typeface = Themes.valueFont(a) }
         private val state = kit.text("", 28f, R.color.text_sub).apply { gravity = Gravity.CENTER }
+        /** The temperature inside, on a line of its own under the state, only with a source chosen for it (#251). */
+        private val inside = kit.text("", 28f, R.color.text_sub).apply { gravity = Gravity.CENTER; visibility = View.GONE }
+        private val box = kit.column().apply { gravity = Gravity.CENTER; isClickable = true; addView(temp, kit.lp(-1, -2)); addView(state, kit.lp(-1, -2, t = -16)); addView(inside, kit.lp(-1, -2)) }
         private val fanIcon = ImageView(a).apply { setImageResource(R.drawable.ic_fan); setColorFilter(kit.color(R.color.text_sub)) }
         private val fanSpaceL = View(a).apply { visibility = View.GONE }
         private val fanSpaceR = View(a).apply { visibility = View.GONE }
@@ -230,7 +243,6 @@ class SimplePane(private val a: Activity) {
 
         init {
             recirc.addView(recircAuto, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = kit.dp(14); topMargin = kit.dp(8) })
-            val box = kit.column().apply { gravity = Gravity.CENTER; isClickable = true; addView(temp, kit.lp(-1, -2)); addView(state, kit.lp(-1, -2, t = -16)) }
             box.setOnClickListener { openClimate() }
             box.setOnLongClickListener {
                 TempCalibration.show(a, onChange = { this@SimplePane.render(CarBridge.state.value) }) {
@@ -242,7 +254,7 @@ class SimplePane(private val a: Activity) {
             }
             view.addView(kit.row().apply {
                 addView(stepButton(R.drawable.ic_minus, 110, R.color.accent_cold, null) { CarBridge.stepTemp(-1) })
-                addView(box, kit.lp(0, kit.dp(130), 1f))
+                addView(box, kit.lp(0, kit.dp(BOX), 1f))
                 addView(stepButton(R.drawable.ic_plus, 110, R.color.accent_heat, null) { CarBridge.stepTemp(1) })
             }, kit.lp(-1, -2))
             gap()
@@ -312,6 +324,9 @@ class SimplePane(private val a: Activity) {
             temp.setTextColor(kit.color(if (on) R.color.text_value else R.color.text_disabled))
             val climMode = if (on) ShortcutTiles.climateMode(a, s, always = true)?.second else if (known) a.getString(R.string.sc_off) else null
             state.put(climMode.orEmpty())
+            inside.visibility = if (insideText != null) View.VISIBLE else View.GONE
+            inside.put(insideText?.let { a.getString(R.string.cl_inside, it) })
+            kit.dp(if (insideText != null) BOX + 34 else BOX).let { h -> if (box.layoutParams.height != h) box.layoutParams = box.layoutParams.apply { height = h } }
             val auto = on && (s.autoOn == true || s.fanSpeed == app.mg4dash.car.LegacyCar.FAN_AUTO)
             val realFan = s.fanSpeed?.takeIf { it in 0..VehicleState.FAN_MAX }
             gauge.value = if (on && !auto) realFan ?: -1 else 0
@@ -383,13 +398,14 @@ class SimplePane(private val a: Activity) {
     private inner class EnergyPage {
         private val soc = kit.text("—", 150f, light = true).apply { gravity = Gravity.CENTER }
         private val range = kit.text("—", 56f)
-        private val bar = LimitBar(a)
+        private val bar = LimitBar(a).apply { drag.chosen = { ChargeLimit.set(a, it) } }
         private val line = kit.text("", 28f, R.color.text_sub).apply { gravity = Gravity.CENTER }
         private val trip = tile(R.string.sh_trip)
         private val cons = tile(R.string.wc_consumption)
         val view = kit.column().apply { isClickable = true; setOnClickListener { a.startActivity(Intent(a, EnergyActivity::class.java)) } }
 
         init {
+            bar.reachedFrom(view)
             view.addView(soc, kit.lp(-1, -2))
             view.addView(kit.row().apply {
                 gravity = Gravity.CENTER
@@ -423,11 +439,12 @@ class SimplePane(private val a: Activity) {
             val pct = TrueSocStore.shownPercent(s)
             soc.put(pct?.let { "$it %" } ?: "— %")
             range.put(s.rangeKm?.let { Units.distText(a, it.toFloat()) } ?: "— ${Units.distUnit(a)}")
-            // The limit only where the car applies it, as on the Energy page
-            val limit = prefs.chargeLimit.takeIf { Firmware.nativeChargeLimit && it in 1..99 }
-            bar.show(pct, limit, VehicleState.isCharging(s.chargeStatus))
+            // The limit where the car has one, as on the Energy page: slid with a finger, so its handle is there at 100 % too
+            val limit = prefs.chargeLimit.takeIf { ChargeLimit.offered(a) }
+            bar.show(pct, limit, VehicleState.isCharging(s.chargeStatus), movable = true)
             val arrival = NavRepo.nav.value?.arrivalBattery
-            line.put(listOfNotNull(limit?.let { a.getString(R.string.sh_limit, it) }, arrival?.let { a.getString(R.string.sh_arrival, it) }).joinToString(" · "))
+            // Both on the line: 100 % gives way to the arrival
+            line.put(listOfNotNull(limit?.takeIf { it < 100 || arrival == null }?.let { a.getString(R.string.sh_limit, it) }, arrival?.let { a.getString(R.string.sh_arrival, it) }).joinToString(" · "))
             line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
             val t = TripLog.current.value
             trip.second.first.put(t?.let { Units.distText(a, it.km) } ?: "—")
@@ -442,36 +459,7 @@ class SimplePane(private val a: Activity) {
         const val TAB_SP = 30f
         const val TAB_MIN_SP = 20f
         const val STEP = 110
+        /** Height of the set temperature with its state. */
+        const val BOX = 130
     }
-}
-
-/** The battery in a 28 dp bar: green, orange below 30 %, red below 15 %, with a line at the charge limit. */
-class LimitBar(context: Context) : View(context) {
-    private val d = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val off = Themes.color(context, R.color.gauge_off)
-    private val mark = Themes.color(context, R.color.text_value)
-    private var soc = 0; private var limit: Int? = null; private var charging = false; private var colour: Int? = null
-
-    /** [tint]: the fill's colour, else the level's. */
-    fun show(soc: Int?, limit: Int?, charging: Boolean, tint: Int? = null) {
-        if (this.soc == (soc ?: 0) && this.limit == limit && this.charging == charging && colour == tint) return
-        this.soc = soc ?: 0; this.limit = limit; this.charging = charging; colour = tint; invalidate()
-    }
-
-    override fun onDraw(c: Canvas) {
-        val h = 28 * d; val top = (height - h) / 2; val w = width.toFloat(); val r = h / 2
-        paint.color = off
-        c.drawRoundRect(0f, top, w, top + h, r, r, paint)
-        if (soc > 0) {
-            paint.color = colour ?: Themes.color(context, when { charging || soc >= 30 -> R.color.accent_energy; soc >= 15 -> R.color.accent_heat; else -> R.color.accent_danger })
-            c.drawRoundRect(0f, top, maxOf(w * soc / 100, h), top + h, r, r, paint)
-        }
-        limit?.let {
-            val x = w * it / 100; paint.color = mark
-            c.drawRoundRect(x - 2 * d, 0f, x + 2 * d, height.toFloat(), 2 * d, 2 * d, paint)
-        }
-    }
-
-    companion object { /** The bar and its line, which is taller. */ const val HEIGHT = 40 }
 }

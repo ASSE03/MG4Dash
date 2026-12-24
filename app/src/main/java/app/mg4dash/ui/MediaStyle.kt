@@ -601,7 +601,7 @@ class MediaStyle private constructor(
         private const val LINE_GAP_DP = 10
         /** Soft: rgba(18, 15, 22, .46) over the picture, the buttons' rounds and the progress in the texts' colour. */
         internal const val SOFT_VEIL = 0x75120F16
-        private const val SOFT_PLAY = .24f
+        internal const val SOFT_PLAY = .24f
         private const val SOFT_SKIP = .10f
         internal const val SOFT_CORNER = .16f
         private const val SOFT_PROGRESS = .88f
@@ -644,7 +644,7 @@ class MediaStyle private constructor(
 
         /**
          * Image without its black (or almost black) bands at the top and bottom, as on 16:9
-         * radio covers put in a square. At most 35 % removed from each side.
+         * radio covers put in a square. At most 35 % removed from each side. MG4Radio's DAB+ logos: see MediaHub.blank.
          */
         fun cropBars(b: Bitmap, frameW: Int, frameH: Int): Bitmap {
             val h = b.height; val w = b.width
@@ -738,7 +738,7 @@ class MediaStyle private constructor(
             return out
         }
 
-        /** Almost uniformly black image. */
+        /** Almost uniformly black image. MG4Radio's DAB+ logos: see MediaHub.blank. */
         fun isBlank(b: Bitmap): Boolean {
             val step = maxOf(1, b.width / 24)
             var bright = 0; var n = 0

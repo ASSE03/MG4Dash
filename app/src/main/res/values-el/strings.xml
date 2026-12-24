@@ -61,7 +61,7 @@
     <string name="wh_set_in_car">Ορίστε αυτό το αστέρι σε «Κλιματισμός» στις ρυθμίσεις του αυτοκινήτου.</string>
     <string name="wh_set_none_in_car">Ορίστε αυτό το αστέρι σε «Καμία λειτουργία» στις ρυθμίσεις του αυτοκινήτου.</string>
     <string name="wh_climate_long">Joystick και αναδυόμενο κλιματισμού του MG4Dash</string>
-    <string name="wh_climate_long_desc">Τιμόνι στον κλιματισμό: κέντρο ξανά σε AUTO, χειροκίνητο· κέντρο παρατεταμένα, απενεργοποίηση κλιματισμού· πάνω ή κάτω παρατεταμένα, ξεθάμπωμα· αριστερά, ανακυκλοφορία· δεξιά, A/C· ενδείξεις στο αναδυόμενο. Ανενεργό: το joystick και το αναδυόμενο του ίδιου του αυτοκινήτου.</string>
+    <string name="wh_climate_long_desc">Το MG4Dash ανοίγει το αναδυόμενο του κλιματισμού και το joystick ρυθμίζει θερμοκρασία, ανεμιστήρα και AUTO, χωρίς να αλλάζει την ένταση ή τον σταθμό. Παρατεταμένα: πάνω ή κάτω, ξεθάμπωμα· αριστερά, ανακυκλοφορία· δεξιά, A/C· κέντρο, απενεργοποίηση κλιματισμού. Ανενεργό: το joystick και το αναδυόμενο του ίδιου του αυτοκινήτου.</string>
     <string name="wh_title">Αστέρια τιμονιού</string>
     <string name="wh_left">★ Αριστερό αστέρι</string>
     <string name="wh_right">☆ Δεξί αστέρι</string>
@@ -76,7 +76,7 @@
     <string name="wh_close_windows">Κλείσιμο όλων των παραθύρων</string>
     <string name="wh_stop_windows">Διακοπή όλων των παραθύρων</string>
     <string name="wh_configure">Ρύθμιση συντομεύσεων</string>
-    <string name="wh_service_desc">Διαβάζει το αστέρι του τιμονιού που αναγνωρίστηκε στο MG4Dash.</string>
+    <string name="wh_service_desc">Διαβάζει τα αστέρια και το joystick του τιμονιού για τις συντομεύσεις και το αναδυόμενο κλιματισμού του MG4Dash. Δεν διαβάζει την οθόνη.</string>
     <string name="app_name">MG4Dash</string>
     <string name="title_climate">ΚΛΙΜΑΤΙΣΜΟΣ</string>
     <string name="title_energy">ΕΝΕΡΓΕΙΑ</string>
@@ -196,6 +196,35 @@
     <string name="cl_eco_link">Ακολουθεί τη λειτουργία ECO</string>
     <string name="cl_stock">Εργοστασιακή οθόνη κλιματισμού  ›</string>
     <string name="cl_outside">Έξω %1$d°</string>
+    <string name="cl_inside">Μέσα %1$s</string>
+    <string name="cl_in">Μέσα %1$s</string>
+    <string name="cl_out">Έξω %1$s</string>
+    <string name="cabin_title">Εσωτερική θερμοκρασία</string>
+    <string name="cabin_desc">Εμφανίζεται με τον κλιματισμό, δίπλα στην επιλεγμένη θερμοκρασία. Το αυτοκίνητο δεν τη δίνει στην οθόνη του: προέρχεται από την πηγή που επιλέγεται εδώ. Δεν αντικαθιστά ποτέ την εξωτερική θερμοκρασία ούτε τον καιρό, και τίποτα δεν διαβάζεται όσο δεν φαίνεται στην οθόνη.</string>
+    <string name="cabin_src_ble">Θερμόμετρο Bluetooth</string>
+    <string name="cabin_now">Τρέχουσα μέτρηση</string>
+    <string name="cabin_reading">Ανάγνωση…</string>
+    <string name="cabin_no_value">Αυτή η πηγή δεν δίνει εσωτερική θερμοκρασία προς το παρόν</string>
+    <string name="cabin_offline">Καμία απάντηση από την MG: το MG4Dash θα δοκιμάσει ξανά μόνο του</string>
+    <string name="cabin_refused">Η MG απέρριψε τον λογαριασμό: ελέγξτε την περιοχή, τον λογαριασμό και τον κωδικό. Το MG4Dash δεν δοκιμάζει ξανά μόνο του πριν περάσει μία ημέρα.</string>
+    <string name="cabin_taken">Ο λογαριασμός είναι ανοιχτός σε άλλη συσκευή, συνήθως στο τηλέφωνο: το MG4Dash θα τον ανοίξει ξανά σε λίγα λεπτά</string>
+    <string name="cabin_silent">Κανένα σήμα από το θερμόμετρο: ελέγξτε την μπαταρία του και ότι βρίσκεται στο αυτοκίνητο</string>
+    <string name="cabin_bt_off">Το Bluetooth είναι ανενεργό ή δεν λαμβάνει θερμόμετρα εδώ</string>
+    <string name="cabin_region">Περιοχή του λογαριασμού</string>
+    <string name="cabin_europe">Ευρώπη</string>
+    <string name="cabin_account">Λογαριασμός MG iSMART</string>
+    <string name="cabin_account_desc">Διεύθυνση e-mail ή αριθμός τηλεφώνου με τον κωδικό χώρας (+30…). Ένας λογαριασμός μπορεί να είναι ανοιχτός μόνο σε ένα σημείο: με αυτόν του τηλεφώνου σας, το MG4Dash και η εφαρμογή θα αποσυνδέονταν αμοιβαία. Καλύτερα: στην εφαρμογή του τηλεφώνου, μοιραστείτε το αυτοκίνητο με δεύτερο λογαριασμό MG iSMART και χρησιμοποιήστε αυτόν εδώ.</string>
+    <string name="cabin_password">Κωδικός πρόσβασης</string>
+    <string name="cabin_password_desc">Φυλάσσεται κρυπτογραφημένος μόνο σε αυτό το αυτοκίνητο, ποτέ σε αντίγραφο ασφαλείας ή σε USB</string>
+    <string name="cabin_not_kept">Αυτή η οθόνη δεν μπορεί να κρυπτογραφήσει τον λογαριασμό: δεν αποθηκεύτηκε τίποτα</string>
+    <string name="cabin_phone_code">Πληκτρολογήστε διεύθυνση e-mail ή αριθμό τηλεφώνου που αρχίζει με τον κωδικό χώρας (+30…)</string>
+    <string name="cabin_ismart_desc">Ανεπίσημη πρόσβαση, που η MG μπορεί να κλείσει ανά πάσα στιγμή. Το MG4Dash διαβάζει μόνο την κατάσταση του αυτοκινήτου, δεν χειρίζεται τίποτα.</string>
+    <string name="cabin_forget">Διαγραφή λογαριασμού από αυτό το αυτοκίνητο</string>
+    <string name="cabin_forget_ask">Ο λογαριασμός και ο κωδικός του διαγράφονται από αυτό το αυτοκίνητο. Ο ίδιος ο λογαριασμός σας MG iSMART δεν αλλάζει.</string>
+    <string name="cabin_sensor">Αισθητήρας Home Assistant</string>
+    <string name="cabin_no_sensor">Το Home Assistant δεν έχει αισθητήρα θερμοκρασίας</string>
+    <string name="cabin_ble_desc">Μένει στο αυτοκίνητο και λαμβάνεται χωρίς σύζευξη και χωρίς διαδίκτυο. Αναγνωρισμένα μοντέλα: Shelly BLU H&amp;T και άλλα σε μορφή BTHome, Xiaomi με firmware ATC ή pvvx, Govee H5072 και H5075, SwitchBot Meter, RuuviTag.</string>
+    <string name="cabin_ble_listening">Θερμόμετρα γύρω σας, καθώς λαμβάνονται: περιμένετε το δικό σας έως ένα λεπτό</string>
     <string name="cl_calibrating">Βαθμονόμηση ορίων…</string>
     <string name="en_stock">Εργοστασιακή εφαρμογή Ενέργειας  ›</string>
     <string name="en_charging">ΦΟΡΤΙΣΗ</string>
@@ -219,7 +248,7 @@
     <string name="cc_curve_title">ΚΑΤΑΝΑΛΩΣΗ (%1$s)</string>
     <string name="en_power">Ισχύς %1$s kW</string>
     <string name="en_ends_in">λήγει σε %1$d ώ %2$02d</string>
-    <string name="en_no_limit" formatted="false">Χωρίς όριο: φόρτιση έως 100 %.</string>
+    <string name="en_no_limit">Χωρίς όριο</string>
     <string name="en_car_only">Το όριο στάλθηκε μόνο στο αυτοκίνητο</string>
     <string name="en_drive">Οδήγηση</string>
     <string name="en_climate">Κλιματισμός</string>
@@ -451,8 +480,8 @@
     <string name="st_update_checking">Έλεγχος…</string>
     <string name="st_update_error">Δεν ήταν δυνατή η σύνδεση στο GitHub ή η λήψη της ενημέρωσης.</string>
     <string name="st_update_no_internet">Δεν υπάρχει πρόσβαση στο διαδίκτυο: η κεντρική μονάδα δεν μπορεί να συνδεθεί σε κανέναν διακομιστή (Wi-Fi ή δεδομένα κινητής).</string>
-    <string name="st_update_rate_limited">Το GitHub περιορίζει τους ελέγχους ενημερώσεων από αυτή τη σύνδεση. Δοκιμάστε ξανά μετά από %1$s.</string>
-    <string name="st_update_rate_limited_later">Το GitHub περιορίζει τους ελέγχους ενημερώσεων από αυτή τη σύνδεση. Δοκιμάστε ξανά αργότερα ή μέσω άλλης σύνδεσης.</string>
+    <string name="st_update_rate_limited">Το GitHub περιορίζει τους ελέγχους ενημερώσεων από αυτή τη σύνδεση. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά μετά από %1$s.</string>
+    <string name="st_update_rate_limited_later">Το GitHub περιορίζει τους ελέγχους ενημερώσεων από αυτή τη σύνδεση. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά ή χρησιμοποιήστε άλλη σύνδεση.</string>
     <string name="st_update_clock">Η ασφαλής σύνδεση στο GitHub απορρίφθηκε: ελέγξτε την ημερομηνία και την ώρα του αυτοκινήτου.</string>
     <string name="st_update_busy">Μια ενημέρωση βρίσκεται ήδη σε εξέλιξη…</string>
     <string name="upd_data_warning">Αυτή η ενημέρωση κατεβάζει %1$s MB δεδομένων: προτιμήστε Wi-Fi από hotspot κινητού ή USB, αν είναι δυνατό.</string>
@@ -1090,6 +1119,7 @@
     <string name="sc_charge_lock">Κλείδωμα φόρτισης</string>
     <string name="sc_wheel_heat">Θερμαινόμενο τιμόνι</string>
     <string name="sc_battery_heat">Προθέρμανση μπαταρίας</string>
+    <string name="sc_charge_limit">Όριο φόρτισης</string>
     <string name="sc_on">Ενεργό</string>
     <string name="sc_off">Ανενεργό</string>
     <string name="sc_active">Ενεργό</string>
@@ -1632,8 +1662,7 @@
     <string name="sr_wh_lux18_sub">Κάλυμμα Luxury</string>
     <string name="sr_wh_xp18">18″ XPower</string>
     <string name="sr_wh_xp18_sub">Πορτοκαλί δαγκάνες</string>
-    <string name="sr_limit_at">όριο %1$d %%</string>
-    <string name="sr_car_stops_at">Το αυτοκίνητο σταματά στο %1$d %%</string>
+    <string name="sr_car_stops_at">Σταματά στο %1$d %%</string>
     <string name="cl_side_hint">Παρατεταμένο πάτημα: αριστεροτίμονο ή δεξιοτίμονο</string>
     <string name="cl_side_title">Θέση οδήγησης</string>
     <string name="cl_lhd">Αριστεροτίμονο</string>
@@ -1726,6 +1755,8 @@
     <string name="wc_wake_label">Σελίδα ενεργή μετά από άγγιγμα</string>
     <string name="wc_conn">Γραμμή σύνδεσης</string>
     <string name="wc_double_tap_short">Διπλό πάτημα</string>
+    <string name="wc_direct_touch">Άμεσο άγγιγμα</string>
+    <string name="wc_direct_touch_alone">Αφήστε μόνο αυτή την κάρτα σε αυτή τη θέση για άμεσο άγγιγμα</string>
     <string name="st_lang_formats">Γλώσσα και μορφές</string>
     <string name="st_lang_formats_desc">Γλώσσα, μονάδες, πίεση ελαστικών και ρολόι</string>
     <string name="st_language">Γλώσσα</string>
@@ -2125,4 +2156,11 @@
     <string name="tu_quick_t">Οι τρεις συντομεύσεις</string>
     <string name="tu_quick_1">Κάτω από τα πολυμέσα. Παρατεταμένο πάτημα για επιλογή: μια επαφή, μια εφαρμογή, μια ενέργεια του Home Assistant ή ένα πλακίδιο του μενού συντομεύσεων.</string>
     <string name="tu_climate_3">Σελίδα Κλιματισμός: αν το τιμόνι είναι θερμαινόμενο, το κουμπί στο κέντρο του ανάβει ή σβήνει τη θέρμανση.</string>
+    <string name="st_upd_all_count">Ενημέρωση όλων (%1$d)</string>
+    <string name="st_upd_all_title">Ενημέρωση %1$d εφαρμογών</string>
+    <string name="st_upd_all_dash_note">(επανεκκινεί την οθόνη)</string>
+    <string name="st_upd_all_size">Συνολική λήψη: %1$s MB. Προτιμήστε Wi-Fi από hotspot κινητού.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Όλες οι εφαρμογές ενημερώθηκαν.</string>
+    <string name="st_upd_all_failed">Αποτυχία στο %1$s: %2$s (η ακολουθία διακόπηκε)</string>
 </resources>

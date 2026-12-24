@@ -2,6 +2,54 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.3-beta4 (2026-12-23)
+
+## What's new
+
+- **Update all apps in one tap**: in *Settings › System › Updates*, a new *Update all* button appears when 2 or more installed apps have an update available. It updates them sequentially in strict order (**MG4Radio → MG4Link → MG4Dash** last) and stops before MG4Dash if an earlier app fails.
+- **Fewer GitHub checks & clearer limit message**: recent update checks are cached (10 min automatically, 2 min on manual check), MG4Link's latest known version is remembered, and GitHub rate-limit messages now advise waiting a few minutes before trying again.
+- **Steering wheel controls after MG4Radio updates (A9 firmwares)**: on SWI69/131/132/173, MG4Dash now restarts the stock launcher service in the background after updating MG4Radio so steering wheel keys reconnect without restarting the head unit.
+
+## 1.9.3-beta3 (2026-12-23)
+
+## What's new
+
+- **Stop charging button on older A9 firmwares** (#260): the *Stop charging* button now shows whenever the car reports an active charge (AC or DC fast charging), even on firmwares that do not expose the charge switch state (such as SWI69 R21 and SWI131 R05).
+- **Direct touches for App and Web app cards** (#259): new *Direct touches* option (off by default) in edit mode (pinch the home screen with two fingers) when the card is alone in its place. Touches go straight to the app or map without needing a wake tap first; long press still opens the card menu.
+- **Steering wheel climate pop-up** (#255): MG4Dash now takes over straight away on known firmwares without waiting for a first move of the right joystick.
+
+## 1.9.3-beta2 (2026-12-22)
+
+## What's new
+
+- **Climate pop-up of the steering wheel, MG4Dash's own from start to end** (#255), on every firmware. It opens on the star's short press only: a long or double press of the same star runs its own shortcut and no longer opens the pop-up too. While it is open, the right joystick only sets the climate: neither the volume nor the station moves. It closes with the star, a touch beside it, or by itself after 8 s.
+  Its buttons also work by touch, each one does what it shows (AUTO held switches the climate off). What you choose is shown at once and stays while the car takes it, without flickering; the climate pages follow the same rule.
+  The first time, MG4Dash waits until it has seen the right joystick move once: until then the car's own pop-up opens as before.
+- **Inside temperature, optional** (idea from #251): shown with the climate, on the Standard and Simple homes and on the Climate page. The car does not give it to its screen, so you choose where it comes from in Settings › Car › Inside temperature: your MG iSMART account, a Home Assistant sensor or a Bluetooth thermometer left in the car (Shelly BLU H&T and other BTHome ones, Xiaomi with the ATC or pvvx firmware, Govee H5072 and H5075, SwitchBot Meter, RuuviTag). Off by default. The weather and the outside temperature stay as they are.
+  With MG iSMART, share the car with a second account and use that one here: an account can only be open in one place at a time, the phone app and MG4Dash would sign each other out. The account is kept encrypted in the car, never in a backup.
+- **Air direction** (idea from #251): the first touch goes to the car at once; when others follow, only the last choice is sent, one second after the last touch.
+- **Calls**: a call placed from the home no longer opens MG4Dash's Phone page over the map.
+- **Opening or closing all the windows** (#253): the windows now start one after the other instead of all at the same moment, which could leave one or two behind. Every move is also in the log.
+- **Car card** (#252): the tyre pressures use the unit chosen in the settings, as on the Vehicle page.
+- **Energy page**: the limit just chosen no longer shows the old value again for a moment.
+- **Settings › Car**: the short line under each entry is written properly again (it could read “nO” or “uSB”).
+
+So far I could try the climate pop-up on SWI69 only, and the inside temperature with Home Assistant only: with another firmware, MG iSMART or a Bluetooth thermometer, please tell me whether it works.
+
+If a window still stays open, please export the log right after (Settings › System, turn on Advanced, then Diagnostics › Log) and send it to me in #253.
+
+## 1.9.3-beta1 (2026-12-22)
+
+## What's new
+
+- **Charge limit on every firmware** (#250) for the 64 and 77 kWh cars, now from 40 to 100 %. MG4Dash used to show it on some firmwares only; it now looks at the battery alone. A 51 kWh car ignores the limit, so it stays hidden there.
+- **Slide the limit with a finger**: the battery of the Energy page now has a handle, and so does the one of the Simple home (Energy pane, and in the middle while plugged in). A bubble shows the value, and it is sent to the car when you lift your finger.
+- **Full Energy page**: a single button shows the current limit and opens the list of values, as in the Simple style.
+- **Charge limit tile** for the shortcuts, to be added by hand.
+- **AM in the media card's source menu**, beside DAB and FM, and when you swipe between sources. It needs MG4Radio and its *AM band* option (long press on the media card), on SWI68, SWI133 and SWI165.
+
+With a 64 or 77 kWh car, please tell me in #250 whether the charge really stops at the limit once the car is locked.
+
 ## 1.9.2 (2026-12-21)
 
 **MG4Dash 1.9.2**: everything significant since 1.9.1 (betas 1 to 26, plus the latest changes). Install over 1.9.1 or any beta.

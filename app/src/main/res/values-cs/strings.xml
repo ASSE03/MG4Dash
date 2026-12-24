@@ -61,7 +61,7 @@
     <string name="wh_set_in_car">Tuto hvězdičku nastavte v nastavení vozu na Klimatizaci.</string>
     <string name="wh_set_none_in_car">Tuto hvězdičku nastavte v nastavení vozu na žádnou funkci.</string>
     <string name="wh_climate_long">Joystick a okno klimatizace MG4Dash</string>
-    <string name="wh_climate_long_desc">Volant na klimatizaci: střed znovu stisknut v AUTO, ručně; střed podržet, klimatizace vypnuta; nahoru nebo dolů podržet, odmlžení; vlevo, recirkulace; vpravo, A/C; kontrolky v okně. Vypnuto: původní joystick a okno.</string>
+    <string name="wh_climate_long_desc">MG4Dash otevře okno klimatizace a joystick nastavuje teplotu, ventilátor a AUTO, aniž by měnil hlasitost nebo stanici. Podržet: nahoru nebo dolů, odmlžení; vlevo, recirkulace; vpravo, A/C; střed, klimatizace vypnuta. Vypnuto: původní joystick a okno.</string>
     <string name="wh_title">Hvězdičky na volantu</string>
     <string name="wh_left">★ Levá hvězdička</string>
     <string name="wh_right">☆ Pravá hvězdička</string>
@@ -76,7 +76,7 @@
     <string name="wh_close_windows">Zavřít všechna okna</string>
     <string name="wh_stop_windows">Zastavit všechna okna</string>
     <string name="wh_configure">Nastavit zkratky</string>
-    <string name="wh_service_desc">Čte tlačítko hvězdičky na volantu přiřazené v MG4Dash.</string>
+    <string name="wh_service_desc">Čte hvězdičky a joystick na volantu pro zkratky a okno klimatizace MG4Dash. Obrazovku nečte.</string>
     <string name="app_name">MG4Dash</string>
     <string name="title_climate">KLIMATIZACE</string>
     <string name="title_energy">ENERGIE</string>
@@ -196,6 +196,35 @@
     <string name="cl_eco_link">Řídit se režimem ECO</string>
     <string name="cl_stock">Původní obrazovka klimatizace  ›</string>
     <string name="cl_outside">Venku %1$d°</string>
+    <string name="cl_inside">Uvnitř %1$s</string>
+    <string name="cl_in">Uvnitř %1$s</string>
+    <string name="cl_out">Venku %1$s</string>
+    <string name="cabin_title">Vnitřní teplota</string>
+    <string name="cabin_desc">Zobrazuje se u klimatizace vedle nastavené teploty. Vůz ji své obrazovce nepředává: pochází ze zdroje zvoleného zde. Nikdy nenahrazuje venkovní teplotu ani počasí a nic se nečte, dokud není na obrazovce.</string>
+    <string name="cabin_src_ble">Bluetooth teploměr</string>
+    <string name="cabin_now">Aktuální hodnota</string>
+    <string name="cabin_reading">Načítání…</string>
+    <string name="cabin_no_value">Tento zdroj teď vnitřní teplotu neposkytuje</string>
+    <string name="cabin_offline">MG neodpovídá: MG4Dash to zkusí znovu sám</string>
+    <string name="cabin_refused">MG účet odmítlo: zkontrolujte oblast, účet a heslo. MG4Dash to sám znovu zkusí až za den.</string>
+    <string name="cabin_taken">Účet je otevřený na jiném zařízení, většinou v telefonu: MG4Dash ho za několik minut znovu otevře</string>
+    <string name="cabin_silent">Žádný signál z teploměru: zkontrolujte jeho baterii a zda je ve voze</string>
+    <string name="cabin_bt_off">Bluetooth je vypnutý nebo zde teploměry nepřijímá</string>
+    <string name="cabin_region">Oblast účtu</string>
+    <string name="cabin_europe">Evropa</string>
+    <string name="cabin_account">Účet MG iSMART</string>
+    <string name="cabin_account_desc">E-mailová adresa nebo telefonní číslo s předvolbou země (+420…). Účet může být otevřený jen na jednom místě: s účtem z telefonu by se MG4Dash a aplikace navzájem odhlašovaly. Lepší: v aplikaci telefonu sdílejte vůz s druhým účtem MG iSMART a použijte ho zde.</string>
+    <string name="cabin_password">Heslo</string>
+    <string name="cabin_password_desc">Uloženo zašifrované jen v tomto voze, nikdy v záloze ani na USB disku</string>
+    <string name="cabin_not_kept">Tato obrazovka nedokáže účet zašifrovat: nic nebylo uloženo</string>
+    <string name="cabin_phone_code">Zadejte e-mailovou adresu nebo telefonní číslo začínající předvolbou země (+420…)</string>
+    <string name="cabin_ismart_desc">Neoficiální přístup, který může MG kdykoli zavřít. MG4Dash jen čte stav vozu, nic neovládá.</string>
+    <string name="cabin_forget">Vymazat účet z tohoto vozu</string>
+    <string name="cabin_forget_ask">Účet a jeho heslo se z tohoto vozu vymažou. Samotný účet MG iSMART se nemění.</string>
+    <string name="cabin_sensor">Senzor Home Assistant</string>
+    <string name="cabin_no_sensor">Home Assistant nemá žádný teplotní senzor</string>
+    <string name="cabin_ble_desc">Nechá se ve voze a přijímá se bez párování a bez internetu. Rozpoznané modely: Shelly BLU H&amp;T a další ve formátu BTHome, Xiaomi s firmwarem ATC nebo pvvx, Govee H5072 a H5075, SwitchBot Meter, RuuviTag.</string>
+    <string name="cabin_ble_listening">Teploměry v okolí, jak se zachytávají: na svůj počkejte až minutu</string>
     <string name="cl_calibrating">Kalibrace limitů…</string>
     <string name="en_stock">Původní aplikace Energie  ›</string>
     <string name="en_charging">NABÍJENÍ</string>
@@ -219,7 +248,7 @@
     <string name="cc_curve_title">SPOTŘEBA (%1$s)</string>
     <string name="en_power">Výkon %1$s kW</string>
     <string name="en_ends_in">konec za %1$d h %2$02d</string>
-    <string name="en_no_limit" formatted="false">Bez limitu: nabíjí na 100 %.</string>
+    <string name="en_no_limit">Bez limitu</string>
     <string name="en_car_only">Limit odeslán pouze do vozidla</string>
     <string name="en_drive">Jízda</string>
     <string name="en_climate">Klimatizace</string>
@@ -451,8 +480,8 @@
     <string name="st_update_checking">Kontrola…</string>
     <string name="st_update_error">Nelze se připojit ke GitHubu nebo stáhnout aktualizaci.</string>
     <string name="st_update_no_internet">Žádný přístup k internetu: rádio se nedostane k žádnému serveru (Wi-Fi ani mobilní data).</string>
-    <string name="st_update_rate_limited">GitHub omezuje kontroly aktualizací z tohoto připojení. Zkuste to znovu po %1$s.</string>
-    <string name="st_update_rate_limited_later">GitHub omezuje kontroly aktualizací z tohoto připojení. Zkuste to později nebo přes jiné připojení.</string>
+    <string name="st_update_rate_limited">GitHub omezuje kontroly aktualizací z tohoto připojení. Počkejte několik minut a zkuste to znovu po %1$s.</string>
+    <string name="st_update_rate_limited_later">GitHub omezuje kontroly aktualizací z tohoto připojení. Počkejte několik minut a zkuste to znovu, nebo použijte jiné připojení.</string>
     <string name="st_update_clock">Zabezpečené připojení ke GitHubu odmítnuto: zkontrolujte datum a čas vozu.</string>
     <string name="st_update_busy">Aktualizace již probíhá…</string>
     <string name="upd_data_warning">Tato aktualizace stáhne %1$s MB dat: lépe přes Wi-Fi z hotspotu telefonu, nebo pokud možno přes USB.</string>
@@ -1090,6 +1119,7 @@
     <string name="sc_charge_lock">Zámek nabíjení</string>
     <string name="sc_wheel_heat">Vyhřívání volantu</string>
     <string name="sc_battery_heat">Předehřev baterie</string>
+    <string name="sc_charge_limit">Limit nabití</string>
     <string name="sc_on">Zapnuto</string>
     <string name="sc_off">Vypnuto</string>
     <string name="sc_active">Zapnuto</string>
@@ -1632,7 +1662,6 @@
     <string name="sr_wh_lux18_sub">Kryt Luxury</string>
     <string name="sr_wh_xp18">18″ XPower</string>
     <string name="sr_wh_xp18_sub">Oranžové třmeny</string>
-    <string name="sr_limit_at">limit %1$d %%</string>
     <string name="sr_car_stops_at">Auto se zastaví na %1$d %%</string>
     <string name="cl_side_hint">Dlouhé podržení: řízení vlevo nebo vpravo</string>
     <string name="cl_side_title">Místo řidiče</string>
@@ -1726,6 +1755,8 @@
     <string name="wc_wake_label">Stránka aktivní po dotyku</string>
     <string name="wc_conn">Lišta připojení</string>
     <string name="wc_double_tap_short">Dvojí klepnutí</string>
+    <string name="wc_direct_touch">Přímý dotyk</string>
+    <string name="wc_direct_touch_alone">Pro přímý dotyk nechte na tomto místě jen tuto kartu</string>
     <string name="st_lang_formats">Jazyk a formáty</string>
     <string name="st_lang_formats_desc">Jazyk, jednotky, tlak v pneumatikách a hodiny</string>
     <string name="st_language">Jazyk</string>
@@ -2125,4 +2156,11 @@
     <string name="tu_quick_t">Tři zkratky</string>
     <string name="tu_quick_1">Pod médii. Dlouhým stiskem vyberte: kontakt, aplikaci, akci Home Assistant nebo dlaždici z nabídky zkratek.</string>
     <string name="tu_climate_3">Stránka Klimatizace: u vyhřívaného volantu zapíná a vypíná topení tlačítko uprostřed.</string>
+    <string name="st_upd_all_count">Aktualizovat vše (%1$d)</string>
+    <string name="st_upd_all_title">Aktualizovat %1$d aplikací</string>
+    <string name="st_upd_all_dash_note">(restartuje obrazovku)</string>
+    <string name="st_upd_all_size">Celkové stažení: %1$s MB. Lépe přes Wi-Fi z hotspotu telefonu.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Všechny aplikace aktualizovány.</string>
+    <string name="st_upd_all_failed">%1$s selhalo: %2$s (postup zastaven)</string>
 </resources>

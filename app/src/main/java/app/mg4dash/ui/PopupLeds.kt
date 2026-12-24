@@ -14,6 +14,8 @@ import app.mg4dash.BuildConfig
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
+import app.mg4dash.climate.ClimatePopup
+import app.mg4dash.climate.JoystickKeys
 import app.mg4dash.climate.WheelCentre
 import app.mg4dash.system.Apps
 import app.mg4dash.system.HvacPopupOverlay
@@ -31,8 +33,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * MG4Dash's drawing over the steering wheel's climate pop-up, in a window that takes no touch nor focus, shown only
- * while the pop-up is (wheel function 2).
+ * The window of the steering wheel's climate pop-up.
+ *
+ * MG4Dash's own pop-up (22/12, #255, [ClimatePopup]): the whole panel in the middle of the screen, with no pop-up of the
+ * car's under it ([showOwn], [hideOwn]); its buttons work by touch too, a touch beside it closes it.
+ *
+ * Over the car's pop-up otherwise (opened by a "*" that keeps its function in the car): MG4Dash's drawing over it, in a
+ * window that takes no touch nor focus, shown only while the pop-up is (wheel function 2).
  *
  * With MG4Dash's joystick actions on (the default): the whole panel in MG4Dash's style ([PopupPanel], 18/12), the
  * pop-up's own images emptied by the overlay. Off: the car's own pop-up, only the calibrated set point drawn over it.
@@ -98,11 +105,11 @@ object PopupLeds {
      */
     private val closeWatch = object : Runnable {
         override fun run() {
-            if (view == null) return
+            if (view == null || own) return
             closeReader.execute {
                 val fn = CarProps.getInt(CarProps.SWC_FUNCTION)
                 main.post {
-                    if (view == null) return@post
+                    if (view == null || own) return@post
                     if (closeNow(fn, android.os.SystemClock.uptimeMillis() - fastShownAt)) {
                         checkHiddenAt = android.os.SystemClock.uptimeMillis()
                         hide()
@@ -212,12 +219,14 @@ object PopupLeds {
      * The window's own thread (04/12): on MG4Dash's main thread, busy drawing the home screen, a drawing due 160 ms after
      * the press came 260 to 330 ms after it. Here it comes when asked. (Tests: the main looper.)
      */
-    private val main by lazy {
+    internal val main by lazy {
         if (BuildConfig.MOCK) Handler(Looper.getMainLooper())
         else Handler(android.os.HandlerThread("popup-ui", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }.looper)
     }
     private var app: Context? = null
-    private var view: LampsView? = null
+    @Volatile private var view: LampsView? = null
+    /** The window shown is MG4Dash's own pop-up, not a drawing over the car's. */
+    @Volatile private var own = false
     private var viewFrame: IntArray? = null
     private var stateJob: Job? = null
     @Volatile private var fastUntil = 0L
@@ -236,6 +245,8 @@ object PopupLeds {
                 val on = fn == null || shownFor(fn)
                 val f = if (on) frame() else null
                 main.post {
+                    // MG4Dash's own pop-up: nothing of the car's to follow
+                    if (own) return@post
                     val fast = android.os.SystemClock.uptimeMillis() < fastUntil
                     noPopup = noPopupAfter(noPopup, fn, f != null, sinceStar())
                     if (f == null) {
@@ -288,17 +299,23 @@ object PopupLeds {
     /** MG4Dash switched the climate off (the wheel's centre held): its number goes at once, before the car reports it. */
     fun climateOffNow() { main.post { view?.offNow() } }
 
+    /** What the driver has just chosen in MG4Dash's own pop-up ([s]), shown at once: [LampsView.chosen]. */
+    internal fun chosen(s: VehicleState) { main.post { if (own) view?.chosen(s) } }
+
     /** The look changed (dark or light, style, colours, language): the panel made again, shown or parked. */
     fun themeChanged() { main.post { parked?.retheme(); view?.takeIf { it !== parked }?.retheme() } }
 
     /** A "*" was pressed: the pop-up may come or go; the wheel's function is read often for a moment. */
     fun starPressed(context: Context, code: Int = 0, down: Boolean = false, long: Boolean = false) {
         if (!armed(context)) { main.post { hide(); unpark() }; return }
+        val side = WheelShortcuts.side(code, Firmware.gen)
+        val sideArmed = side != null && WheelShortcuts.action(context, side, WheelPress.SHORT) == WheelShortcuts.HVAC_POPUP
+        // MG4Dash's own pop-up: opened by the press itself, nothing of the car's to draw over
+        if (sideArmed && ClimatePopup.own(context)) return
+        if (down && !long) ClimatePopup.otherStar()
         if (!HvacPopupOverlay.fits(context)) return
         app = context.applicationContext
         measure(code, down, long)
-        val side = WheelShortcuts.side(code, Firmware.gen)
-        val sideArmed = side != null && WheelShortcuts.action(context, side, WheelPress.SHORT) == WheelShortcuts.HVAC_POPUP
         val c = context.applicationContext
         main.post {
             if (lastFrame == null) lastFrame = savedFrame(c)
@@ -322,11 +339,77 @@ object PopupLeds {
                 Fast.NONE -> {}
             }
         }
+        main.post { checkOften() }
+    }
+
+    private fun checkOften() {
+        fastUntil = android.os.SystemClock.uptimeMillis() + FAST_FOR_MS
+        main.removeCallbacks(check)
+        check.run()
+    }
+
+    // ---- MG4Dash's own pop-up ([ClimatePopup]), on the window's thread ----
+
+    /** Shown in the middle of the screen; false when Android refuses its window. */
+    internal fun showOwn(context: Context): Boolean {
+        val c = context.applicationContext
+        app = c
+        if (own && view != null) return true
+        fastPending = false; main.removeCallbacks(fastShow); main.removeCallbacks(check)
+        hide()
+        starDownAt = ClimatePopup.openedAt
+        if (parked == null) park(c)
+        val f = screen(c)
+        if (show(c, f, mine = true)) return true
+        // The window made ahead no longer takes: a new one
+        unpark()
+        return show(c, f, mine = true)
+    }
+
+    internal fun hideOwn() { if (own) hide() }
+
+    /** The car opened its own pop-up too: the panel stays as the drawing over it, the touches and the joystick are the car's. */
+    internal fun handOver() {
         main.post {
-            fastUntil = android.os.SystemClock.uptimeMillis() + FAST_FOR_MS
-            main.removeCallbacks(check)
-            check.run()
+            val v = view
+            if (own && v != null) {
+                own = false
+                fastShownAt = android.os.SystemClock.uptimeMillis()
+                try { touchable(v, false) } catch (e: Throwable) { Log.w(TAG, "handed over: ${e.message}"); hide() }
+                main.removeCallbacks(closeWatch); main.postDelayed(closeWatch, CLOSE_WATCH_MS)
+            }
+            checkOften()
         }
+    }
+
+    /** The car's own pop-up is open under MG4Dash's drawing, or has just closed at this very press. */
+    internal fun overCars(): Boolean = view != null && !own ||
+        checkHiddenAt > 0L && android.os.SystemClock.uptimeMillis() - checkHiddenAt < JUST_HIDDEN_MS
+
+    /** Tests: MG4Dash's own pop-up on the screen (true), a drawing over the car's (false), nothing (null). */
+    internal fun shownForTest(): Boolean? = view?.let { own }
+
+    internal fun resetForTest() {
+        main.removeCallbacksAndMessages(null)
+        hide(); unpark()
+        checkHiddenAt = 0L; closedAt = 0L; fastUntil = 0L; fastPending = false; noPopup = false; app = null
+    }
+
+    private fun screen(c: Context): IntArray {
+        val p = android.graphics.Point()
+        @Suppress("DEPRECATION")
+        (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealSize(p)
+        return intArrayOf(0, 0, p.x, p.y)
+    }
+
+    /** The touches: MG4Dash's own pop-up takes them all, as the car's; a drawing over the car's none. */
+    private fun flagsFor(flags: Int, touches: Boolean) =
+        if (touches) flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+
+    private fun touchable(v: View, touches: Boolean) {
+        val lp = v.layoutParams as WindowManager.LayoutParams
+        lp.flags = flagsFor(lp.flags, touches)
+        (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(v, lp)
     }
 
     // ---- Timing (04/12): the star's raw events against the wheel's function and the pop-up, in the log ----
@@ -371,7 +454,7 @@ object PopupLeds {
     internal const val FAST_GRACE_MS = 1_000L
     /** A press this soon after the checks removed the drawing (SystemUI closed the pop-up first): a close, not an opening. */
     internal const val JUST_HIDDEN_MS = 200L
-    private var checkHiddenAt = 0L
+    @Volatile private var checkHiddenAt = 0L
     /** The pop-up's last frame ("l,t,r,b", car-wide). */
     internal const val FRAME_PREF = "popup_frame"
 
@@ -492,10 +575,11 @@ object PopupLeds {
     fun prepare(c: Context) {
         if (Maintenance.blocks(c, "PopupLeds")) return
         val app = c.applicationContext
-        main.post { if (armed(app) && HvacPopupOverlay.fits(app)) park(app) else unpark() }
+        main.post { if (armed(app) && (ClimatePopup.own(app) || HvacPopupOverlay.fits(app))) park(app) else unpark() }
     }
 
-    private fun show(c: Context, f: IntArray) {
+    /** [mine]: MG4Dash's own pop-up, else the drawing over the car's. */
+    private fun show(c: Context, f: IntArray, mine: Boolean = false): Boolean {
         val (x, y) = panelOrigin(f[0], f[1], f[2], f[3])
         val p = parked; val plp = parkedLp
         val v: LampsView
@@ -504,6 +588,7 @@ object PopupLeds {
                 p.moveTo(x, y)
                 p.update(CarBridge.state.value)
                 plp.x = 0
+                plp.flags = flagsFor(plp.flags, mine)
                 (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(p, plp)
                 // 13/12: a window moved without a size change is not drawn again; what was drawn while parked (at
                 // x 10 000, everything placed off the canvas) stayed on screen, SystemUI's own number
@@ -512,15 +597,16 @@ object PopupLeds {
                 v = p
             } else {
                 v = LampsView(c, x, y)
-                (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, params(0))
+                (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, params(0).apply { flags = flagsFor(flags, mine) })
                 v.update(CarBridge.state.value)
             }
+            own = mine
             view = v
             viewFrame = f
             v.firstFrame = true
             v.onScreen = true
             v.logTemp()
-            main.removeCallbacks(closeWatch); main.postDelayed(closeWatch, CLOSE_WATCH_MS)
+            main.removeCallbacks(closeWatch); if (!mine) main.postDelayed(closeWatch, CLOSE_WATCH_MS)
             stateJob = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
                 // The climate switched on or off while the pop-up shows (wheel, button, screen): read at once, not at
                 // the next regular poll (1 to 5 s)
@@ -530,12 +616,16 @@ object PopupLeds {
                 launch { while (true) { CarBridge.refreshHvacNow(); kotlinx.coroutines.delay(HVAC_EVERY_MS); main.post { v.update(CarBridge.state.value) } } }
                 CarBridge.state.collect { s -> main.post { v.update(s) } }
             }
-            Log.i(TAG, "climate pop-up at [${f.joinToString()}]: drawing shown${if (v === p) " (moved on)" else ""}, panel at ($x, $y), +${sinceStar()} ms after the star")
-        } catch (e: Throwable) { Log.w(TAG, "drawing: ${e.message}") }
+            Log.i(TAG, if (mine) "MG4Dash's own climate pop-up shown${if (v === p) " (moved on)" else ""}, panel at ($x, $y), +${sinceStar()} ms after the star"
+                else "climate pop-up at [${f.joinToString()}]: drawing shown${if (v === p) " (moved on)" else ""}, panel at ($x, $y), +${sinceStar()} ms after the star")
+            return true
+        } catch (e: Throwable) { Log.w(TAG, "drawing: ${e.message}"); if (mine) hide(); return false }
     }
 
     private fun hide() {
         val v = view ?: return
+        val mine = own
+        own = false
         view = null; viewFrame = null
         v.onScreen = false; v.forgetLog()
         stateJob?.cancel(); stateJob = null
@@ -543,10 +633,14 @@ object PopupLeds {
         try {
             if (v === parked && plp != null) {
                 plp.x = PARKED_X
+                plp.flags = flagsFor(plp.flags, false)
                 (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(v, plp)
             } else (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeViewImmediate(v)
-        } catch (_: Throwable) {}
-        Log.i(TAG, "climate pop-up gone: drawing hidden, +${sinceStar()} ms after the star")
+        } catch (e: Throwable) {
+            // Never left on the screen, taking its touches
+            Log.w(TAG, "drawing not moved away: ${e.message}"); if (v === parked) unpark()
+        }
+        if (!mine) Log.i(TAG, "climate pop-up gone: drawing hidden, +${sinceStar()} ms after the star")
     }
 
     internal class LampsView(c: Context, var panelX: Float, var panelY: Float) : View(c) {
@@ -555,7 +649,7 @@ object PopupLeds {
         /** What the panel shows; null: the number alone. */
         internal var shown: PopupPanel.Shown? = null; private set
 
-        fun retheme() { panel = null; last?.let { update(it) }; invalidate() }
+        fun retheme() { panel = null; refresh(); invalidate() }
 
         override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
             super.onConfigurationChanged(newConfig); retheme()
@@ -563,8 +657,9 @@ object PopupLeds {
 
         /** SystemUI's number and ours (null: nothing drawn over the set point). */
         internal var temp: Pair<String, String>? = null; private set
-        /** On the screen over the pop-up (not parked): the set point's changes are logged. */
+        /** On the screen (not parked): the changes are logged. */
         var onScreen = false
+            set(on) { field = on; answerAt = 0L; press(null) }
         private var loggedWhy: String? = "-"
 
         fun forgetLog() { loggedWhy = "-" }
@@ -592,11 +687,29 @@ object PopupLeds {
 
         private var offAt = 0L
         private var last: VehicleState? = null
+        /** Until then the panel keeps what the driver has just chosen. */
+        private var answerAt = 0L
 
-        fun offNow() { offAt = android.os.SystemClock.uptimeMillis(); last?.let { update(it) } }
+        fun offNow() { offAt = android.os.SystemClock.uptimeMillis(); refresh() }
 
+        /**
+         * What the driver has just chosen is shown at once, then nothing of what the car reads for [CarBridge.ANSWER_MS]:
+         * it goes through the old values and others before it settles, and the panel flickered (the owner, 22/12).
+         */
+        fun chosen(s: VehicleState) {
+            last = s; refresh()
+            answerAt = android.os.SystemClock.uptimeMillis() + CarBridge.ANSWER_MS
+            main.postDelayed({ last?.let { update(it) } }, CarBridge.ANSWER_MS)
+        }
+
+        /** The car's state. */
         fun update(s: VehicleState) {
             last = s
+            if (android.os.SystemClock.uptimeMillis() >= answerAt) refresh()
+        }
+
+        private fun refresh() {
+            val s = last ?: return
             if (s.hvacOn == false) offAt = 0L
             val switchedOff = offAt > 0L && android.os.SystemClock.uptimeMillis() - offAt < OFF_FOR_MS
             val on = if (switchedOff) false else s.hvacOn
@@ -604,8 +717,36 @@ object PopupLeds {
             val whole = if (panelWanted(context)) PopupPanel.shown(s, on) else null
             val next = if (whole == null) drawnOver(s, on = on) else null
             if (whole != null && panel == null) panel = PopupPanel(context)
+            // For the log: a value that would come back, a car slower to answer than those tried
+            if (onScreen && whole != null && whole != shown) Log.i(TAG, "panel: ${whole.temp}, fan ${whole.fan}, on ${whole.lit}")
             if (next != temp || whole != shown) { temp = next; shown = whole; invalidate() }
             if (onScreen) logTemp()
+        }
+
+        /** The panel's button under the finger. */
+        private var finger: PopupPanel.Key? = null
+        /** AUTO held: the climate off, as the joystick's centre. The other keys' held functions have their own button. */
+        private val hold = Runnable { press(null); ClimatePopup.touched(WheelCentre.KEY_CENTRE, held = true) }
+
+        private fun press(k: PopupPanel.Key?) {
+            if (k == finger) return
+            finger = k; main.removeCallbacks(hold); invalidate()
+            if (k == PopupPanel.Key.AUTO) main.postDelayed(hold, JoystickKeys.HELD_MS)
+        }
+
+        /** Only MG4Dash's own pop-up gets touches: its buttons, at the release; one beside the panel closes it, as the car's. */
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+            val x = e.rawX - panelX; val y = e.rawY - panelY
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    if (x < 0 || x > PANEL_W || y < 0 || y > PANEL_H) ClimatePopup.close("a touch beside it") else press(PopupPanel.keyAt(x, y))
+                // Slid off it: nothing
+                android.view.MotionEvent.ACTION_MOVE -> if (finger?.under(x, y) == false) press(null)
+                android.view.MotionEvent.ACTION_UP -> finger?.let { press(null); ClimatePopup.touched(it.code, it.held) }
+                android.view.MotionEvent.ACTION_CANCEL -> press(null)
+            }
+            return true
         }
 
         /** Set when shown: the first frame really drawn is logged against the star's press. */
@@ -618,7 +759,7 @@ object PopupLeds {
             if (whole != null && p != null) {
                 canvas.drawColor(PANEL_SCRIM)
                 // On whole pixels, as SystemUI places its own (331 of 331.5)
-                canvas.save(); canvas.translate(kotlin.math.floor(panelX) - loc[0], kotlin.math.floor(panelY) - loc[1]); p.draw(canvas, whole); canvas.restore()
+                canvas.save(); canvas.translate(kotlin.math.floor(panelX) - loc[0], kotlin.math.floor(panelY) - loc[1]); p.draw(canvas, whole, finger); canvas.restore()
                 return
             }
             temp?.let { (saic, ours) ->

@@ -309,35 +309,44 @@ object CarBridge {
     // Value just set: the car takes a moment to apply it, and the reread (every
     // second) showed the old value again in the meantime ("the value hesitates", issue #6). Keep
     // the display on the new value until the car confirms it, 3 s at most.
-    @Volatile private var holdTemp: Pair<Float, Long>? = null
-    @Volatile private var holdFan: Pair<Int, Long>? = null
+    @Volatile private var holdTemp: Chosen<Float>? = null
+    @Volatile private var holdFan: Chosen<Int>? = null
     private const val HOLD_MS = 3000L
+
+    /**
+     * The time the car has to answer (the owner, 22/12): what it reads before is not looked at, the old value may come
+     * back for a moment between two readings of the new one.
+     */
+    internal const val ANSWER_MS = 1_000L
+
+    /** A value just chosen by the driver, at [at]: shown at once and until the car reads it, [ANSWER_MS] at least and [forMs] at most. */
+    internal class Chosen<T>(private val value: T, private val at: Long, private val forMs: Long) {
+        /** What to show at [now], the car reading [read]; true if still held. */
+        fun shown(read: T?, now: Long): Pair<T?, Boolean> = when {
+            now < at + ANSWER_MS -> value to true
+            read == value || now > at + forMs -> read to false
+            else -> value to true
+        }
+    }
+    private fun <T> chosen(value: T, forMs: Long) = Chosen(value, clock(), forMs)
 
     private fun held(s: VehicleState): VehicleState {
         val now = clock()
         var r = s
-        holdTemp?.let { (v, until) ->
-            if (now > until || s.driverTemp == v) holdTemp = null else r = r.copy(driverTemp = v)
-        }
+        // One chosen meanwhile is never dropped with the older one
+        holdTemp?.let { h -> h.shown(s.driverTemp, now).let { (v, keep) -> if (!keep && holdTemp === h) holdTemp = null; r = r.copy(driverTemp = v) } }
         // Limits test running (#107): the driver's set point and climate off stay on screen, the card says so
         probeShown?.let { r = r.copy(driverTemp = it, hvacOn = false) }
         r = r.copy(calibrating = probing)
-        holdFan?.let { (v, until) ->
-            if (now > until || s.fanSpeed == v) holdFan = null else r = r.copy(fanSpeed = v)
-        }
-        holdRecirc?.let { h -> heldRecirc(s.recirc, h, now).let { (shown, keep) -> if (!keep) holdRecirc = null; r = r.copy(recirc = shown) } }
-        holdDir?.let { h -> heldRecirc(s.fanDirection, h, now).let { (shown, keep) -> if (!keep) holdDir = null; r = r.copy(fanDirection = shown) } }
-        for ((f, h) in holds) {
-            val read = f.get(s)?.let { if (it) 1 else 0 }
-            val (shown, keep) = heldRecirc(read, h, now)
-            if (!keep) holds.remove(f)
-            r = f.set(r, shown?.let { it == 1 })
-        }
+        holdFan?.let { h -> h.shown(s.fanSpeed, now).let { (v, keep) -> if (!keep && holdFan === h) holdFan = null; r = r.copy(fanSpeed = v) } }
+        holdRecirc?.let { h -> h.shown(s.recirc, now).let { (v, keep) -> if (!keep && holdRecirc === h) holdRecirc = null; r = r.copy(recirc = v) } }
+        holdDir?.let { h -> h.shown(s.fanDirection, now).let { (v, keep) -> if (!keep && holdDir === h) holdDir = null; r = r.copy(fanDirection = v) } }
+        for ((f, h) in holds) h.shown(f.get(s), now).let { (v, keep) -> if (!keep) holds.remove(f, h); r = f.set(r, v) }
         return r
     }
 
     /**
-     * Climate on / off buttons shown at once when touched (#34), held until the car reads the same or for
+     * Climate on / off buttons shown at once when touched (#34), held until the car reads the same ([Chosen]) or for
      * [RECIRC_HOLD_MS], then the car's state again (back if it refused). A second quick touch starts from the display.
      */
     internal enum class Toggle(val get: (VehicleState) -> Boolean?, val set: (VehicleState, Boolean?) -> VehicleState) {
@@ -348,26 +357,19 @@ object CarBridge {
         DEFROST_FRONT({ it.defrostFront }, { s, v -> s.copy(defrostFront = v) }),
         DEFROST_REAR({ it.defrostRear }, { s, v -> s.copy(defrostRear = v) }),
     }
-    private val holds = java.util.concurrent.ConcurrentHashMap<Toggle, Pair<Int, Long>>()
-    @Volatile private var holdDir: Pair<Int, Long>? = null
+    private val holds = java.util.concurrent.ConcurrentHashMap<Toggle, Chosen<Boolean>>()
+    @Volatile private var holdDir: Chosen<Int>? = null
 
     /** [t] shown as [on] at once and held (BuildConfig.MOCK applies it for real in MockCar). */
     private fun showAtOnce(t: Toggle, on: Boolean) {
         if (BuildConfig.MOCK) return
-        holds[t] = (if (on) 1 else 0) to clock() + RECIRC_HOLD_MS
+        holds[t] = chosen(on, RECIRC_HOLD_MS)
         _state.write { t.set(it, on) }
     }
 
     /** The recirculation mode chosen (#34): shown at once, until the car reads it or for [RECIRC_HOLD_MS]. */
-    @Volatile private var holdRecirc: Pair<Int, Long>? = null
+    @Volatile private var holdRecirc: Chosen<Int>? = null
     private const val RECIRC_HOLD_MS = 4000L
-
-    /** What to show from the car's [read] and the mode [held] (mode, until) at [now]; true if still held. */
-    internal fun heldRecirc(read: Int?, held: Pair<Int, Long>, now: Long): Pair<Int?, Boolean> = when {
-        read == held.first -> read to false
-        now > held.second -> read to false
-        else -> held.first to true
-    }
 
     /** Recirculation: the next mode after [shown] (outside 1 → recirculated 0 → auto 2 → outside). */
     internal fun nextRecirc(shown: Int?): Int = when (shown) { 1 -> 0; 0 -> 2; else -> 1 }
@@ -1659,7 +1661,7 @@ object CarBridge {
 
     private fun Boolean?.asInt(): Int? = this?.let { if (it) 1 else 0 }
 
-    fun togglePower() { val on = _state.value.hvacOn != true; showAtOnce(Toggle.POWER, on); power(on) }
+    fun togglePower() { dropPendingDirection("power"); val on = _state.value.hvacOn != true; showAtOnce(Toggle.POWER, on); power(on) }
     // SWI68 (legacy): nothing sent when the car already reads the state asked (review 12/12); cycleTo checks it itself
     private fun power(on: Boolean) { if (useLegacy) legacy("power") { if (legacyPowerSkip(LegacyCar.powerOn(), on)) true else LegacyCar.power(on) } else cycleTo("power", if (on) 1 else 0, 2,
         { it.hvacPowerStatus.asInt() }, { it.switchHvacPowerStatus() }) }
@@ -1667,6 +1669,7 @@ object CarBridge {
         { it.acStatus.asInt() }, { it.switchACStatus() }) }
     /** The climate turned on in AUTO: the power first, AUTO once it is done (two commands of their own could swap). */
     fun startInAuto() {
+        dropPendingDirection("auto")
         showAtOnce(Toggle.POWER, true); showAtOnce(Toggle.AUTO, true)
         if (useLegacy) legacy("power, auto") {
             val on = LegacyCar.powerOn()
@@ -1678,7 +1681,8 @@ object CarBridge {
     }
 
     fun toggleAuto() {
-        if (_state.value.autoOn == true && _state.value.hvacOn == true) { showAtOnce(Toggle.AUTO, false); leaveAuto(); return }
+        dropPendingDirection("auto")
+        if (_state.value.autoOn == true && _state.value.hvacOn == true) { leaveAuto(); return }
         val on = _state.value.autoOn != true
         showAtOnce(Toggle.AUTO, on)
         if (useLegacy) legacy("auto") { LegacyCar.auto(on) } else cycleTo("auto", if (on) 1 else 0, 2,
@@ -1712,19 +1716,25 @@ object CarBridge {
      * car having already put it in AUTO at the press. Back to manual with its settings first, then off, so it starts
      * again in manual next time. Sent whatever the state shown (the car's AUTO is not read back yet).
      */
-    fun manualThenOff() {
-        showAtOnce(Toggle.AUTO, false); showAtOnce(Toggle.POWER, false)
-        leaveAuto(thenOff = true)
-    }
+    fun manualThenOff() = leaveAuto(thenOff = true)
 
     /** Leaves AUTO then restores previous fan, direction and recirculation, rereading the car at each step; [thenOff]: the climate switched off last. */
     private fun leaveAuto(thenOff: Boolean = false) {
+        dropPendingDirection("auto left")
         val sp = appContext?.let { app.mg4dash.system.Prefs(it).raw }
         val fan = sp?.getInt("manual_fan", -1)?.takeIf { it >= VehicleState.FAN_MIN }
         val dir = sp?.getInt("manual_dir", -1)?.takeIf { it in 0..6 }
         val rec = sp?.getInt("manual_recirc", -1)?.takeIf { it in 0..2 }
         Log.i(TAG, "leaving AUTO, back to fan $fan, direction $dir, recirc $rec")
-        if (BuildConfig.MOCK) { _state.write { it.copy(autoOn = false, fanSpeed = fan ?: it.fanSpeed, fanDirection = dir ?: it.fanDirection, recirc = rec ?: it.recirc, hvacOn = if (thenOff) false else it.hvacOn) }; return }
+        // All shown at once and held: the car takes them one after the other, the recirculation through its other modes
+        val level = fan ?: if (useLegacy || BuildConfig.MOCK) null else DEFAULT_FAN
+        holds[Toggle.AUTO] = chosen(false, RECIRC_HOLD_MS)
+        if (thenOff) holds[Toggle.POWER] = chosen(false, RECIRC_HOLD_MS)
+        level?.let { holdFan = chosen(it, RECIRC_HOLD_MS) }
+        dir?.let { holdDir = chosen(it, RECIRC_HOLD_MS) }
+        rec?.let { holdRecirc = chosen(it, RECIRC_HOLD_MS) }
+        _state.write { it.copy(autoOn = false, fanSpeed = level ?: it.fanSpeed, fanDirection = dir ?: it.fanDirection, recirc = rec ?: it.recirc, hvacOn = if (thenOff) false else it.hvacOn) }
+        if (BuildConfig.MOCK) return
         ownCommand()
         scope.launch(profileJob.get() ?: kotlin.coroutines.EmptyCoroutineContext) {
             cycleLock.withLock {
@@ -1775,7 +1785,7 @@ object CarBridge {
             }
         }
     }
-    fun toggleDefrostFront() { val on = _state.value.defrostFront != true; showAtOnce(Toggle.DEFROST_FRONT, on); if (useLegacy) legacy("defrostFront") { LegacyCar.defrostFront(on) } else cycleTo("defrostFront", if (on) 1 else 0, 2,
+    fun toggleDefrostFront() { dropPendingDirection("front defrost"); val on = _state.value.defrostFront != true; showAtOnce(Toggle.DEFROST_FRONT, on); if (useLegacy) legacy("defrostFront") { LegacyCar.defrostFront(on) } else cycleTo("defrostFront", if (on) 1 else 0, 2,
         { it.frontDefrostStatus.asInt() }, { it.switchFrontDefrostStatus() }) }
     fun toggleDefrostRear() { val on = _state.value.defrostRear != true; showAtOnce(Toggle.DEFROST_REAR, on); if (useLegacy) legacy("defrostRear") { LegacyCar.defrostRear(on) } else cycleTo("defrostRear", if (on) 1 else 0, 2,
         { it.rearDefrostStatus.asInt() }, { it.switchRearDefrostStatus() }) }
@@ -1811,7 +1821,7 @@ object CarBridge {
 
     fun setRecirc(target: Int) {
         if (target !in 0..2) return
-        holdRecirc = target to clock() + RECIRC_HOLD_MS
+        holdRecirc = chosen(target, RECIRC_HOLD_MS)
         recircTarget = target
         recircRequest = driveRequest.get()
         if (BuildConfig.MOCK) { _state.write { it.copy(recirc = target) }; return }
@@ -1861,9 +1871,13 @@ object CarBridge {
             direction > 0 -> (Math.floor(cur.toDouble()) + 1).toFloat()
             else -> (Math.ceil(cur.toDouble()) - 1).toFloat()
         }.let { t -> if (t < VehicleState.tempFirst) min else if (t > VehicleState.tempLast) max else t }
-        if (target == cur) return
-        _state.write { it.copy(driverTemp = target) }   // immediate visual feedback
-        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
+        if (target != cur) sendTemp(target)
+    }
+
+    /** The set point [target] shown at once, held and sent. */
+    private fun sendTemp(target: Float) {
+        holdTemp = chosen(target, HOLD_MS); ownTempAt = android.os.SystemClock.elapsedRealtime()
+        _state.write { it.copy(driverTemp = target) }
         if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
         else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
     }
@@ -1876,9 +1890,14 @@ object CarBridge {
         // level instead of starting from 1 (#34)
         if (delta == 1 && _state.value.hvacOn != true) { togglePower(); return }
         val target = (cur + delta).coerceIn(VehicleState.FAN_MIN, VehicleState.FAN_MAX)
-        if (target == cur) return
-        _state.write { it.copy(fanSpeed = target) }
-        holdFan = target to clock() + HOLD_MS
+        if (target != cur || _state.value.autoOn == true) sendFan(target)
+    }
+
+    /** The fan level [target] shown at once, held and sent; the car leaves AUTO with it, so does the display. */
+    private fun sendFan(target: Int) {
+        holdFan = chosen(target, HOLD_MS)
+        if (_state.value.autoOn == true) holds[Toggle.AUTO] = chosen(false, RECIRC_HOLD_MS)
+        _state.write { it.copy(fanSpeed = target, autoOn = if (it.autoOn == true) false else it.autoOn) }
         if (useLegacy) legacy("fan=$target") { LegacyCar.fan(target) }
         else command("fan=$target") { it.setFanSpeed(target) }
     }
@@ -1905,11 +1924,7 @@ object CarBridge {
 
     /** A set point given as such (Keep climate on, #26): sent once, shown at once and held. */
     fun setTempValue(target: Float) {
-        if (target == _state.value.driverTemp) return
-        _state.write { it.copy(driverTemp = target) }
-        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
-        if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
-        else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
+        if (target != _state.value.driverTemp) sendTemp(target)
     }
 
     /**
@@ -1917,23 +1932,13 @@ object CarBridge {
      * state shown: the car's own step from the press is not read yet when the long press comes (about 0.4 s later),
      * so the shown value may still equal the target and a plain set would do nothing (2nd held press in a row).
      */
-    fun restoreTemp(target: Float) {
-        _state.write { it.copy(driverTemp = target) }
-        holdTemp = target to clock() + HOLD_MS; ownTempAt = android.os.SystemClock.elapsedRealtime()
-        if (useLegacy) legacy("temp=$target") { LegacyCar.temp(Math.round(target)) }
-        else { sentTemp(target); command("temp=$target") { it.setDriverTemperature(target) } }
-    }
+    fun restoreTemp(target: Float) = sendTemp(target)
 
-    fun restoreFan(level: Int) {
-        val target = level.coerceIn(VehicleState.FAN_MIN, VehicleState.FAN_MAX)
-        _state.write { it.copy(fanSpeed = target) }
-        holdFan = target to clock() + HOLD_MS
-        if (useLegacy) legacy("fan=$target") { LegacyCar.fan(target) }
-        else command("fan=$target") { it.setFanSpeed(target) }
-    }
+    fun restoreFan(level: Int) = sendFan(level.coerceIn(VehicleState.FAN_MIN, VehicleState.FAN_MAX))
 
     /** AUTO back on, read from the car itself (not the state shown). */
     fun restoreAuto() {
+        dropPendingDirection("auto")
         showAtOnce(Toggle.AUTO, true)
         if (useLegacy) legacy("auto") { LegacyCar.auto(true) } else cycleTo("auto", 1, 2, { it.autoStatus.asInt() }, { it.switchAutoStatus() })
     }
@@ -1942,19 +1947,56 @@ object CarBridge {
     fun setFanLevel(level: Int) {
         if (_state.value.hvacOn != true) { togglePower(); return }
         val target = level.coerceIn(VehicleState.FAN_MIN, VehicleState.FAN_MAX)
-        if (target == _state.value.fanSpeed && _state.value.autoOn != true) return
-        _state.write { it.copy(fanSpeed = target) }
-        holdFan = target to clock() + HOLD_MS
-        if (useLegacy) legacy("fan=$target") { LegacyCar.fan(target) }
-        else command("fan=$target") { it.setFanSpeed(target) }
+        if (target != _state.value.fanSpeed || _state.value.autoOn == true) sendFan(target)
     }
 
-    /** Air direction, 0–6 scale (MG4Control's AirFlow table). */
+    /**
+     * Air direction, 0–6 scale (MG4Control's AirFlow table). Idea from #251: the Simple pane steps through
+     * the directions one touch at a time, and each step sent moved the flaps. Shown at once; a touch alone is sent at
+     * once, the touches less than [DIR_SETTLE_MS] after the one before send only the last choice, that long after the
+     * last touch (slow touches included, the owner, 22/12). A profile's direction is a single value: sent at once.
+     */
     fun setFanDirection(value: Int) {
         if (value !in 0..6) return
         _state.write { it.copy(fanDirection = value) }
-        holdDir = value to clock() + RECIRC_HOLD_MS
+        if (profileJob.get() != null) {
+            dropPendingDirection(null)
+            holdDir = chosen(value, RECIRC_HOLD_MS)
+            sendDirection(value)
+            return
+        }
+        val now = clock()
+        val quick = now - dirLastTouch < DIR_SETTLE_MS
+        dirLastTouch = now
+        dirPending?.let { dirHandler.removeCallbacks(it) }; dirPending = null
+        if (!quick) { holdDir = chosen(value, RECIRC_HOLD_MS); sendDirection(value); return }
+        holdDir = chosen(value, DIR_SETTLE_MS + RECIRC_HOLD_MS)
+        val r = Runnable { dirPending = null; holdDir = chosen(value, RECIRC_HOLD_MS); sendDirection(value) }
+        dirPending = r
+        dirHandler.postDelayed(r, DIR_SETTLE_MS)
+    }
+
+    /** A direction still waiting is dropped, unsent, by what makes it wrong: AUTO set or left, power, front defrost. */
+    private fun dropPendingDirection(why: String?) {
+        val r = dirPending ?: return
+        dirHandler.removeCallbacks(r); dirPending = null
+        if (why != null) { holdDir = null; Log.i(TAG, "direction waiting dropped: $why") }
+    }
+
+    private fun sendDirection(value: Int) {
+        testDirectionSent?.invoke(value)
         if (useLegacy) legacy("direction=$value") { LegacyCar.direction(value) }
         else command("direction=$value") { it.setFanDirection(value) }
     }
+
+    /** Between the touches on the air direction that make one choice, and from the last one to its command. */
+    internal const val DIR_SETTLE_MS = 1000L
+    /** Lazy: plain JUnit tests load CarBridge without a main looper. */
+    private val dirHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    @Volatile private var dirPending: Runnable? = null
+    @Volatile private var dirLastTouch = Long.MIN_VALUE / 2
+    /** Tests: each direction sent to the car. */
+    @androidx.annotation.VisibleForTesting @Volatile internal var testDirectionSent: ((Int) -> Unit)? = null
+    /** Tests: a new test starts with no direction touched. */
+    @androidx.annotation.VisibleForTesting internal fun resetDirectionForTest() { dirPending?.let { dirHandler.removeCallbacks(it) }; dirPending = null; dirLastTouch = Long.MIN_VALUE / 2 }
 }

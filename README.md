@@ -64,14 +64,14 @@ It runs on every known MG4 head unit firmware (SWI69, SWI131/132/173, SWI68, SWI
 | SWI131, SWI132, SWI173 | Beta, same car access as SWI69 | SWI173 reported in [#33](https://github.com/Skittle6938/MG4Dash/issues/33) and [#35](https://github.com/Skittle6938/MG4Dash/issues/35). |
 | SWI68 | Beta, tested by users ([#19](https://github.com/Skittle6938/MG4Dash/issues/19)) | Climate, charging, V2L, radio and driving aids through the stock launcher's SDK. MG4Radio takes the place of the stock radio (confirmed by users on R46, R59 and R67). |
 | SWI133 | Beta ([#13](https://github.com/Skittle6938/MG4Dash/issues/13)) | Like SWI68; battery and range read from the car properties. MG4Radio as on SWI68 (confirmed on R36). |
-| SWI165 | Beta, tested by users ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Like SWI68. On R11, MG4Radio takes the place of the stock radio: FM and the steering wheel are confirmed, DAB+ was reworked since and awaits a report. |
+| SWI165 | Beta, tested by users ([#28](https://github.com/Skittle6938/MG4Dash/issues/28), [#37](https://github.com/Skittle6938/MG4Dash/issues/37)) | Like SWI68. On R11, MG4Radio takes the place of the stock radio: confirmed by a user with MG4Radio 1.6.5 (FM, AM and DAB+, the cluster and the steering wheel). |
 | SWI181 | Reported by a user ([#198](https://github.com/Skittle6938/MG4Dash/issues/198)) | Not identified by name yet: each feature is used if the car answers it; the climate answers through the old SDK, as on SWI68. |
 | Others | Not tested | Send the compatibility report (below) to help support it. |
 
 <details>
 <summary>What differs between firmwares, and how to help support yours</summary>
 
-- **Charge limit**: shown only where the car applies it itself. MG4Dash cannot stop a charge for the car: it is shut down when the car is locked.
+- **Charge limit** (40 to 100 %): on every firmware, for the 64 and 77 kWh cars. A 51 kWh car ignores it, so it is hidden there. MG4Dash cannot stop a charge for the car: it is shut down when the car is locked.
 - **Connection bars** (mobile network) need a readable T-box, so they are missing on older firmwares.
 - **Old firmwares** (SWI68, SWI133, SWI165): the stock launcher opens its own climate screen; MG4Dash can come back in front of it (climate card options).
 - **MG4Radio** replaces the stock radio. On SWI69 it installs over it. On SWI68, SWI133 and SWI165 R11, where the stock radio is another app, it takes its place by itself from 1.6.5-beta.20 on: the top bar, the cluster and the steering wheel then show and control MG4Radio, and the screen asks once for a restart. Its setting *Replace the stock radio* turns this off, and uninstalling it puts the stock radio back. Where it does not know the car's radio, it runs beside it, and MG4Dash switches it off in maintenance mode. It is refused only where Android cannot let it in (a newer radio, or one signed with another key).
@@ -288,7 +288,7 @@ The **bar** can be vertical on the driver's side (default), forced left or right
 
 Slide one finger down from the very top of the screen. The panel follows the finger, over every MG4Dash screen and over other apps, Android Auto included. Slide it back up or touch beside it to close it.
 
-- Each tile sends one command and shows the car's state: rear fog light, switch the car off (refused while driving), ESP, driving aids, rear defrost, drive mode, and to add: regeneration, one pedal, climate, battery preheat, heated wheel, left and right heated seats (with their level), doors, charge lock, V2L, lane keeping and ACC / TJA (one icon per mode, on cars that have them), screen off, profile, speed cameras, Wi-Fi, Bluetooth, towing mode (cars with parking sensors) and the engine sound of MG4Zorst when it is installed. Tiles the car does not support are not offered.
+- Each tile sends one command and shows the car's state: rear fog light, switch the car off (refused while driving), ESP, driving aids, rear defrost, drive mode, and to add: regeneration, one pedal, climate, battery preheat, charge limit (64 and 77 kWh cars), heated wheel, left and right heated seats (with their level), doors, charge lock, V2L, lane keeping and ACC / TJA (one icon per mode, on cars that have them), screen off, profile, speed cameras, Wi-Fi, Bluetooth, towing mode (cars with parking sensors) and the engine sound of MG4Zorst when it is installed. Tiles the car does not support are not offered.
 - **Long press** the menu to choose its tiles. In this edit mode, the brightness bar is a tile of its own: touch it to hide or show the bar.
 - **Screen brightness** under the tiles, with **AUTO** (see [brightness](#look-themes-colours-and-brightness)).
 - Settings › **Home** › *Shortcuts menu* (on by default, shown with *Advanced* on, the same for all profiles) also hides MG's fog light button with an overlay, from the head unit's next start, and gives its corner back to the bar.
@@ -316,7 +316,7 @@ Place the optional **Lyrics** card from the home screen's edit mode. When a song
 - **Steering wheel** left / right change track on the source shown, apps included. The car still hands these buttons to its last own source (often the radio); MG4Dash puts the radio back on its station and returns to the app at once.
 - **Other apps** playing music (MG4Link, SimpMusic…) are offered as sources. Switching to an app sends it play, leaving it pauses it.
 - **The Android Auto button of the bar** opens the original Android Auto, CarPlay or another app such as MG4Link: long press it to choose.
-- With **MG4Radio**, DAB and FM can be two separate sources, and the AM band can be added where the car's radio has it (media card's long press).
+- With **MG4Radio**, DAB and FM can be two separate sources, and the AM band can be added where the car's radio has it (media card's long press): it is then a source too.
 - A **startup sound** of your own (an audio file from a USB stick or the internal storage, 30 s and 20 MB at most) can play when the car starts, with its own volume (Settings › **Look** › *Startup sound*).
 
 </details>
@@ -331,16 +331,19 @@ The car's real dashboard, with the air flowing from its vents: orange when it he
 
 ![Climate page, light theme](docs/screenshots/climate_light.png)
 
-### Climate pop-up on the steering wheel (SWI69)
+### Climate pop-up on the steering wheel
 
-Set a star's short press to *Climate pop-up* (Settings › **Car** › *Steering wheel stars*): the car's own pop-up opens and the right joystick sets the climate. MG4Dash adds to it:
+Set a star's short press to *Climate pop-up* (Settings › **Car** › *Steering wheel stars*): MG4Dash opens its own climate pop-up, on every firmware, and the right joystick is the climate's while it is open. The volume and the station do not move.
 
-- **Centre** pressed again in AUTO: back to manual with the previous settings; held: the climate off.
-- **Directions held**: windscreen defrost (up), rear defrost (down), recirculation / automatic air (left), A/C (right). The pop-up, drawn in MG4Dash's own style and colours, lights the key of each one that is on.
+- **Up / down**: the temperature. **Left / right**: the fan. **Centre**: AUTO, and pressed again back to manual with the previous settings.
+- **Held**: windscreen defrost (up), rear defrost (down), recirculation / automatic air (left), A/C (right), the climate off (centre). The key of each one that is on is lit.
+- **By touch**: each half of a key does what it shows. AUTO held switches the climate off.
 
-While the pop-up is shown, the stars open no page and not Android Auto.
+It opens on the short press only: a long or double press of the same star runs its own shortcut. Press the star again or touch the screen beside it to close it; it also closes by itself after 8 s without a press, and in reverse. While it is shown, the stars open no page and not Android Auto.
 
-Settings › **Car** › *Steering wheel stars* › *MG4Dash joystick and climate popup* (on by default) turns these additions off and gives back the car's own joystick and pop-up.
+On a car where MG4Dash cannot take over, the car's pop-up stays, drawn in MG4Dash's style where it can be.
+
+Settings › **Car** › *Steering wheel stars* › *MG4Dash joystick and climate popup* (on by default) turns all this off and gives back the car's own joystick and pop-up. They are also back in maintenance mode and after MG4Dash is uninstalled.
 
 ### Volume bar
 
@@ -361,7 +364,9 @@ A camp mode for when you are away or sleeping in the car: long press the climate
 
 ![Energy page](docs/screenshots/energy.png)
 
-A see-through car with its battery at its real place, filling with the charge. Battery heating sits right above it, and the charge port and cable light up when plugged in. Around it: charging (start / stop, charge limit where the car applies it, current, time left, cable lock), scheduled charging, V2L (with what is left before the automatic stop), and consumption by period with the share of driving, climate, battery heating and accessories.
+A see-through car with its battery at its real place, filling with the charge. Battery heating sits right above it, and the charge port and cable light up when plugged in. Around it: charging (start / stop, charge limit on 64 and 77 kWh cars, current, time left, cable lock), scheduled charging, V2L (with what is left before the automatic stop), and consumption by period with the share of driving, climate, battery heating and accessories.
+
+The charge limit also has a handle on the battery: slide it with a finger, a bubble shows the value, and it is sent when the finger leaves. The battery of the **Simple** home has the same handle.
 
 The **battery** line under the car estimates the battery's health: while driving, MG4Dash measures the energy taken from the battery against the drop in %, and from a 15 % drop gives a dated measurement of the usable capacity. Its window (tap that line) sets the battery model and your own capacity when new. This is an estimate, not an official measurement. MG4Dash recognises the battery (51, 64 or 77 kWh) by itself from the pack voltage at rest, and shares it with MG4Link; choosing a model by hand in either app changes it in the other. *Reset the estimate* starts the health measurement again.
 
@@ -515,7 +520,7 @@ Choose one of up to five profiles at the top of **Settings** or from the *Profil
 - **Dashboard** includes the layout, widgets, shortcuts, appearance (background pictures included), media and radar preferences. Leave it off to keep the dashboard already on screen.
 - Dash applies **Driving aids** first, then **Driving**, **Dashboard** and **Comfort**. *Keep current* leaves an individual setting alone. *Read from the car…* copies selected readings into the editor. **Reapply profile** restores the saved values.
 - **Copy from…** copies selected categories and keeps the destination’s switches. **Duplicate profile** copies the categories and their switches. You can then associate the new profile with its own phone.
-- In **Settings › Car › Steering wheel stars**, assign a short, long or double press on **★ left** or **☆ right** to a profile, a Dash page, *Toggle Android Auto*, opening, closing or stopping all the windows, the heated seats or wheel (equipped cars), ACC / TJA in turn, the next lane keeping mode, a Home Assistant action if you’ve configured Home Assistant, or on SWI69 the [climate pop-up](#climate-pop-up-on-the-steering-wheel-swi69) (short press only).
+- In **Settings › Car › Steering wheel stars**, assign a short, long or double press on **★ left** or **☆ right** to a profile, a Dash page, *Toggle Android Auto*, opening, closing or stopping all the windows, the heated seats or wheel (equipped cars), ACC / TJA in turn, the next lane keeping mode, a Home Assistant action if you’ve configured Home Assistant, or the [climate pop-up](#climate-pop-up-on-the-steering-wheel) (short press only).
 
 ![Profile window](docs/screenshots/profile_window.png)
 
@@ -853,7 +858,7 @@ Release builds are shrunk, optimised and renamed with R8; what is looked up by n
 
 **Support**: MG4Dash is free and will stay free. If it is useful to you, you can leave a few euros on [Ko-fi](https://ko-fi.com/skittle6938). Entirely optional, thank you!
 
-**Licence**: free software under the [GNU General Public License v3](COPYING) or later, for every published version. Parts of the firmware detection and of the old firmwares' climate code are adapted from [MG4Control](https://github.com/SliDeeN/MG4Control) (GPL v3; earlier code under the MIT licence, notice in [licenses/MG4Control-MIT.txt](licenses/MG4Control-MIT.txt)). Personal project, not affiliated with SAIC / MG. Use at your own risk.
+**Licence**: free software under the [GNU General Public License v3](COPYING) or later, for every published version. Parts of the firmware detection and of the old firmwares' climate code are adapted from [MG4Control](https://github.com/SliDeeN/MG4Control) (GPL v3; earlier code under the MIT licence, notice in [licenses/MG4Control-MIT.txt](licenses/MG4Control-MIT.txt)). The MG iSMART requests follow [saic-python-client-ng](https://github.com/SAIC-iSmart-API/saic-python-client-ng) (MIT licence, notice in [licenses/saic-python-client-ng-MIT.txt](licenses/saic-python-client-ng-MIT.txt)). Personal project, not affiliated with SAIC / MG. Use at your own risk.
 
 <details>
 <summary>Appendix: MG4 battery capacities used by default</summary>

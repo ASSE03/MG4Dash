@@ -61,7 +61,7 @@
     <string name="wh_set_in_car">Régler cette étoile sur Clim dans les réglages de la voiture.</string>
     <string name="wh_set_none_in_car">Régler cette étoile sur aucune fonction dans les réglages de la voiture.</string>
     <string name="wh_climate_long">Joystick et popup clim MG4Dash</string>
-    <string name="wh_climate_long_desc">Volant sur la clim : centre appuyé à nouveau en AUTO, manuel ; centre maintenu, clim coupée ; haut ou bas maintenu, désembuage ; gauche, recyclage ; droite, A/C ; voyants sur le popup. Coupé : joystick et popup d\'origine.</string>
+    <string name="wh_climate_long_desc">MG4Dash ouvre le popup clim et le joystick règle la température, la ventilation et AUTO, sans changer le volume ni la station. Maintenu : haut ou bas, désembuage ; gauche, recyclage ; droite, A/C ; centre, clim coupée. Coupé : joystick et popup d\'origine.</string>
     <string name="wh_title">Touches étoile</string>
     <string name="wh_left">★ Étoile gauche</string>
     <string name="wh_right">☆ Étoile droite</string>
@@ -76,7 +76,7 @@
     <string name="wh_close_windows">Fermer toutes les vitres</string>
     <string name="wh_stop_windows">Arrêter les vitres</string>
     <string name="wh_configure">Configurer les raccourcis</string>
-    <string name="wh_service_desc">Lit la touche étoile du volant identifiée dans MG4Dash.</string>
+    <string name="wh_service_desc">Lit les étoiles et le joystick du volant pour les raccourcis et le popup clim de MG4Dash. Il ne lit pas l\'écran.</string>
     <string name="app_name">MG4Dash</string>
     <string name="title_climate">CLIMATISATION</string>
     <string name="title_energy">ÉNERGIE</string>
@@ -196,6 +196,35 @@
     <string name="cl_eco_link">Suivre le mode ECO</string>
     <string name="cl_stock">Écran clim d\'origine  ›</string>
     <string name="cl_outside">Extérieur %1$d°</string>
+    <string name="cl_inside">Intérieur %1$s</string>
+    <string name="cl_in">Int. %1$s</string>
+    <string name="cl_out">Ext. %1$s</string>
+    <string name="cabin_title">Température intérieure</string>
+    <string name="cabin_desc">Affichée avec la climatisation, à côté de la consigne. La voiture ne la donne pas à son écran : elle vient de la source choisie ici. Elle ne remplace jamais la température extérieure ni la météo, et rien n\'est lu tant qu\'elle n\'est pas à l\'écran.</string>
+    <string name="cabin_src_ble">Thermomètre Bluetooth</string>
+    <string name="cabin_now">Valeur actuelle</string>
+    <string name="cabin_reading">Lecture…</string>
+    <string name="cabin_no_value">Cette source ne donne pas de température intérieure pour l\'instant</string>
+    <string name="cabin_offline">Pas de réponse de MG : MG4Dash réessaiera tout seul</string>
+    <string name="cabin_refused">MG a refusé le compte : vérifiez la région, le compte et le mot de passe. MG4Dash ne réessaie pas tout seul avant un jour.</string>
+    <string name="cabin_taken">Le compte est ouvert sur un autre appareil, le téléphone le plus souvent : MG4Dash le rouvrira dans quelques minutes</string>
+    <string name="cabin_silent">Pas de signal du thermomètre : vérifiez sa pile et qu\'il est bien dans la voiture</string>
+    <string name="cabin_bt_off">Le Bluetooth est coupé, ou ne capte pas les thermomètres sur cet écran</string>
+    <string name="cabin_region">Région du compte</string>
+    <string name="cabin_europe">Europe</string>
+    <string name="cabin_account">Compte MG iSMART</string>
+    <string name="cabin_account_desc">Adresse e-mail, ou numéro de téléphone avec son indicatif (+33…). Un compte ne peut être ouvert qu\'à un seul endroit : avec celui de votre téléphone, MG4Dash et l\'appli se déconnecteraient l\'un l\'autre. Le mieux : dans l\'appli du téléphone, partagez la voiture avec un second compte MG iSMART, et utilisez celui-là ici.</string>
+    <string name="cabin_password">Mot de passe</string>
+    <string name="cabin_password_desc">Gardé chiffré dans cette voiture seulement, jamais dans une sauvegarde ni sur une clé USB</string>
+    <string name="cabin_not_kept">Cet écran ne peut pas chiffrer le compte : rien n\'a été gardé</string>
+    <string name="cabin_phone_code">Saisissez une adresse e-mail, ou un numéro de téléphone qui commence par son indicatif (+33…)</string>
+    <string name="cabin_ismart_desc">Accès non officiel, que MG peut fermer du jour au lendemain. MG4Dash ne fait que lire l\'état de la voiture, sans rien commander.</string>
+    <string name="cabin_forget">Effacer le compte de cette voiture</string>
+    <string name="cabin_forget_ask">Le compte et son mot de passe sont effacés de cette voiture. Votre compte MG iSMART lui-même ne change pas.</string>
+    <string name="cabin_sensor">Capteur Home Assistant</string>
+    <string name="cabin_no_sensor">Home Assistant n\'a aucun capteur de température</string>
+    <string name="cabin_ble_desc">Laissé dans la voiture, il est capté sans appairage et sans internet. Modèles reconnus : Shelly BLU H&amp;T et autres au format BTHome, Xiaomi avec le firmware ATC ou pvvx, Govee H5072 et H5075, SwitchBot Meter, RuuviTag.</string>
+    <string name="cabin_ble_listening">Thermomètres autour de vous, à mesure qu\'ils sont captés : attendez le vôtre jusqu\'à une minute</string>
     <string name="cl_calibrating">Calibrage des limites…</string>
     <string name="en_stock">Appli Énergie d\'origine  ›</string>
     <string name="en_charging">RECHARGE</string>
@@ -219,7 +248,7 @@
     <string name="cc_curve_title">CONSOMMATION (%1$s)</string>
     <string name="en_power">Puissance %1$s kW</string>
     <string name="en_ends_in">fin dans %1$d h %2$02d</string>
-    <string name="en_no_limit" formatted="false">Pas de limite : charge jusqu\'à 100 %.</string>
+    <string name="en_no_limit">Pas de limite</string>
     <string name="en_car_only">Limite transmise à la voiture uniquement</string>
     <string name="en_drive">Conduite</string>
     <string name="en_climate">Climatisation</string>
@@ -451,8 +480,8 @@
     <string name="st_update_checking">Vérification…</string>
     <string name="st_update_error">Impossible de joindre GitHub ou de télécharger la mise à jour.</string>
     <string name="st_update_no_internet">Pas d\'accès internet : l\'autoradio ne joint aucun serveur (Wi-Fi ou données mobiles).</string>
-    <string name="st_update_rate_limited">GitHub limite les vérifications depuis cette connexion. Réessayez après %1$s.</string>
-    <string name="st_update_rate_limited_later">GitHub limite les vérifications depuis cette connexion. Réessayez plus tard ou avec une autre connexion.</string>
+    <string name="st_update_rate_limited">GitHub limite les vérifications depuis cette connexion. Patientez quelques minutes puis réessayez après %1$s.</string>
+    <string name="st_update_rate_limited_later">GitHub limite les vérifications depuis cette connexion. Patientez quelques minutes puis réessayez, ou utilisez une autre connexion.</string>
     <string name="st_update_clock">Connexion sécurisée à GitHub refusée : vérifiez la date et l\'heure de la voiture.</string>
     <string name="st_update_busy">Une mise à jour est déjà en cours…</string>
     <string name="upd_data_warning">Cette mise à jour télécharge %1$s Mo de données : de préférence en Wi-Fi depuis un partage de connexion, ou par USB si possible.</string>
@@ -1090,6 +1119,7 @@
     <string name="sc_charge_lock">Verrou de prise</string>
     <string name="sc_wheel_heat">Volant chauffant</string>
     <string name="sc_battery_heat">Préchauffage batterie</string>
+    <string name="sc_charge_limit">Limite de charge</string>
     <string name="sc_on">Allumé</string>
     <string name="sc_off">Éteint</string>
     <string name="sc_active">Activé</string>
@@ -1632,7 +1662,6 @@
     <string name="sr_wh_lux18_sub">Enjoliveur Luxury</string>
     <string name="sr_wh_xp18">18″ XPower</string>
     <string name="sr_wh_xp18_sub">Étriers orange</string>
-    <string name="sr_limit_at">limite %1$d %%</string>
     <string name="sr_car_stops_at">La voiture s\'arrête à %1$d %%</string>
     <string name="cl_side_hint">Appui long : conduite à gauche ou à droite</string>
     <string name="cl_side_title">Poste de conduite</string>
@@ -1726,6 +1755,8 @@
     <string name="wc_wake_label">Page éveillée après un appui</string>
     <string name="wc_conn">Barre de connexion</string>
     <string name="wc_double_tap_short">Double appui</string>
+    <string name="wc_direct_touch">Accès direct</string>
+    <string name="wc_direct_touch_alone">Ne gardez que cette carte dans cette case pour l\'accès direct</string>
     <string name="st_lang_formats">Langue et formats</string>
     <string name="st_lang_formats_desc">Langue, unités, pression des pneus et horloge</string>
     <string name="st_language">Langue</string>
@@ -2125,4 +2156,11 @@
     <string name="tu_quick_t">Les trois raccourcis</string>
     <string name="tu_quick_1">Sous le média. Appui long sur l\'un d\'eux pour le choisir : un contact, une appli, une action Home Assistant ou une tuile du menu de raccourcis.</string>
     <string name="tu_climate_3">Page Climatisation : si le volant est chauffant, le bouton en son centre allume ou éteint le chauffage.</string>
+    <string name="st_upd_all_count">Tout mettre à jour (%1$d)</string>
+    <string name="st_upd_all_title">Mettre à jour %1$d applications</string>
+    <string name="st_upd_all_dash_note">(redémarre l\'écran)</string>
+    <string name="st_upd_all_size">Téléchargement total : %1$s Mo. De préférence en Wi-Fi depuis un partage de connexion.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Toutes les applis sont à jour.</string>
+    <string name="st_upd_all_failed">Échec sur %1$s : %2$s (séquence arrêtée)</string>
 </resources>

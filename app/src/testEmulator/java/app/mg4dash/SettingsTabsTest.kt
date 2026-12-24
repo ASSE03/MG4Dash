@@ -43,7 +43,7 @@ class SettingsTabsTest {
         R.string.st_sound_boot_trigger, R.string.st_lang_formats, R.string.st_own_keyboard, R.string.bg_home_dark, R.string.bg_home_light, R.string.bg_splash,
         R.string.du_tab, R.string.st_tab_windows, R.string.wh_title, R.string.du_radars, R.string.st_check_updates, R.string.st_replace, R.string.st_valet, R.string.st_update_auto, R.string.st_update_beta,
         R.string.un_button, R.string.bk_save, R.string.bk_restore, R.string.bk_history, R.string.bk_token, R.string.st_compat_run, R.string.st_log,
-        R.string.st_adb_start,
+        R.string.st_adb_start, R.string.cabin_title,
     )
 
     @Test fun everySettingOnce() {
@@ -54,6 +54,26 @@ class SettingsTabsTest {
             val label = a.getString(id, "").substringBefore("%").trimEnd(' ', ':', ' ', ' ', '…', '›')
             assertEquals("« $label » once", 1, all.count { it == label || it.startsWith(label) && (it.length - label.length) <= 3 })
         }
+    }
+
+    /** A choice said inside a row's line (22/12): « non » and not « nON », and the names keep their capital: « USB », « CarPlay ». */
+    @Test fun aChoiceInsideALineIsWellWritten() {
+        val fine = setOf("kWh", "iSMART")
+        for (language in AppLanguage.CODES) {
+            RuntimeEnvironment.setQualifiers("$language-w1920dp-h720dp-land-mdpi")
+            for ((seats, source, model) in listOf(Triple(0, 3, "ecmwf_ifs025"), Triple(1, 4, "meteofrance_seamless"), Triple(2, 5, ""))) {
+                prefs.raw.edit().clear().putBoolean("vertical_dock", true).putInt("heated_seats", seats).putInt("start_source", source).putString("weather_model", model).commit()
+                val c = Robolectric.buildActivity(SettingsActivity::class.java, android.content.Intent().putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_CAR)).setup().also { idle() }
+                val lines = texts(c.get().window.decorView)
+                val words = lines.flatMap { it.split(' ', '\u00a0', '\u202f') }
+                assertEquals("$language: a capital after a small letter", emptyList<String>(), words.filter { Regex("^\\p{Ll}\\p{Lu}").containsMatchIn(it) && it !in fine })
+                val name = listOf("Bluetooth", "USB", "CarPlay / Android Auto")[source - 3]
+                assertTrue("$language: $name in ${lines.joinToString(" | ")}", lines.any { name in it })
+                if (model == "meteofrance_seamless") assertTrue("$language: Météo-France", lines.any { "Météo-France" in it })
+                c.pause().stop().destroy()
+            }
+        }
+        prefs.raw.edit().clear().commit()
     }
 
     /** Startup sound: its switch on the row, the file, the test and the volume in the window the row opens. */
@@ -201,7 +221,7 @@ class SettingsTabsTest {
         prefs.raw.edit().clear().putBoolean("vertical_dock", true).putInt("theme_mode", theme).putInt("theme_style", style).commit()
         val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().get().also { idle() }
         fun all(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
-        val rows = listOf("climate" to a.getString(R.string.wc_kind_climate), "windows" to a.getString(R.string.st_tab_windows), "wheel" to a.getString(R.string.wh_title),
+        val rows = listOf("climate" to a.getString(R.string.wc_kind_climate), "windows" to a.getString(R.string.st_tab_windows), "cabin_temp" to a.getString(R.string.cabin_title), "wheel" to a.getString(R.string.wh_title),
             "radar" to a.getString(R.string.du_radars), "energy" to a.getString(R.string.st_energy_charging), "battery" to a.getString(R.string.vh_battery),
             "media" to a.getString(R.string.st_media_radio), "weather" to a.getString(R.string.st_weather), "ha" to "Home Assistant",
             "formats" to a.getString(R.string.st_lang_formats), "data" to a.getString(R.string.du_tab), "sound" to a.getString(R.string.st_sound_boot_trigger))

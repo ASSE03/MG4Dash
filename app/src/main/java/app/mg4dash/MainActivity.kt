@@ -47,6 +47,8 @@ import app.mg4dash.system.Log
 import app.mg4dash.system.Prefs
 import app.mg4dash.weather.WeatherRepo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -333,7 +335,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         Card.entries.forEach { card ->
             val h = app.mg4dash.cards.HomeCards.create(card, this) ?: when (card) {
                 // The climate (pinch mode v2): a card like the others, swiped with the other cards of its place
-                Card.CLIMATE -> host(card, climatePanel, false, { if (it) renderClimate(CarBridge.state.value) }, ::climateOptions, ::climateOptionsClosed)
+                Card.CLIMATE -> host(card, climatePanel, false, { climateShown.value = it; if (it) renderClimate(CarBridge.state.value) }, ::climateOptions, ::climateOptionsClosed)
                 Card.MAP -> host(card, b.mapCard, false, { on ->
                     if (!on) setMapFullscreen(false)
                     applyMapApp(on)
@@ -474,6 +476,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         applyFog()
         applyBigForms()
         frames.values.forEach { showFrame(it) }
+        syncMapPan()
         // Cards left out: nothing of theirs runs
         Card.entries.filter { frameOf(it) == null && !(it == Card.WEB && webDetached) && !(it == Card.MAP && mapDetached) }.forEach { cardShown(it, false) }
     }
@@ -530,14 +533,21 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     }
 
     /** A place's own swipes: not in full screen, nor over a web page or an app (at rest, [restTouch] takes them). */
-    private fun slotSwipes(f: SlotFrame) = f.cards.size >= 2 && hiddenForMap == null && !covering(f)
+    private fun slotSwipes(f: SlotFrame) = f.cards.size >= 2 && hiddenForMap == null && f.shown != Card.WEB && f.shown != Card.MAP
+
+    /** Card alone in its place with direct touches on (#259): touches go straight to the app or map without waking it first. */
+    private fun directTouch(f: SlotFrame) = f.cards.size == 1 && when (f.shown) {
+        Card.MAP -> prefs.mapDirectTouch
+        Card.WEB -> prefs.webDirectTouch
+        else -> false
+    }
 
     /**
      * A web page, an app or the map fills the card and takes its touches once woken (#41, #97, #98): at rest a
      * one-finger swipe changes card, a touch wakes it. The map too (14/11), as the web app and the apps:
      * no more two fingers to move it.
      */
-    private fun covering(f: SlotFrame) = restsUntilTouched(f.shown)
+    private fun covering(f: SlotFrame) = restsUntilTouched(f.shown, directTouch(f))
 
     /** The page or the app of [f] gone (another card shown): it is at rest again. */
     private fun updateToggle(f: SlotFrame) {
@@ -625,7 +635,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
      * touches are taken by [restTouch] (swipe between cards, a touch wakes it).
      */
     private fun syncMapPan() {
-        mapCard.oneFingerPan = awake?.shown == Card.MAP || hiddenForMap != null || floatMap?.floating == true
+        mapCard.oneFingerPan = frameOf(Card.MAP)?.let(::directTouch) == true || awake?.shown == Card.MAP || hiddenForMap != null || floatMap?.floating == true
     }
 
     /** The map's recentre button, which works at rest too. */
@@ -1308,7 +1318,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         // climate page, a long press the climate's settings (calibration of the displayed temperature)
         val tempZone = b.temp.parent as LinearLayout
         tempZone.minimumHeight = b.tempDown.layoutParams.height
-        listOf<View>(tempZone, b.temp, b.climOutside).forEach { v ->
+        listOf<View>(tempZone, b.temp, b.climInside, b.climOutside).forEach { v ->
             v.setOnClickListener { startActivity(Intent(this, ClimateActivity::class.java)) }
             v.setOnLongClickListener { climateSettings(); true }
         }
@@ -1368,10 +1378,22 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b.temp.put(if (on || s.driverTemp != null) VehicleState.tempLabel(s.driverTemp) else getString(R.string.no_data))
         b.temp.setTextColor(color(if (on) R.color.text_value else R.color.text_disabled))
         renderClimateFx(s)
+        // The temperature inside, if a source was chosen for it (#251): a line of its own where the card has the height,
+        // else before the outside one, both in short words
+        val inside = insideText.takeIf { !s.calibrating }
+        val joined = inside != null && !insideOwnLine()
+        b.climInside.visibility = if (inside != null && !joined) View.VISIBLE else View.GONE
+        b.climInside.put(inside?.let { getString(R.string.cl_inside, it) })
+        b.climOutside.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (joined) 22f else 24f)
+        val dot = if (joined) " · " else "  ·  "
         // With the outside temperature, the mode as the shortcut tile shows it: heating or cooling (#122)
         val mode = if (s.calibrating) null else app.mg4dash.ui.ShortcutTiles.climateMode(this, s)
-        val outsideText = if (s.calibrating) getString(R.string.cl_calibrating) else s.outsideTemp?.let { getString(R.string.cl_outside, Math.round(it)) } ?: ""
-        b.climOutside.put(if (mode == null) outsideText else android.text.TextUtils.concat(outsideText, if (outsideText.isEmpty()) "" else "  ·  ",
+        val outsideText = when {
+            s.calibrating -> getString(R.string.cl_calibrating)
+            joined -> listOfNotNull(getString(R.string.cl_in, inside), s.outsideTemp?.let { getString(R.string.cl_out, "${Math.round(it)}°") }).joinToString(dot)
+            else -> s.outsideTemp?.let { getString(R.string.cl_outside, Math.round(it)) } ?: ""
+        }
+        b.climOutside.put(if (mode == null) outsideText else android.text.TextUtils.concat(outsideText, if (outsideText.isEmpty()) "" else dot,
             app.mg4dash.ui.ShortcutTiles.modeText(this, mode, b.climOutside.currentTextColor, b.climOutside.textSize.toInt())))
         // In AUTO mode the car reports a meaningless speed (often the maximum):
         // show "AUTO" and a greyed gauge rather than a misleading level.
@@ -1441,6 +1463,17 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         b.climateCard.alpha = if (known) 1f else 0.6f
     }
 
+
+    /** The temperature inside as written ("21°"); null: no source chosen for it, nothing shown (#251). */
+    private var insideText: String? = null
+    /** The climate card in sight on this home: what starts and stops the readings of the temperature inside. */
+    private val climateShown = MutableStateFlow(false)
+
+    /**
+     * Height for a third line under the set temperature: not in Grand affichage, nor with the bottom bar, the heated
+     * seats' line or the connection icons in the card.
+     */
+    private fun insideOwnLine() = !slotLayout.big && builtVertical && !CarBridge.heatingShown(this) && connFrame?.cards?.contains(Card.CLIMATE) != true
 
     /** Recirculation really active (HVAC_RECIRC_ON), read every 5 s; null if the car does not provide it. */
     @Volatile private var actualRecirc: Boolean? = null
@@ -2057,7 +2090,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private val pinchToEdit by lazy {
         app.mg4dash.ui.PinchToEdit(this, excluded = { x, y ->
             frames.values.any { f ->
-                val zooms = f.shown == Card.MAP || covering(f)
+                val zooms = f.shown == Card.MAP || f.shown == Card.WEB
                 val at = IntArray(2).also { f.box.getLocationInWindow(it) }
                 zooms && x >= at[0] && x < at[0] + f.box.width && y >= at[1] && y < at[1] + f.box.height
             }
@@ -2930,6 +2963,12 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
                         if (quiet != shown) { shown = quiet; renderClimate(s); renderEnergy(s, ConsumptionEstimator.average.value); stackAuto(s) }
                     }
                 }
+                // The temperature inside: read only while the climate card is in sight, and only if a source was chosen (#251)
+                launch {
+                    climateShown.collectLatest { on ->
+                        if (on) app.mg4dash.climate.CabinTemp.follow(this@MainActivity) { insideText = it; renderClimate(CarBridge.state.value) }
+                    }
+                }
                 launch { ConsumptionEstimator.average.collect { renderEnergy(CarBridge.state.value, it) } }
                 launch { app.mg4dash.energy.ChargeLog.live.collect { renderCharge() } }
                 // The card contract's cards: shown while home is in sight, stopped when it goes
@@ -2990,7 +3029,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     internal companion object {
         /** What waits for a touch before taking the touches: the web app, an app and the map (14/11). */
-        internal fun restsUntilTouched(shown: Card?) = shown == Card.WEB || shown == Card.MAP
+        internal fun restsUntilTouched(shown: Card?, direct: Boolean = false) = !direct && (shown == Card.WEB || shown == Card.MAP)
         private const val KEY_MAP_FULL = "map_full"
         /** Width of the consumption's logo, in text sizes: before the kWh/100, before the km (#29). */
         private const val CONS_ICON = 0.8f

@@ -61,7 +61,7 @@
     <string name="wh_set_in_car">Bu yıldızı aracın ayarlarında Klima olarak ayarlayın.</string>
     <string name="wh_set_none_in_car">Bu yıldızı aracın ayarlarında işlev yok olarak ayarlayın.</string>
     <string name="wh_climate_long">MG4Dash joystick ve klima penceresi</string>
-    <string name="wh_climate_long_desc">Direksiyon klimadayken: AUTO\'da ortaya tekrar basılırsa manuel; orta basılı, klima kapalı; yukarı veya aşağı basılı, buğu çözme; sol, iç hava; sağ, A/C; pencerede göstergeler. Kapalı: aracın kendi joystick\'i ve penceresi.</string>
+    <string name="wh_climate_long_desc">Klima penceresini MG4Dash açar; joystick sıcaklığı, fanı ve AUTO\'yu ayarlar, ses ve istasyon değişmez. Basılı tutunca: yukarı veya aşağı, buğu çözme; sol, iç hava; sağ, A/C; orta, klima kapalı. Kapalı: aracın kendi joystick\'i ve penceresi.</string>
     <string name="wh_title">Direksiyondaki yıldız tuşları</string>
     <string name="wh_left">★ Sol yıldız</string>
     <string name="wh_right">☆ Sağ yıldız</string>
@@ -76,7 +76,7 @@
     <string name="wh_close_windows">Tüm camları kapat</string>
     <string name="wh_stop_windows">Camları durdur</string>
     <string name="wh_configure">Kısayolları ayarla</string>
-    <string name="wh_service_desc">MG4Dash’te tanımlanan direksiyon yıldız tuşunu okur.</string>
+    <string name="wh_service_desc">MG4Dash’in kısayolları ve klima penceresi için direksiyondaki yıldız tuşlarını ve joystick’i okur. Ekranı okumaz.</string>
     <string name="app_name">MG4Dash</string>
     <string name="title_climate">KLİMA</string>
     <string name="title_energy">ENERJİ</string>
@@ -196,6 +196,35 @@
     <string name="cl_eco_link">ECO modunu izle</string>
     <string name="cl_stock">Orijinal klima ekranı  ›</string>
     <string name="cl_outside">Dış %1$d°</string>
+    <string name="cl_inside">İç %1$s</string>
+    <string name="cl_in">İç %1$s</string>
+    <string name="cl_out">Dış %1$s</string>
+    <string name="cabin_title">İç sıcaklık</string>
+    <string name="cabin_desc">Klimada, ayarlanan sıcaklığın yanında gösterilir. Araç bunu ekranına vermez: burada seçilen kaynaktan gelir. Dış sıcaklığın veya hava durumunun yerine hiçbir zaman geçmez; ekranda değilken hiçbir şey okunmaz.</string>
+    <string name="cabin_src_ble">Bluetooth termometre</string>
+    <string name="cabin_now">Güncel değer</string>
+    <string name="cabin_reading">Okunuyor…</string>
+    <string name="cabin_no_value">Bu kaynak şu anda iç sıcaklık vermiyor</string>
+    <string name="cabin_offline">MG yanıt vermiyor: MG4Dash kendiliğinden yeniden deneyecek</string>
+    <string name="cabin_refused">MG hesabı reddetti: bölgeyi, hesabı ve şifreyi kontrol edin. MG4Dash bir gün geçmeden kendiliğinden yeniden denemez.</string>
+    <string name="cabin_taken">Hesap başka bir cihazda, çoğunlukla telefonda açık: MG4Dash birkaç dakika içinde yeniden açacak</string>
+    <string name="cabin_silent">Termometreden sinyal yok: pilini ve araçta olduğunu kontrol edin</string>
+    <string name="cabin_bt_off">Bluetooth kapalı veya burada termometreleri alamıyor</string>
+    <string name="cabin_region">Hesabın bölgesi</string>
+    <string name="cabin_europe">Avrupa</string>
+    <string name="cabin_account">MG iSMART hesabı</string>
+    <string name="cabin_account_desc">E-posta adresi veya ülke koduyla telefon numarası (+90…). Bir hesap yalnızca tek yerde açık olabilir: telefonunuzdaki hesapla MG4Dash ve uygulama birbirinin oturumunu kapatır. En iyisi: telefon uygulamasında aracı ikinci bir MG iSMART hesabıyla paylaşın ve burada onu kullanın.</string>
+    <string name="cabin_password">Şifre</string>
+    <string name="cabin_password_desc">Yalnızca bu araçta şifrelenmiş olarak saklanır, hiçbir zaman yedekte veya USB bellekte değil</string>
+    <string name="cabin_not_kept">Bu ekran hesabı şifreleyemiyor: hiçbir şey saklanmadı</string>
+    <string name="cabin_phone_code">Bir e-posta adresi veya ülke koduyla başlayan bir telefon numarası yazın (+90…)</string>
+    <string name="cabin_ismart_desc">Resmî olmayan erişim: MG istediği an kapatabilir. MG4Dash yalnızca aracın durumunu okur, hiçbir şeye kumanda etmez.</string>
+    <string name="cabin_forget">Hesabı bu araçtan sil</string>
+    <string name="cabin_forget_ask">Hesap ve şifresi bu araçtan silinir. MG iSMART hesabınızın kendisi değişmez.</string>
+    <string name="cabin_sensor">Home Assistant sensörü</string>
+    <string name="cabin_no_sensor">Home Assistant\'ta sıcaklık sensörü yok</string>
+    <string name="cabin_ble_desc">Araçta bırakılır; eşleştirme ve internet olmadan alınır. Tanınan modeller: Shelly BLU H&amp;T ve BTHome biçimindeki diğerleri, ATC veya pvvx yazılımlı Xiaomi, Govee H5072 ve H5075, SwitchBot Meter, RuuviTag.</string>
+    <string name="cabin_ble_listening">Yakındaki termometreler, alındıkça: sizinkini bir dakikaya kadar bekleyin</string>
     <string name="cl_calibrating">Sınırlar ayarlanıyor…</string>
     <string name="en_stock">Orijinal Enerji uygulaması  ›</string>
     <string name="en_charging">ŞARJ</string>
@@ -219,7 +248,7 @@
     <string name="cc_curve_title">TÜKETİM (%1$s)</string>
     <string name="en_power">Güç %1$s kW</string>
     <string name="en_ends_in">%1$d sa %2$02d içinde biter</string>
-    <string name="en_no_limit" formatted="false">Sınır yok: %100\'e kadar şarj eder.</string>
+    <string name="en_no_limit">Sınır yok</string>
     <string name="en_car_only">Sınır yalnızca araca gönderildi</string>
     <string name="en_drive">Sürüş</string>
     <string name="en_climate">Klima</string>
@@ -451,8 +480,8 @@
     <string name="st_update_checking">Kontrol ediliyor…</string>
     <string name="st_update_error">GitHub\'a ulaşılamadı veya güncelleme indirilemedi.</string>
     <string name="st_update_no_internet">İnternet erişimi yok: multimedya sistemi hiçbir sunucuya ulaşamıyor (Wi-Fi veya mobil veri).</string>
-    <string name="st_update_rate_limited">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. %1$s sonrasında tekrar deneyin.</string>
-    <string name="st_update_rate_limited_later">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Daha sonra veya başka bir bağlantıyla tekrar deneyin.</string>
+    <string name="st_update_rate_limited">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Birkaç dakika bekleyip %1$s sonrasında tekrar deneyin.</string>
+    <string name="st_update_rate_limited_later">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Birkaç dakika bekleyip tekrar deneyin veya başka bir bağlantı kullanın.</string>
     <string name="st_update_clock">GitHub\'a güvenli bağlantı reddedildi: aracın tarih ve saatini kontrol edin.</string>
     <string name="st_update_busy">Bir güncelleme zaten sürüyor…</string>
     <string name="upd_data_warning">Bu güncelleme %1$s MB veri indirir: tercihen bir erişim noktasından Wi-Fi ile veya mümkünse USB ile.</string>
@@ -1090,6 +1119,7 @@
     <string name="sc_charge_lock">Şarj kilidi</string>
     <string name="sc_wheel_heat">Isıtmalı direksiyon</string>
     <string name="sc_battery_heat">Batarya ön ısıtma</string>
+    <string name="sc_charge_limit">Şarj sınırı</string>
     <string name="sc_on">Açık</string>
     <string name="sc_off">Kapalı</string>
     <string name="sc_active">Açık</string>
@@ -1632,7 +1662,6 @@
     <string name="sr_wh_lux18_sub">Luxury kapağı</string>
     <string name="sr_wh_xp18">18″ XPower</string>
     <string name="sr_wh_xp18_sub">Turuncu kaliperler</string>
-    <string name="sr_limit_at">sınır %%%1$d</string>
     <string name="sr_car_stops_at">Araç %%%1$d\'de durur</string>
     <string name="cl_side_hint">Uzun bas: soldan veya sağdan direksiyon</string>
     <string name="cl_side_title">Sürüş konumu</string>
@@ -1726,6 +1755,8 @@
     <string name="wc_wake_label">Dokunmadan sonra sayfa açık</string>
     <string name="wc_conn">Bağlantı çubuğu</string>
     <string name="wc_double_tap_short">Çift dokunma</string>
+    <string name="wc_direct_touch">Doğrudan dokunma</string>
+    <string name="wc_direct_touch_alone">Doğrudan dokunma için bu alanda yalnızca bu kartı bırakın</string>
     <string name="st_lang_formats">Dil ve biçimler</string>
     <string name="st_lang_formats_desc">Dil, birimler, lastik basıncı ve saat</string>
     <string name="st_language">Dil</string>
@@ -2125,4 +2156,11 @@
     <string name="tu_quick_t">Üç kısayol</string>
     <string name="tu_quick_1">Medyanın altında. Seçmek için birine uzun basın: bir kişi, bir uygulama, bir Home Assistant eylemi veya kısayol menüsünden bir düğme.</string>
     <string name="tu_climate_3">Klima sayfası: direksiyon ısıtmalıysa ortasındaki düğme ısıtmayı açar veya kapatır.</string>
+    <string name="st_upd_all_count">Tümünü güncelle (%1$d)</string>
+    <string name="st_upd_all_title">%1$d uygulamayı güncelle</string>
+    <string name="st_upd_all_dash_note">(ekranı yeniden başlatır)</string>
+    <string name="st_upd_all_size">Toplam indirme: %1$s MB. Tercihen bir erişim noktasından Wi-Fi ile.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Tüm uygulamalar güncellendi.</string>
+    <string name="st_upd_all_failed">%1$s başarısız: %2$s (işlem durduruldu)</string>
 </resources>

@@ -2,6 +2,18 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.3-beta6 (2026-12-24)
+
+## What's new
+
+- **Speed camera alerter on phone hotspots**: Overpass requests now resolve DNS directly on the selected Wi-Fi network, prefer IPv4 before IPv6, and try every returned address in turn instead of failing on a single unreachable IPv6 address.
+
+## 1.9.3-beta5 (2026-12-24)
+
+## What's new
+
+- **Bottom bar aligned with the vertical bar and MG4Radio**: the horizontal bottom bar now uses the same order (**Home, Vehicle, Energy, Climate, Phone, Android Auto / CarPlay, Settings**) and the same neutral projection icon for both Android Auto and CarPlay (another third-party app keeps its icon in greyscale).
+
 ## 1.9.3-beta4 (2026-12-23)
 
 ## What's new

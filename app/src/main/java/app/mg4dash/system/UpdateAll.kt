@@ -24,11 +24,33 @@ object UpdateAll {
     data class Item(val target: Target, val name: String, val release: Updater.Release)
     enum class Step { DOWNLOADING, INSTALLING }
 
+    sealed class ItemState {
+        object Queued : ItemState()
+        data class Downloading(val pct: Int) : ItemState()
+        object Downloaded : ItemState()
+        object Installing : ItemState()
+        object Done : ItemState()
+        data class Failed(val message: String) : ItemState()
+    }
+
     sealed class Status {
         object Idle : Status()
-        data class Running(val index: Int, val total: Int, val current: Item, val step: Step, val pct: Int) : Status()
+        data class Running(
+            val index: Int,
+            val total: Int,
+            val current: Item,
+            val step: Step,
+            val pct: Int,
+            val items: Map<Target, ItemState> = emptyMap(),
+            val versions: Map<Target, String> = emptyMap(),
+        ) : Status()
         object Done : Status()
-        data class Failed(val item: Item, val message: String) : Status()
+        data class Failed(
+            val item: Item,
+            val message: String,
+            val items: Map<Target, ItemState> = emptyMap(),
+            val versions: Map<Target, String> = emptyMap(),
+        ) : Status()
         val running: Boolean get() = this is Running
     }
 
@@ -36,6 +58,8 @@ object UpdateAll {
     val status: StateFlow<Status> = _status
     private val busy = AtomicBoolean(false)
     val running: Boolean get() = busy.get()
+
+    internal fun setStatusForTest(s: Status) { _status.value = s }
 
     internal var installTimeoutMs: Long = 120_000L
     internal var allowed: (Context) -> Boolean = { InstallGate.allowed(it) }
@@ -52,7 +76,8 @@ object UpdateAll {
     internal var setLinkListener: (((Boolean) -> Unit)?) -> Unit = { AirlinkUpdater.listener = it }
     internal var beginLink: () -> Boolean = { AirlinkUpdater.begin() }
     internal var endLink: () -> Unit = { AirlinkUpdater.end() }
-    internal var startDash: (Context, Updater.Release) -> Boolean = { ctx, r -> Updater.start(ctx, r) }
+    internal var downloadDash: (Context, Updater.Release, (Int) -> Unit) -> File = { ctx, r, p -> Updater.download(ctx, r, progress = p) }
+    internal var startDash: (Context, Updater.Release, File) -> Boolean = { ctx, r, apk -> Updater.startLocal(ctx, r, apk) }
     internal var dashState: () -> StateFlow<Updater.State> = { Updater.state }
     internal var background: (() -> Unit) -> Unit = { Thread(it, "update-all").start() }
 
@@ -76,14 +101,20 @@ object UpdateAll {
             Log.i(TAG, "update all already running, ignored")
             return false
         }
-        _status.value = Status.Running(0, queue.size, queue[0], Step.DOWNLOADING, 0)
+        val states = LinkedHashMap<Target, ItemState>().apply {
+            for (it in queue) put(it.target, ItemState.Queued)
+        }
+        val versions = queue.associate { it.target to it.release.version }
+        _status.value = Status.Running(0, queue.size, queue[0], Step.DOWNLOADING, 0, states.toMap(), versions)
         background {
             try {
-                runQueue(app, queue)
+                runQueue(app, queue, states, versions)
             } catch (e: Throwable) {
                 Log.w(TAG, "unexpected error: ${e.message}")
                 val cur = (_status.value as? Status.Running)?.current ?: queue.first()
-                _status.value = Status.Failed(cur, errorMessage(app, e))
+                val msg = errorMessage(app, e)
+                states[cur.target] = ItemState.Failed(msg)
+                _status.value = Status.Failed(cur, msg, states.toMap(), versions)
             } finally {
                 busy.set(false)
             }
@@ -91,96 +122,155 @@ object UpdateAll {
         return true
     }
 
-    private fun runQueue(app: Context, queue: List<Item>) {
-        for ((index, item) in queue.withIndex()) {
-            val ok = when (item.target) {
-                Target.RADIO -> runPackage(
-                    app, index, queue.size, item,
-                    download = downloadRadio,
-                    install = installRadio,
-                    getListener = getRadioListener,
-                    setListener = setRadioListener,
-                    begin = { true },
-                    end = {},
-                )
-                Target.LINK -> runPackage(
-                    app, index, queue.size, item,
-                    download = downloadLink,
-                    install = installLink,
-                    getListener = getLinkListener,
-                    setListener = setLinkListener,
-                    begin = beginLink,
-                    end = endLink,
-                )
-                Target.DASH -> runDash(app, index, queue.size, item)
+    private fun runQueue(
+        app: Context,
+        queue: List<Item>,
+        states: LinkedHashMap<Target, ItemState>,
+        versions: Map<Target, String>,
+    ) {
+        var linkLocked = false
+        var linkHandedOver = false
+        try {
+            // Phase 1: download all APKs while the network (e.g. phone Wi-Fi hotspot) is still up
+            val downloaded = mutableMapOf<Target, File>()
+            for ((index, item) in queue.withIndex()) {
+                if (item.target == Target.LINK) {
+                    if (!beginLink()) {
+                        val msg = busyMessage(app)
+                        states[item.target] = ItemState.Failed(msg)
+                        _status.value = Status.Failed(item, msg, states.toMap(), versions)
+                        return
+                    }
+                    linkLocked = true
+                }
+                states[item.target] = ItemState.Downloading(0)
+                _status.value = Status.Running(index, queue.size, item, Step.DOWNLOADING, 0, states.toMap(), versions)
+                val download = when (item.target) {
+                    Target.RADIO -> downloadRadio
+                    Target.LINK -> downloadLink
+                    Target.DASH -> downloadDash
+                }
+                try {
+                    val apk = download(app, item.release) { pct ->
+                        states[item.target] = ItemState.Downloading(pct)
+                        _status.value = Status.Running(index, queue.size, item, Step.DOWNLOADING, pct, states.toMap(), versions)
+                    }
+                    downloaded[item.target] = apk
+                    states[item.target] = ItemState.Downloaded
+                    _status.value = Status.Running(index, queue.size, item, Step.DOWNLOADING, 100, states.toMap(), versions)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "${item.name}: ${e.message}")
+                    val msg = errorMessage(app, e)
+                    states[item.target] = ItemState.Failed(msg)
+                    _status.value = Status.Failed(item, msg, states.toMap(), versions)
+                    return
+                }
             }
-            if (!ok) return
+
+            // Phase 2: install all downloaded APKs offline in strict order RADIO → LINK → DASH
+            for ((index, item) in queue.withIndex()) {
+                if (!allowed(app)) {
+                    val msg = valetMessage(app)
+                    states[item.target] = ItemState.Failed(msg)
+                    _status.value = Status.Failed(item, msg, states.toMap(), versions)
+                    return
+                }
+                val apk = downloaded[item.target] ?: run {
+                    val msg = errorMessage(app, null)
+                    states[item.target] = ItemState.Failed(msg)
+                    _status.value = Status.Failed(item, msg, states.toMap(), versions)
+                    return
+                }
+                val ok = when (item.target) {
+                    Target.RADIO -> installPackage(
+                        app, index, queue.size, item, apk, states, versions,
+                        install = installRadio,
+                        getListener = getRadioListener,
+                        setListener = setRadioListener,
+                    )
+                    Target.LINK -> installPackage(
+                        app, index, queue.size, item, apk, states, versions,
+                        install = installLink,
+                        getListener = getLinkListener,
+                        setListener = setLinkListener,
+                        onStarted = { linkHandedOver = true },
+                        onTimeout = { endLink() },
+                    )
+                    Target.DASH -> installDash(app, index, queue.size, item, apk, states, versions)
+                }
+                if (!ok) return
+                states[item.target] = ItemState.Done
+            }
+            _status.value = Status.Done
+        } finally {
+            if (linkLocked && !linkHandedOver) endLink()
         }
-        _status.value = Status.Done
     }
 
-    private fun runPackage(
+    private fun installPackage(
         app: Context,
         index: Int,
         total: Int,
         item: Item,
-        download: (Context, Updater.Release, (Int) -> Unit) -> File,
+        apk: File,
+        states: LinkedHashMap<Target, ItemState>,
+        versions: Map<Target, String>,
         install: (Context, File, String) -> Unit,
         getListener: () -> ((Boolean) -> Unit)?,
         setListener: (((Boolean) -> Unit)?) -> Unit,
-        begin: () -> Boolean,
-        end: () -> Unit,
+        onStarted: () -> Unit = {},
+        onTimeout: () -> Unit = {},
     ): Boolean {
-        if (!begin()) {
-            _status.value = Status.Failed(item, busyMessage(app))
-            return false
+        states[item.target] = ItemState.Installing
+        _status.value = Status.Running(index, total, item, Step.INSTALLING, 0, states.toMap(), versions)
+        val latch = CountDownLatch(1)
+        val result = AtomicBoolean(false)
+        val prev = getListener()
+        val mine: (Boolean) -> Unit = { ok ->
+            result.set(ok)
+            try { prev?.invoke(ok) } finally { latch.countDown() }
         }
-        var installStarted = false
+        setListener(mine)
         try {
-            _status.value = Status.Running(index, total, item, Step.DOWNLOADING, 0)
-            val apk = download(app, item.release) { pct ->
-                _status.value = Status.Running(index, total, item, Step.DOWNLOADING, pct)
-            }
-            if (!allowed(app)) {
-                _status.value = Status.Failed(item, valetMessage(app))
+            install(app, apk, item.release.version)
+            onStarted()
+            val finished = latch.await(installTimeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished || !result.get()) {
+                Log.w(TAG, "${item.name} failed (finished=$finished, ok=${result.get()})")
+                if (!finished) onTimeout()
+                val msg = errorMessage(app, null)
+                states[item.target] = ItemState.Failed(msg)
+                _status.value = Status.Failed(item, msg, states.toMap(), versions)
                 return false
             }
-            _status.value = Status.Running(index, total, item, Step.INSTALLING, 0)
-            val latch = CountDownLatch(1)
-            val result = AtomicBoolean(false)
-            val prev = getListener()
-            val mine: (Boolean) -> Unit = { ok ->
-                result.set(ok)
-                try { prev?.invoke(ok) } finally { latch.countDown() }
-            }
-            setListener(mine)
-            try {
-                install(app, apk, item.release.version)
-                installStarted = true
-                val finished = latch.await(installTimeoutMs, TimeUnit.MILLISECONDS)
-                if (!finished || !result.get()) {
-                    Log.w(TAG, "${item.name} failed (finished=$finished, ok=${result.get()})")
-                    if (!finished) end()
-                    _status.value = Status.Failed(item, errorMessage(app, null))
-                    return false
-                }
-                return true
-            } finally {
-                if (getListener() === mine) setListener(prev)
-            }
+            runCatching { apk.delete() }
+            return true
         } catch (e: Throwable) {
             Log.w(TAG, "${item.name}: ${e.message}")
-            _status.value = Status.Failed(item, errorMessage(app, e))
+            val msg = errorMessage(app, e)
+            states[item.target] = ItemState.Failed(msg)
+            _status.value = Status.Failed(item, msg, states.toMap(), versions)
             return false
         } finally {
-            if (!installStarted) end()
+            if (getListener() === mine) setListener(prev)
         }
     }
 
-    private fun runDash(app: Context, index: Int, total: Int, item: Item): Boolean {
-        _status.value = Status.Running(index, total, item, Step.DOWNLOADING, 0)
-        if (!startDash(app, item.release)) {
-            _status.value = Status.Failed(item, if (allowed(app)) busyMessage(app) else valetMessage(app))
+    private fun installDash(
+        app: Context,
+        index: Int,
+        total: Int,
+        item: Item,
+        apk: File,
+        states: LinkedHashMap<Target, ItemState>,
+        versions: Map<Target, String>,
+    ): Boolean {
+        states[item.target] = ItemState.Installing
+        _status.value = Status.Running(index, total, item, Step.INSTALLING, 0, states.toMap(), versions)
+        if (!startDash(app, item.release, apk)) {
+            val msg = if (allowed(app)) busyMessage(app) else valetMessage(app)
+            states[item.target] = ItemState.Failed(msg)
+            _status.value = Status.Failed(item, msg, states.toMap(), versions)
             return false
         }
         return runBlocking {
@@ -191,12 +281,14 @@ object UpdateAll {
                     when (st) {
                         is Updater.State.Downloading -> {
                             seenBusy = true
-                            _status.value = Status.Running(index, total, item, Step.DOWNLOADING, st.pct)
+                            states[item.target] = ItemState.Downloading(st.pct)
+                            _status.value = Status.Running(index, total, item, Step.DOWNLOADING, st.pct, states.toMap(), versions)
                             false
                         }
                         is Updater.State.Installing -> {
                             seenBusy = true
-                            _status.value = Status.Running(index, total, item, Step.INSTALLING, 0)
+                            states[item.target] = ItemState.Installing
+                            _status.value = Status.Running(index, total, item, Step.INSTALLING, 0, states.toMap(), versions)
                             false
                         }
                         is Updater.State.Connecting, is Updater.State.Waiting -> {
@@ -209,10 +301,13 @@ object UpdateAll {
                 }
             }
             if (finalState is Updater.State.Failed) {
-                _status.value = Status.Failed(item, finalState.message)
+                states[item.target] = ItemState.Failed(finalState.message)
+                _status.value = Status.Failed(item, finalState.message, states.toMap(), versions)
                 false
             } else if (finalState == null) {
-                _status.value = Status.Failed(item, errorMessage(app, null))
+                val msg = errorMessage(app, null)
+                states[item.target] = ItemState.Failed(msg)
+                _status.value = Status.Failed(item, msg, states.toMap(), versions)
                 false
             } else {
                 true

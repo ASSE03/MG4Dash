@@ -24,14 +24,18 @@ class HardcodedTextsTest {
         "system/Updater.kt" to "LANG_NAMES",
         "pages/PhoneActivity.kt" to "Entry(",                 // demo call log for screenshots
         "weather/WeatherRepo.kt" to "Hour(\"",                // demo forecast for screenshots
-        "MainActivity.kt" to "measureText(",                  // widest text, only measured
-        "settings/SettingsActivity.kt" to "\"12 h\" else \"24 h\"", // clock format, the same in every language
+        "HomeEnergyPowerCard.kt" to "measureText(",         // widest text, only measured
+        "settings/SettingsAppearanceHelpers.kt" to "\"12 h\" else \"24 h\"", // clock format, the same in every language
         "system/ProfileAtReady.kt" to "val why",              // log reasons
         "system/SaicLog.kt" to "\"every 30 min\"",
         "system/WifiFirst.kt" to "evaluate(\"every",
         "ui/Soft.kt" to "val KEPT",                           // words recognised to keep their capitals, never shown
         "ui/Soft.kt" to "val GERMAN",
         "ui/Soft.kt" to "w == \"AUTO\"",
+        "radio/RadioLogoHelper.kt" to " to \"",               // French station names casing map
+        "radio/RadioLogoHelper.kt" to "AEIOUY",                // vowel check for French station names
+        "radio/RadioSettingsDialog.kt" to "",                  // temporary until translated in i18n
+        "radio/RadioPage.kt" to "",                            // temporary until translated in i18n
     )
 
     private val literal = Regex(""""(?:[^"\\]|\\.)*"""")

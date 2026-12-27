@@ -90,11 +90,81 @@ class CarImage(context: Context) : View(context) {
         // The floor's texture worked out away from the screen's thread, once per theme and paint
         scope?.launch(Dispatchers.Default) { CarFloor.texture(light, cfg.paint.hex) }
         val ready = PaintShop.cached(cfg, sc)
-        if (ready != null) { set(ready, fade = image != null); return }
+        if (ready != null) {
+            job?.cancel()
+            scheduleFeather(ready)
+            set(ready, fade = image != null)
+            return
+        }
         job?.cancel()
         job = scope?.launch {
-            val b = try { PaintShop.render(context, cfg, sc) } catch (e: Exception) { android.util.Log.w("MG4L.Showroom", "paint: ${e.message}"); return@launch }
+            val b = try {
+                PaintShop.render(context, cfg, sc).also { rendered ->
+                    if (softEdge && synchronized(feathers) { feathers[rendered] } == null &&
+                        !synchronized(failedFeathers) { failedFeathers.containsKey(rendered) }) {
+                        var token: MutableList<java.lang.ref.WeakReference<CarImage>>? = null
+                        synchronized(pendingFeathers) {
+                            val waiters = pendingFeathers[rendered]
+                            if (waiters != null) {
+                                if (waiters.none { it.get() === this@CarImage }) waiters.add(java.lang.ref.WeakReference(this@CarImage))
+                            } else {
+                                token = mutableListOf(java.lang.ref.WeakReference(this@CarImage))
+                                pendingFeathers[rendered] = token!!
+                            }
+                        }
+                        val owned = token
+                        if (owned != null) {
+                            var cancelled = false
+                            try {
+                                kotlinx.coroutines.withContext(Dispatchers.Default) { feathered(rendered) }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                cancelled = true
+                                throw e
+                            } catch (t: Throwable) {
+                                synchronized(failedFeathers) { failedFeathers[rendered] = true }
+                                if (t is Error && t !is OutOfMemoryError) throw t
+                            } finally {
+                                finishFeather(rendered, owned, retryOnCancel = cancelled)
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) { android.util.Log.w("MG4L.Showroom", "paint: ${e.message}"); return@launch }
             if (config == cfg) set(b, fade = image != null)
+        }
+    }
+
+    private fun scheduleFeather(b: Bitmap) {
+        val s = scope ?: return
+        if (!softEdge || synchronized(feathers) { feathers[b] } != null ||
+            synchronized(failedFeathers) { failedFeathers.containsKey(b) }) return
+        var token: MutableList<java.lang.ref.WeakReference<CarImage>>? = null
+        synchronized(pendingFeathers) {
+            val waiters = pendingFeathers[b]
+            if (waiters != null) {
+                if (waiters.none { it.get() === this }) waiters.add(java.lang.ref.WeakReference(this))
+            } else {
+                token = mutableListOf(java.lang.ref.WeakReference(this))
+                pendingFeathers[b] = token!!
+            }
+        }
+        val owned = token ?: return
+        var cancelled = false
+        val featherJob = s.launch(Dispatchers.Default) {
+            try {
+                feathered(b)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                cancelled = true
+                throw e
+            } catch (t: Throwable) {
+                synchronized(failedFeathers) { failedFeathers[b] = true }
+                if (t is Error && t !is OutOfMemoryError) throw t
+            } finally {
+                finishFeather(b, owned, retryOnCancel = cancelled)
+            }
+        }
+        featherJob.invokeOnCompletion { cause ->
+            finishFeather(b, owned, retryOnCancel = cause is kotlinx.coroutines.CancellationException)
         }
     }
 
@@ -130,9 +200,28 @@ class CarImage(context: Context) : View(context) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val cfg = config
         if (cfg != null && image == null) { config = null; show(cfg, box.width().toInt().coerceAtLeast(1)) }
+        else image?.let { scheduleFeather(it) }
     }
 
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); scope?.cancel(); scope = null; job = null }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); scope?.cancel(); scope = null; job = null; glassJob = null }
+
+    private var glassJob: Job? = null
+
+    private fun scheduleGlassPreload(threeQuarter: Boolean, front: Float?, rear: Float?) {
+        val s = scope ?: return
+        if (glassJob?.isActive == true) return
+        lateinit var launched: Job
+        launched = s.launch(Dispatchers.IO) {
+            glass.preload(threeQuarter, front, rear)
+        }
+        glassJob = launched
+        launched.invokeOnCompletion { cause ->
+            if (cause == null) post {
+                if (glassJob === launched) glassJob = null
+                if (isAttachedToWindow) invalidate()
+            }
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -153,8 +242,11 @@ class CarImage(context: Context) : View(context) {
         previous?.let { if (t < 1f) drawCar(canvas, it, 1f - t) else previous = null }
         // The left windows going down in their doors, once the picture is settled
         val cfg = config
-        val windows = cfg != null && previous == null && !fadeIn && (windowFront != null || windowRear != null)
+        val wantsWindows = cfg != null && previous == null && !fadeIn && (windowFront != null || windowRear != null)
         val q = cfg?.view == PaintShop.View.Q34
+        val windows = wantsWindows && (scope == null || glass.isReady(q, windowFront, windowRear).also { ready ->
+            if (!ready) scheduleGlassPreload(q, windowFront, windowRear)
+        })
         val m = cfg?.let { PaintShop.meta(context).getValue(it.view) }
         if (windows && m != null) {
             // The car in its own layer, the open windows cut out of it: the cabin then the page seen through them
@@ -185,15 +277,35 @@ class CarImage(context: Context) : View(context) {
             val h = box.height()
             val layer = canvas.saveLayer(box.left, ground, box.right, ground + h * MIRROR_REACH, null)
             reflPaint.alpha = (alpha * 255 * MIRROR_ALPHA).toInt()
-            val m = Matrix().apply { setScale(box.width() / b.width, -box.height() / b.height); postTranslate(box.left, 2 * ground - box.top) }
-            canvas.drawBitmap(b, m, reflPaint)
+            mirrorMatrix.setScale(box.width() / b.width, -box.height() / b.height)
+            mirrorMatrix.postTranslate(box.left, 2 * ground - box.top)
+            canvas.drawBitmap(b, mirrorMatrix, reflPaint)
             mirrorCut = reflectedWheels?.cutMirrored(canvas, ground) == true
-            maskPaint.shader = LinearGradient(0f, ground, 0f, ground + h * MIRROR_REACH, intArrayOf(0xFF000000.toInt(), 0x00000000), floatArrayOf(.0f, 1f), Shader.TileMode.CLAMP)
+            if (mirrorShader == null || mirrorGround != ground || mirrorH != h) {
+                mirrorGround = ground
+                mirrorH = h
+                mirrorShader = LinearGradient(0f, ground, 0f, ground + h * MIRROR_REACH, intArrayOf(0xFF000000.toInt(), 0x00000000), floatArrayOf(.0f, 1f), Shader.TileMode.CLAMP)
+            }
+            maskPaint.shader = mirrorShader
             canvas.drawRect(box.left, ground, box.right, ground + h * MIRROR_REACH, maskPaint)
             canvas.restoreToCount(layer)
         }
         paint.alpha = (alpha * 255).toInt()
-        canvas.drawBitmap(if (softEdge) feathered(b) else b, null, box, paint)
+        val drawn = if (softEdge) {
+            synchronized(feathers) { feathers[b] } ?: run {
+                if (synchronized(failedFeathers) { failedFeathers.containsKey(b) }) {
+                    b
+                } else if (scope != null) {
+                    scheduleFeather(b)
+                    b
+                } else if (synchronized(pendingFeathers) { pendingFeathers.containsKey(b) }) {
+                    b
+                } else {
+                    feathered(b)
+                }
+            }
+        } else b
+        canvas.drawBitmap(drawn, null, box, paint)
     }
 
     private val glass by lazy { WindowGlass(context) }
@@ -211,16 +323,22 @@ class CarImage(context: Context) : View(context) {
     /** The ground line under the wheels, in view pixels. */
     var groundY: Float? = null
 
-    private val feathers = java.util.WeakHashMap<Bitmap, Bitmap>()
+    private val mirrorMatrix = Matrix()
+    private var mirrorGround = Float.NaN
+    private var mirrorH = Float.NaN
+    private var mirrorShader: LinearGradient? = null
 
-    private var floorKey: List<Any>? = null
+    private val floorBox = RectF()
+    private var floorW = -1; private var floorH = -1
+    private var floorView: PaintShop.View? = null
+    private var floorMetaW = -1; private var floorPaintHex = 0
     private var floorBitmap: Bitmap? = null
 
     /** The floor at this view's size, kept until the size, the car's place, the view or the paint changes. */
     private fun floorLayer(view: PaintShop.View, w: Int, paint: Int): Bitmap? {
-        val key = listOf(width, height, RectF(box), view, w, light, paint and 0xFFFFFF)
-        if (key != floorKey) {
-            floorKey = key
+        val hex = paint and 0xFFFFFF
+        if (width != floorW || height != floorH || box != floorBox || view != floorView || w != floorMetaW || hex != floorPaintHex) {
+            floorW = width; floorH = height; floorBox.set(box); floorView = view; floorMetaW = w; floorPaintHex = hex
             floorBitmap = CarFloor.layer(view, box, w, width, height, light, paint)
         }
         return floorBitmap
@@ -230,23 +348,63 @@ class CarImage(context: Context) : View(context) {
      * The picture with its outline faded inwards: its alpha blurred, then steepened so the inside stays opaque and only
      * the last few pixels of the edge fade (about 4 px on the home card); the colours, the inside and the rims untouched.
      */
-    private fun feathered(b: Bitmap): Bitmap = feathers[b] ?: try {
-        val r = (b.width / FEATHER_DIV).coerceIn(1f, 6f)
-        val out = b.copy(Bitmap.Config.ARGB_8888, true)
-        val off = IntArray(2)
-        val a = b.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(r, BlurMaskFilter.Blur.NORMAL) }, off)
-        val p = Paint().apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            // alpha' = 2 alpha − 130: about 0.5 on the old edge, opaque again a little inside
-            colorFilter = ColorMatrixColorFilter(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 2f, -130f))
+    private fun feathered(b: Bitmap): Bitmap {
+        synchronized(feathers) { feathers[b] }?.let { return it }
+        if (synchronized(failedFeathers) { failedFeathers.containsKey(b) }) return b
+        var copy: Bitmap? = null
+        var a: Bitmap? = null
+        val out = try {
+            val r = (b.width / FEATHER_DIV).coerceIn(1f, 6f)
+            copy = b.copy(Bitmap.Config.ARGB_8888, true) ?: run {
+                synchronized(failedFeathers) { failedFeathers[b] = true }
+                return b
+            }
+            val off = IntArray(2)
+            a = b.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(r, BlurMaskFilter.Blur.NORMAL) }, off) ?: run {
+                copy.recycle()
+                synchronized(failedFeathers) { failedFeathers[b] = true }
+                return b
+            }
+            val p = Paint().apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                // alpha' = 2 alpha − 130: about 0.5 on the old edge, opaque again a little inside
+                colorFilter = ColorMatrixColorFilter(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 2f, -130f))
+            }
+            Canvas(copy).drawBitmap(a, off[0].toFloat(), off[1].toFloat(), p)
+            copy
+        } catch (t: Throwable) {
+            copy?.recycle()
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            synchronized(failedFeathers) { failedFeathers[b] = true }
+            if (t is Error) throw t
+            return b
+        } finally {
+            a?.recycle()
         }
-        Canvas(out).drawBitmap(a, off[0].toFloat(), off[1].toFloat(), p)
-        a.recycle()
-        out
-    } catch (e: Exception) { b }.also { feathers[b] = it }
+        synchronized(feathers) { feathers[b] = out }
+        return out
+    }
 
 
     internal companion object {
+        private val feathers = java.util.WeakHashMap<Bitmap, Bitmap>()
+        private val failedFeathers = java.util.WeakHashMap<Bitmap, Boolean>()
+        private val pendingFeathers = java.util.WeakHashMap<Bitmap, MutableList<java.lang.ref.WeakReference<CarImage>>>()
+
+        private fun finishFeather(b: Bitmap, token: MutableList<java.lang.ref.WeakReference<CarImage>>, retryOnCancel: Boolean) {
+            val waiters = synchronized(pendingFeathers) {
+                if (pendingFeathers[b] === token) pendingFeathers.remove(b) else null
+            } ?: return
+            val hasFeather = synchronized(feathers) { feathers[b] != null }
+            for (ref in waiters) {
+                val view = ref.get() ?: continue
+                if (hasFeather) {
+                    view.post { if (view.image === b) view.invalidate() }
+                } else if (retryOnCancel) {
+                    view.post { if (view.image === b && view.isAttachedToWindow) view.scheduleFeather(b) }
+                }
+            }
+        }
         /** The mirror image on the floor: how strong at the wheels, and how far down it fades out (of the picture's height). */
         const val MIRROR_ALPHA = .27f
         const val MIRROR_REACH = .4f

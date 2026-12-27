@@ -24,13 +24,13 @@ object Profiles {
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
         "climate_layout", "phone_layout", "energy_layout", "vehicle_layout", "radio_layout",
-        "home_style", "simple_pages", "simple_start", "simple_heating", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
+        "home_style", "simple_pages", "simple_start", "simple_heating", "simple_gauge_tab_driver", "simple_gauge_tab_other", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
         "theme_mode", "theme_bg", "theme_accent", "theme_style", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
         "fx_sound", "fx_volume", "power_va", "power_fx_on", "instant_cons",
         // Bar: at the bottom or vertical, side, wide, the Android Auto button's app
-        "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot",
+        "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot", "dock_long_press",
         // Shortcuts menu: its tiles and the brightness bar (the menu itself stays shared, for MG's fog button)
         "shortcut_tiles", "shortcuts_brightness",
         // Screen: full screen, top bar during calls, MG4Dash's keyboard; the brightness
@@ -52,7 +52,7 @@ object Profiles {
     )
 
     /** The settings that follow the profile, by family. */
-    val PERSONAL_PREFIXES = listOf("slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
+    val PERSONAL_PREFIXES = listOf("gauge_", "slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
         // The smart brightness's learnt curves (one per light / dark look)
         "bright_curve_",
         // The cards switched off (Settings › Home › Cards offered)
@@ -65,7 +65,7 @@ object Profiles {
         // The car
         "storage_clean_at", "clean_car_logs", "version", "paint", "roof", "wheel", "three_quarter", "rhd", "livery", "last_official",   // its look on the pages (CarLook, own file)
         "battery_kwh", "battery_model", "battery_shared_copy", "battery_shared_taken_over", "battery_nmc_seen", "battery_new_kwh", "heated_seats", "temp_offset", "charge_limit", "v2l_auto", "plug_energy_page", "plug_power_off", "kwh_price", "xpower", "true_soc",
-        "rhd_cached", "force_rhd", "popup_frame", "volume_signal_taken_back", "volume_overlay_refused", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
+        "rhd_cached", "force_rhd", "popup_frame", "volume_signal_taken_back", "volume_overlay_refused", "call_overlay_refused", "heat_seen", "heat_cfg_seat", "heat_cfg_wheel", "dash_display_off", "dash_display_off_boot", "hvac", "manual_dir", "manual_fan", "manual_recirc", "cap_current", "cap_current_drop",
         "cap_samples", "soh_drop", "soh_km", "soh_kwh", "last_soc", "ref_km", "ref_low", "ref_soc", "power_cons_source", "power_scale_kw",
         // The shortcuts menu itself (MG's fog button), its aids memory
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode", "towing_tile",
@@ -89,6 +89,9 @@ object Profiles {
         "wheel_climate_long",
         // The volume bar in MG4Dash's style (one choice for the car)
         "volume_bar",
+        // The global floating call banner replacing SAIC's (one choice for the car)
+        "call_banner_overlay",
+        "hvac_drawer_refused",
         // The state of the moment
         "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen", app.mg4dash.ui.HomeChooser.PENDING,
     )

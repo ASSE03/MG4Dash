@@ -409,7 +409,7 @@ public class RescueService extends Service {
         // MG4Dash uninstalled while it had disabled SAIC home: restore it
         if (!dashInstalled) {
             if (stockDisabled) restoreStock(pm, stock, "MG4Dash not installed");
-            else volumeOverlaysOff();
+            else { volumeOverlaysOff(); callOverlaysOff(); hvacDrawerOverlaysOff(); }
             radioDashBack(pm);
             stockRadioBack(pm);
             return;
@@ -1134,6 +1134,73 @@ public class RescueService extends Service {
     static final String[] VOLUME_OVERLAYS = {"app.mg4dash.overlay.volume", "app.mg4dash.overlay.volume.swi165", "app.mg4dash.overlay.volume.swi68", "app.mg4dash.overlay.volume.swi68r46",
         "app.mg4dash.overlay.volume.swi133"};
 
+    /** CallOverlay.PKGS. */
+    static final String[] CALL_OVERLAYS = {
+        "app.mg4dash.overlay.call.a9_141", "app.mg4dash.overlay.call.a9_101", "app.mg4dash.overlay.call.a9_80", "app.mg4dash.overlay.call.a9_72",
+        "app.mg4dash.overlay.call.swi68r46", "app.mg4dash.overlay.call.swi68", "app.mg4dash.overlay.call.swi165",
+        "app.mg4dash.overlay.call.swi133r22", "app.mg4dash.overlay.call.swi133"
+    };
+    /** CallOverlay.A9_PKGS. */
+    static final String[] CALL_A9_OVERLAYS = {
+        "app.mg4dash.overlay.call.a9_141", "app.mg4dash.overlay.call.a9_101", "app.mg4dash.overlay.call.a9_80", "app.mg4dash.overlay.call.a9_72"
+    };
+
+    private static boolean isCallA9(String pkg) {
+        for (String a9 : CALL_A9_OVERLAYS) if (a9.equals(pkg)) return true;
+        return false;
+    }
+
+    /** Switches off any enabled call banner overlay; A9 btphone builds its windows once, so it is restarted if needed. */
+    private void callOverlaysOff() {
+        try {
+            Object om = overlayManager();
+            boolean restartA9 = false;
+            for (String pkg : CALL_OVERLAYS) {
+                Object info = om.getClass().getMethod("getOverlayInfo", String.class, int.class).invoke(om, pkg, 0);
+                if (info == null || !Boolean.TRUE.equals(info.getClass().getMethod("isEnabled").invoke(info))) continue;
+                om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class).invoke(om, pkg, false, 0);
+                Log.i(TAG, "car's call banner back: " + pkg + " disabled");
+                if (isCallA9(pkg)) restartA9 = true;
+            }
+            if (restartA9) { SystemClock.sleep(700); restartBtPhone(); }
+        } catch (Exception e) { Log.w(TAG, "car's call banner, overlay: " + (e.getCause() != null ? e.getCause() : e).getMessage()); }
+    }
+
+    /** HvacDrawerOverlay.PKGS. */
+    static final String[] HVAC_DRAWER_OVERLAYS = {
+        "app.mg4dash.overlay.hvacdrawer.swi68r46", "app.mg4dash.overlay.hvacdrawer.swi68",
+        "app.mg4dash.overlay.hvacdrawer.swi165", "app.mg4dash.overlay.hvacdrawer.swi133r22",
+        "app.mg4dash.overlay.hvacdrawer.swi133"
+    };
+
+    /** Switches off any enabled legacy HVAC drawer overlay when MG4Dash is removed or stock home restored. */
+    private void hvacDrawerOverlaysOff() {
+        try {
+            Object om = overlayManager();
+            for (String pkg : HVAC_DRAWER_OVERLAYS) {
+                Object info = om.getClass().getMethod("getOverlayInfo", String.class, int.class).invoke(om, pkg, 0);
+                if (info == null || !Boolean.TRUE.equals(info.getClass().getMethod("isEnabled").invoke(info))) continue;
+                om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class).invoke(om, pkg, false, 0);
+                Log.i(TAG, "car's HVAC drawer back: " + pkg + " disabled");
+            }
+        } catch (Exception e) { Log.w(TAG, "car's HVAC drawer, overlay: " + (e.getCause() != null ? e.getCause() : e).getMessage()); }
+    }
+
+    /** Restarts com.saicmotor.btphone so its stock call layouts come back; replaced in the tests. */
+    void restartBtPhone() {
+        try {
+            int uid = getPackageManager().getApplicationInfo("com.saicmotor.btphone", 0).uid;
+            Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
+            am.getClass().getMethod("killApplicationProcess", String.class, int.class).invoke(am, "com.saicmotor.btphone", uid);
+            Log.i(TAG, "btphone restarted: the car's call banner back");
+            SystemClock.sleep(300);
+            if (!running("com.saicmotor.btphone")) {
+                startService(new Intent().setComponent(new ComponentName("com.saicmotor.btphone", "com.saicmotor.btphone.service.PhoneService"))
+                        .setPackage("com.saicmotor.btphone"));
+            }
+        } catch (Exception e) { Log.w(TAG, "btphone restart: " + (e.getCause() != null ? e.getCause() : e).getMessage()); }
+    }
+
     /**
      * MG4Dash's volume bar empties the car's with an overlay of SystemUI (VolumeOverlay.kt): switched off for an MG4Dash
      * gone or stopped. 2.3.1-beta18 told SystemUI the 360 camera was shown instead: taken back.
@@ -1190,6 +1257,8 @@ public class RescueService extends Service {
         putGlobal(KEY_HOME, "0");
         forceStop(DASH);
         carVolumeBar();
+        callOverlaysOff();
+        hvacDrawerOverlaysOff();
         if (stock == null) { Log.e(TAG, "no SAIC home found"); return; }
         pm.setComponentEnabledSetting(stock, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
         setPreferred(pm, stock);

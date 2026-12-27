@@ -1,5 +1,7 @@
 package app.mg4dash.system
 
+import app.mg4dash.radio.RadioBridgeClient
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -92,6 +94,8 @@ object HomeSwitcher {
             Log.i(TAG, "SAIC home disabled; HOME resolves to: ${now?.flattenToShortString()}")
             tellRescue(context, "1")
             app.mg4dash.ui.VolumeBar.settingChanged(context)
+            app.mg4dash.ui.GlobalCallBanner.settingChanged(context)
+            HvacDrawerOverlay.applyAsync(context, "MG4Dash home enabled")
             true
         } catch (e: SecurityException) {
             Log.e(TAG, "disabling SAIC home refused (system uid required)", e)
@@ -126,6 +130,7 @@ object HomeSwitcher {
             // #193 review: maintenance entered again meanwhile: its own radio steps come after this, nothing undone here
             if (Prefs(app).valetMode) { Log.i(TAG, "radios: maintenance again, Radio Dash left off"); return@execute }
             try { RadioDashGuard.maintenanceOff(app) } catch (e: Exception) { Log.w(TAG, "Radio Dash back: ${e.message}") }
+            try { RadioBridgeClient.start(app) } catch (e: Exception) { Log.w(TAG, "Radio bridge back: ${e.message}") }
         }
     }
 
@@ -189,6 +194,8 @@ object HomeSwitcher {
             Log.i(TAG, "MG4Dash set as home again ($why): HOME was ${cur?.flattenToShortString()}, now ${currentHome(context)?.flattenToShortString()}")
             noteHome(context)
             app.mg4dash.ui.VolumeBar.settingChanged(context)
+            app.mg4dash.ui.GlobalCallBanner.settingChanged(context)
+            HvacDrawerOverlay.applyAsync(context, "MG4Dash home restored")
         } catch (e: Exception) { Log.w(TAG, "home check ($why): ${e.message}") }
     }
 
@@ -224,6 +231,7 @@ object HomeSwitcher {
         p.valetMode = false; p.valetAuto = false
         Log.i(TAG, "service mode left: MG4Dash is the home again after its repair")
         Overlays.maintenanceLeft(context, "service mode left after the rescue")
+        app.mg4dash.radio.RadioBridgeClient.start(context)
         tellRescue(context, "1")
     }
 
@@ -287,12 +295,15 @@ object HomeSwitcher {
         "wheel stars" to { app.mg4dash.climate.ClimatePopup.giveBack(context) },
         "lyrics" to { Maintenance.hideLyricsOverlay() },
         // The driver's maintenance mode: Radio Dash off where the car has its own radio (not for the crash guard's)
+        "radio bridge" to { app.mg4dash.radio.RadioBridgeClient.stop(context) },
         "radio dash" to { if (!auto) inRadioOrder { RadioDashGuard.maintenanceOn(context) } },
         // SAIC's debug log is SAIC's again while in maintenance mode (for a visit to the dealer, #111)
         "saic log" to { SaicLog.maintenanceAsync(context, true) },
         // The car's own climate popup, bars and brightness back (06/12: in maintenance MG4Dash acts on nothing)
         "climate popup overlay" to { Thread { try { HvacPopupOverlay.apply(context) } catch (e: Exception) { Log.w(TAG, "popup overlay: ${e.message}") } }.start() },
+        "hvac drawer overlay" to { HvacDrawerOverlay.applyAsync(context, "maintenance") },
         "volume bar" to { app.mg4dash.ui.VolumeBar.settingChanged(context) },
+        "call banner" to { app.mg4dash.ui.GlobalCallBanner.settingChanged(context) },
         "bars" to { app.mg4dash.ui.EmbeddedApp.refreshImmersive(context) },
         "brightness" to { app.mg4dash.brightness.SmartBrightness.releaseForMaintenance(context) },
     )
@@ -302,6 +313,7 @@ object HomeSwitcher {
      * maintenance mode; true only when HOME really resolves to it.
      */
     fun stockHomeBack(context: Context): Boolean = try {
+        app.mg4dash.radio.RadioBridgeClient.stop(context)
         RadioDashGuard.maintenanceOff(context)
         RadioBridge.stockRadioBack(context, "before MG4Dash's uninstall")
         try { SaicLog.restoreForUninstall() } catch (e: Exception) { Log.w(TAG, "SAIC log: ${e.message}") }

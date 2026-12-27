@@ -33,7 +33,10 @@ class Prefs(context: Context) {
         private val write: SharedPreferences.Editor.(String, T) -> SharedPreferences.Editor,
     ) : ReadWriteProperty<Prefs, T> {
         override fun getValue(thisRef: Prefs, property: KProperty<*>): T = thisRef.sp.read(key, default)
-        override fun setValue(thisRef: Prefs, property: KProperty<*>, value: T) = thisRef.sp.edit().write(key, value).apply()
+        override fun setValue(thisRef: Prefs, property: KProperty<*>, value: T) {
+            if (thisRef.sp.contains(key) && thisRef.sp.read(key, default) == value) return
+            thisRef.sp.edit().write(key, value).apply()
+        }
     }
     private fun bool(key: String, default: Boolean) = Pref(key, default, SharedPreferences::getBoolean, SharedPreferences.Editor::putBoolean)
     private fun int(key: String, default: Int) = Pref(key, default, SharedPreferences::getInt, SharedPreferences.Editor::putInt)
@@ -60,6 +63,8 @@ class Prefs(context: Context) {
 
     /** Vertical bar twice as wide, larger icons (#67). */
     var wideBar by bool("wide_bar", false)
+    /** Long press on dock/bar buttons (stock screens, app list, Android Auto choice). Off: instant switch on ACTION_DOWN. */
+    var dockLongPress by bool("dock_long_press", true)
 
     /** Map layout: without the widget titles (issue #6). */
     /** Consumption widget period: 0 = since the charge, 1 = current trip, 2 = last 1,000 km. */
@@ -82,6 +87,8 @@ class Prefs(context: Context) {
     var wheelClimateLong by bool("wheel_climate_long", true)
     /** The volume bar at the top in MG4Dash's style over the car's ([app.mg4dash.ui.VolumeBar]); off: the car's own. */
     var volumeBar by bool("volume_bar", true)
+    /** MG4Dash's global floating call banner replacing SAIC's ([app.mg4dash.ui.GlobalCallBanner]); off by default. */
+    var callBannerOverlay by bool("call_banner_overlay", true)
     /** Intermittent A/C taken up on the next trip (#61, default); off: it ends with the trip (#34, 01/12). */
     var acCycleResume by bool("ac_cycle_resume", true)
     /** Intermittent A/C turned on by the driver: stays active from one trip to the next until stopped (#61). */
@@ -616,6 +623,10 @@ class Prefs(context: Context) {
     var simpleStart by int("simple_start", 0)
     /** Simple home: show heated seats and steering wheel row on the climate card when equipped (default on). */
     var simpleHeating by bool("simple_heating", true)
+
+    /** Vehicle page, Simple: the tab each side was left on, opened again while there are gauges only ([app.mg4dash.ui.GaugeSet]). */
+    var simpleGaugeTabDriver by int("simple_gauge_tab_driver", 0)
+    var simpleGaugeTabOther by int("simple_gauge_tab_other", 0)
 
     /** The page opened when the car starts (#239), a [WheelPage] name; null: home. Read through [StartPage.chosen]. */
     var startPage by string("start_page", null)

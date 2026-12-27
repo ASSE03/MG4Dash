@@ -109,6 +109,7 @@ object Shortcuts {
         val d = density.coerceIn(DENSITIES)
         // Grand affichage (study v4): a quarter, a half, a band
         when (size) {
+            app.mg4dash.ui.HomeSlots.Size.PANORAMA -> return listOf(6 to 2, 10 to 2, 12 to 3)[d]
             app.mg4dash.ui.HomeSlots.Size.QUARTER -> return listOf(3 to 1, 3 to 2, 4 to 2)[d]
             app.mg4dash.ui.HomeSlots.Size.HALF -> return listOf(3 to 3, 3 to 4, 4 to 4)[d]
             app.mg4dash.ui.HomeSlots.Size.BAND -> return listOf(6 to 1, 6 to 2, 8 to 2)[d]
@@ -277,7 +278,7 @@ object Shortcuts {
         private val round = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = app.mg4dash.ui.Themes.color(context, R.color.lit) or 0xFF000000.toInt() }
         private val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = app.mg4dash.ui.Soft.onLit(context, app.mg4dash.ui.Themes.color(context, R.color.panel) or 0xFF000000.toInt()); textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            typeface = app.mg4dash.ui.Fonts.medium
         }
         override fun draw(c: android.graphics.Canvas) {
             val b = bounds; val r = minOf(b.width(), b.height()) / 2f

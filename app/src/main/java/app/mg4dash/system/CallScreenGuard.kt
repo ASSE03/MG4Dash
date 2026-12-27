@@ -72,10 +72,13 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
 
     data class Front(val task: Int, val component: ComponentName)
 
+    private val frontCached = ThreadLocal<Boolean>()
+
     @Suppress("DEPRECATION")
     internal var front: (Context) -> Front? = { c ->
         try {
-            (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getRunningTasks(1).firstOrNull()
+            val maxAge = if (frontCached.get() == true) 800L else 0L
+            RunningTasks.snapshot(c, maxAgeMs = maxAge).firstOrNull()
                 ?.let { t -> t.topActivity?.let { Front(t.id, it) } }
         } catch (_: Throwable) { null }
     }
@@ -85,7 +88,7 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
     }
     internal var openPhonePage: (Context) -> Unit = { c ->
         // Single top: the Phone page already in front is not stacked again
-        try { c.startActivity(Intent(c, app.mg4dash.pages.PhoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        try { c.startActivity(Intent(c, app.mg4dash.pages.PhoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         catch (e: Throwable) { Log.w(TAG, "phone page: ${e.message}") }
     }
     /** MG4Dash is the chosen home, out of maintenance mode. */
@@ -222,6 +225,7 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
         val c = context.applicationContext
         if (!allowed(c)) return
         lastCallAt = now()
+        app.mg4dash.ui.GlobalCallBanner.poke()
         if (a9(c) || !oldPhone(c)) return
         val f = real(c, front(c)) ?: return
         if (!phoneScreen(f.component) && !never(f.component)) watchCall(c, f)
@@ -230,6 +234,7 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
     /** The hands-free profile's call changed: a new call that does not ring has its screen dealt with once. */
     internal fun onCallChanged(c: Context, i: Intent) {
         app.mg4dash.ui.CallBanner.poke()
+        app.mg4dash.ui.GlobalCallBanner.poke()
         val call: Any? = try { i.getParcelableExtra<android.os.Parcelable>(EXTRA_CALL) } catch (_: Throwable) { null }
         val state = call?.let { field(it, "getState") as? Int } ?: return
         val id = call.let { field(it, "getUUID") } ?: field(call, "getNumber") ?: return
@@ -346,8 +351,20 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
 
     /** Every second: the car's phone screen in front without being asked for (steering wheel key, SystemUI). */
     internal fun tick(c: Context) {
-        val f = front(c)
+        frontCached.set(true)
+        val f = try { front(c) } finally { frontCached.remove() }
         real(c, f)?.let { s -> if (s.component.packageName !in PHONES && !never(s.component)) { lastSeen = s; lastSeenAt = now() } }
+        val callingNow = inCall(c)
+        if (CallOverlay.pendingRestart && !callingNow) {
+            if (Maintenance.on(c) || !app.mg4dash.ui.GlobalCallBanner.isStarted()) {
+                CallOverlay.apply(c, false, "deferred btphone restart")
+            } else {
+                app.mg4dash.ui.GlobalCallBanner.settingChanged(c)
+            }
+        }
+        if (!app.mg4dash.ui.GlobalCallBanner.drawn && app.mg4dash.ui.GlobalCallBanner.isTakingOver() && callingNow) {
+            app.mg4dash.ui.GlobalCallBanner.poke()
+        }
         if (onPurpose(f)) return
         if (f != null && phoneScreen(f.component)) replace(c, f, "check")
     }
@@ -372,7 +389,9 @@ object CallScreenGuard : Application.ActivityLifecycleCallbacks {
         if (run > 2) return
         shrink(c, "large window seen")
         val ourFront = f?.component?.packageName == c.packageName
-        val page = f?.component?.className == app.mg4dash.pages.PhoneActivity::class.java.name
+        val page = f?.component?.className == app.mg4dash.pages.PhoneActivity::class.java.name ||
+            (f?.component?.className == app.mg4dash.MainActivity::class.java.name &&
+                app.mg4dash.MainActivity.activeInlinePage == app.mg4dash.ui.Dock.Page.PHONE)
         val newCall = now() - maxOf(lastCallAt, callSince) <= CALL_WATCH_MS
         if (run == 1 && ourFront && !page && now() - backAt > BACK_MS && !newCall) {
             Log.i(TAG, "SAIC's call window enlarged over MG4Dash: its Phone page instead")

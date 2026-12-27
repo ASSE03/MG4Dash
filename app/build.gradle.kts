@@ -15,8 +15,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 37801
-        versionName = "1.9.3-beta8-fork.1"
+        versionCode = 38001
+        versionName = "1.9.3-beta10-fork.1"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -78,8 +78,8 @@ android {
             it.maxHeapSize = "2g"
             // The embedded APKs' versions are checked (EmbeddedApksTest): a new one reruns the tests
             it.inputs.dir("src/car/assets")
-            // The suite keeps memory from test to test: 2 GB filled up around the S/T classes and the GC thrashed (29/11)
-            it.forkEvery = 80L
+            // The suite keeps memory from test to test: 2 GB filled up at 80 classes on CI (OOM in Robolectric)
+            it.forkEvery = 35L
             // Several classes at once: half the cores, as far as the free memory allows (about 1.5 GB each)
             val os = ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean
             it.maxParallelForks = minOf(os.availableProcessors / 2, (os.freeMemorySize / 1_500_000_000L).toInt()).coerceAtLeast(1)

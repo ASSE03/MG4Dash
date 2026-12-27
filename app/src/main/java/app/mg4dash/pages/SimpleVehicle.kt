@@ -20,23 +20,32 @@ import app.mg4dash.showroom.CarStage
 import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.system.AidSwitch
 import app.mg4dash.system.Apps
+import app.mg4dash.system.Prefs
 import app.mg4dash.system.Units
 import app.mg4dash.ui.FitText
+import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.Kit
 import app.mg4dash.ui.ProcessDialog
 import app.mg4dash.ui.SimpleBoard
+import app.mg4dash.ui.SimpleDrivingPage
 import app.mg4dash.ui.Themes
 import app.mg4dash.ui.Windows
+import app.mg4dash.ui.put
 import java.util.Locale
 
-/** VehicleActivity owns the polling, car animation and commands in both layouts. */
+/** VehiclePage owns the polling, car animation and commands in both layouts. */
 internal class SimpleVehicle(
-    private val a: VehicleActivity, private val stage: CarStage,
+    private val page: VehiclePage, private val stage: CarStage,
     private val modes: List<Pair<Int, Int>>, private val style: () -> Unit,
 ) {
+    private val a = page.host.activity
     private val k = Kit(a)
-    private val b = SimpleBoard(a)
+    private val b = SimpleBoard(page.host)
     private var car = VehicleState()
+    private var started = false
+    /** The gauges after the tyres, on their tab, when chosen in the settings. */
+    private var gauges: SimpleDrivingPage? = null
+    private fun gaugesWanted() = GaugeSet(Prefs(a)).on
     private var locked: Boolean? = null
     private val wheels = listOf(R.string.vh_tire_fl, R.string.vh_tire_fr, R.string.vh_tire_rl, R.string.vh_tire_rr)
     private val speed = b.label(0, 31f)
@@ -48,7 +57,7 @@ internal class SimpleVehicle(
         setPadding(k.dp(12), k.dp(12), k.dp(12), k.dp(12))
         setImageResource(R.drawable.ic_sc_doors)
         contentDescription = a.getString(R.string.vh_doors)
-        setOnClickListener { a.toggleDoors(locked) }
+        setOnClickListener { page.toggleDoors(locked) }
     }
     private val soc = k.text("", 64f, light = true).apply { setTextColor(Themes.energy(a)) }
     private val range = k.text("", 56f, light = true)
@@ -56,12 +65,17 @@ internal class SimpleVehicle(
 
     fun mount(body: LinearLayout) {
         b.driver.add(R.drawable.ic_speed, R.string.wc_driving, driving())
-        b.driver.add(R.drawable.ic_sc_adas, R.string.simple_aids, aids())
-        b.driver.add(R.drawable.ic_sc_doors, R.string.simple_access, access())
-        b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, tyres())
-        b.other.add(R.drawable.ic_road, R.string.tr_filter_trips, trips())
-        b.other.add(R.drawable.ic_settings, R.string.st_tab_system, system())
-        b.other.changed = { showState() }
+        b.driver.addLazy(R.drawable.ic_sc_adas, R.string.simple_aids) { aids() }
+        b.driver.addLazy(R.drawable.ic_sc_doors, R.string.simple_access) { access() }
+        val tyres = tyres()
+        gauges = if (gaugesWanted()) SimpleDrivingPage(a, tyres).also { it.flicked = ::showState } else null
+        b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, gauges ?: tyres)
+        nameTyres()
+        b.other.addLazy(R.drawable.ic_road, R.string.tr_filter_trips) { trips() }
+        b.other.addLazy(R.drawable.ic_settings, R.string.st_tab_system) { system() }
+        val prefs = Prefs(a)
+        b.driver.changed = { if (gauges != null) prefs.simpleGaugeTabDriver = it }
+        b.other.changed = { if (gauges != null) prefs.simpleGaugeTabOther = it; showState(); showGauges() }
         val head = k.row()
         gear.gravity = Gravity.CENTER
         gear.setBackgroundResource(R.drawable.bg_chip); gear.isSelected = true
@@ -84,6 +98,37 @@ internal class SimpleVehicle(
         state.gravity = Gravity.CENTER
         b.middle.addView(state, k.lp(-1, k.dp(70)))
         b.mount(body)
+        // With gauges, each side opens on the tab it was left on; a tab gone since stays on the first
+        if (gauges != null) {
+            b.driver.select(prefs.simpleGaugeTabDriver, animated = false)
+            b.other.select(prefs.simpleGaugeTabOther, animated = false)
+        }
+    }
+
+    /** A gauge reads the car only while its tab is the one open. */
+    private fun showGauges() = gauges?.shown(started && b.other.index == TYRES_TAB)
+
+    /** The page's middle, where a gauge's own settings open. */
+    val middle: View get() = b.middle
+
+    /** The gauges' settings are [on] over the page: the gauges in sight, in a made-up drive; [flicked] when a swipe changed one. */
+    fun preview(on: Boolean, flicked: () -> Unit = {}) {
+        val g = gauges ?: return
+        g.demo = on; g.flicked = { showState(); flicked() }
+        if (on) b.other.select(TYRES_TAB, animated = false) else g.refreshOptions()
+    }
+
+    /** The gauges as chosen now. */
+    fun refreshGauges() { gauges?.refreshOptions(); showState() }
+
+    /** Whether the gauge option changed since this pane was built. */
+    internal fun needsRebuild(): Boolean = gaugesWanted() != (gauges != null)
+
+    /** The option changed in the settings meanwhile: the page built again. */
+    fun shown(on: Boolean) {
+        started = on
+        if (on && needsRebuild()) { page.host.body.post { page.host.requestRebuild() }; return }
+        showGauges()
     }
 
     private val adjust = b.button(R.string.simple_adjust) { customize() }
@@ -153,13 +198,14 @@ internal class SimpleVehicle(
         listOf(cruise, lane, aeb, tsr, udw).forEach { addView(it.view, k.lp(-1, 0, 1f, t = 9)) }
     }
 
-    private val door = b.Line(R.string.vh_doors, R.drawable.ic_sc_doors, true) { a.toggleDoors(locked) }
+    private val door = b.Line(R.string.vh_doors, R.drawable.ic_sc_doors, true) { page.toggleDoors(locked) }
     private val windows = k.column().apply { visibility = View.GONE }
     private val positions = wheels.map { b.Line(it) }
     private val memory = b.button(0) { WindowMemory.press(a, false) {} }.apply {
         text = a.getString(R.string.simple_window_memo); isSelected = WindowMemory.get(a) != null
         setOnLongClickListener { WindowMemory.press(a, true) { isSelected = true }; true }
     }
+    internal fun refreshMemory() { memory.isSelected = WindowMemory.get(a) != null }
     private fun access() = b.panel(R.string.simple_access, R.drawable.ic_sc_doors).apply {
         addView(door.view, k.lp(-1, k.dp(90)))
         windows.addView(b.label(R.string.vh_windows), k.lp(-1, k.dp(48), t = 10))
@@ -231,13 +277,20 @@ internal class SimpleVehicle(
 
     private fun tyreColor(t: TyreStatus) = TyreStatus.color(t, Themes.isLight(a), k.color(R.color.text_value), k.color(R.color.accent_danger))
 
+    /** Their tab says what is on it: the gauges when one is over the tyres. */
+    private fun nameTyres() {
+        if (gauges?.onTyres == false) b.other.name(TYRES_TAB, R.drawable.ic_gauge, R.string.sg_gauges)
+        else b.other.name(TYRES_TAB, R.drawable.ic_car, R.string.flow_opt_tyres)
+    }
+
     private fun showState() {
+        nameTyres()
         val alert = conditions.indices.maxByOrNull { if (conditions[it] == TyreStatus.LOW_PRESSURE) 4 else conditions[it].ordinal } ?: 0
-        val warning = conditions[alert].takeIf { b.other.index != 0 && it.label != null }
+        val warning = conditions[alert].takeIf { (b.other.index != TYRES_TAB || gauges?.onTyres == false) && it.label != null }
         state.text = if (warning == null) VehicleState.chargeStatusLabel(car.chargeStatus)
             else a.getString(wheels[alert]) + " · " + a.getString(requireNotNull(warning.label)) + "  " + pressures[alert].text
         state.setTextColor(if (warning == null) k.color(R.color.text_sub) else tyreColor(warning))
-        state.setOnClickListener(if (warning != null) View.OnClickListener { b.other.select(0) } else null)
+        state.setOnClickListener(if (warning != null) View.OnClickListener { b.other.select(TYRES_TAB); gauges?.showTyres() } else null)
     }
 
     private val day = b.Line(R.string.tr_today)
@@ -263,7 +316,7 @@ internal class SimpleVehicle(
         addView(ram.view, k.lp(-1, 0, 1f, t = 10))
         addView(b.button(R.string.vh_head_unit) { ProcessDialog.show(a) }, k.lp(-1, 0, 1f, t = 10))
         addView(b.button(R.string.st_rad_sound) { a.startActivity(Intent(a, SoundActivity::class.java)) }, k.lp(-1, 0, 1f, t = 10))
-        if (a.mg4ControlInstalled(a)) addView(b.button(R.string.vh_mg4control) { Apps.open(a, Apps.MG4_CONTROL, "MG4 Control") }, k.lp(-1, 0, 1f, t = 10))
+        if (page.mg4ControlInstalled(a)) addView(b.button(R.string.vh_mg4control) { Apps.open(a, Apps.MG4_CONTROL, "MG4 Control") }, k.lp(-1, 0, 1f, t = 10))
     }
 
     fun load(c: Int?, m: Pair<Int, Int>?) {
@@ -282,18 +335,24 @@ internal class SimpleVehicle(
         onePedal.isSelected = one
         saving.view.visibility = if (s.enduranceMode == null) View.GONE else View.VISIBLE
         saving.switch?.on = s.enduranceMode == 1
-        if (saving.switch == null) saving.value.text = VehicleState.onOff(s.enduranceMode)
+        if (saving.switch == null) saving.value.put(VehicleState.onOff(s.enduranceMode))
         cruise.view.visibility = if (s.cruiseMode != null) View.VISIBLE else View.GONE
-        cruise.value.text = CruiseMode.label(s.cruiseMode)
-        lane.enabled(s.lasMode != null); lane.value.text = VehicleState.lasLabel(s.lasMode)
-        aeb.enabled(s.fcwState != null); aeb.value.text = VehicleState.aebLabel(s.fcwState, s.fcwBrakeMode)
+        cruise.value.put(CruiseMode.label(s.cruiseMode))
+        lane.enabled(s.lasMode != null); lane.value.put(VehicleState.lasLabel(s.lasMode))
+        aeb.enabled(s.fcwState != null); aeb.value.put(VehicleState.aebLabel(s.fcwState, s.fcwBrakeMode))
         tsr.enabled(s.tsr != null); tsr.switch?.on = s.tsr == 1
         udw.enabled(s.udw != null); udw.switch?.on = s.udw == 1
-        soc.text = VehicleState.socLabel(s) ?: "—"
-        range.text = s.rangeKm?.let { Units.distText(a, it.toFloat()) } ?: "—"
-        speed.text = s.speedKmh?.let { Units.speedText(a, it) } ?: "—"
-        average.value.text = ConsumptionEstimator.average.value?.let { "${Units.consText(a, it)} ${Units.consUnit(a)}" } ?: "—"
-        distance.value.text = s.odometerKm?.let { String.format(Locale.getDefault(), "%,d %s", Math.round(Units.dist(a, it.toFloat())), Units.distUnit(a)) } ?: "—"
+        soc.put(VehicleState.socLabel(s) ?: "—")
+        range.put(s.rangeKm?.let { Units.distText(a, it.toFloat()) } ?: "—")
+        speed.put(s.speedKmh?.let { Units.speedText(a, it) } ?: "—")
+        average.value.put(ConsumptionEstimator.average.value?.let { "${Units.consText(a, it)} ${Units.consUnit(a)}" } ?: "—")
+        distance.value.put(s.odometerKm?.let { String.format(Locale.getDefault(), "%,d %s", Math.round(Units.dist(a, it.toFloat())), Units.distUnit(a)) } ?: "—")
+        gauges?.render(s)
         showState()
+    }
+
+    private companion object {
+        /** The tyres' place among the tabs of the side opposite the driver. */
+        const val TYRES_TAB = 0
     }
 }

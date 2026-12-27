@@ -78,7 +78,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
     private val frontPair = pair(cells[0], cells[1])
     private val rearPair = pair(cells[2], cells[3])
     private val percent = tv(R.color.text_value, value = true)
-    private val plugText = tv(R.color.text_value).apply { alpha = 0f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+    private val plugText = tv(R.color.text_value).apply { alpha = 0f; typeface = app.mg4dash.ui.Fonts.medium }
     private val plug = PlugAnimation(car, dashScale = 1.5f) { since ->
         plugText.alpha = since?.let { (it / TEXT_FADE_MS).coerceIn(0f, 1f) } ?: 0f
     }
@@ -401,10 +401,13 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
 
     // ── Life ──
 
+    private var liveScope: kotlinx.coroutines.CoroutineScope? = null
+
     override fun shown(on: Boolean) {
-        if (!on) { live.set(false) {}; plug.stop(); motion.stop(); return }
+        if (!on) { liveScope = null; live.set(false) {}; plug.stop(); motion.stop(); return }
         readOptions()
         live.set(true) {
+            liveScope = this
             launch { CarBridge.state.collect { render(it) } }
             launch { while (true) { readOpenings(); delay(1_000) } }
             launch { while (true) { readTyres(); delay(5_000) } }
@@ -440,7 +443,7 @@ class CarCard(context: Context) : FrameLayout(context), HomeCard {
         plugText.setTextColor(plugColor(m, light))
     }
 
-    private fun readPowerSoon() { if (mode != null && live.running) kotlinx.coroutines.MainScope().launch { readPower() } }
+    private fun readPowerSoon() { if (mode != null && live.running) liveScope?.launch { readPower() } }
 
     /** The battery's power as on the Energy page: pack voltage × current. */
     private suspend fun readPower() {

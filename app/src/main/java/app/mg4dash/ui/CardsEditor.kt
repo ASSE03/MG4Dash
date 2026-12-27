@@ -43,7 +43,7 @@ object CardsEditor {
     private const val TAG = "mg4dash_cards_editor"
     /** Text and icon on the accent (Done, the order numbers): dark in both themes. */
     private const val ON_ACCENT = 0xFF0B0F17.toInt()
-    private val MEDIUM: android.graphics.Typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    private val MEDIUM: android.graphics.Typeface = app.mg4dash.ui.Fonts.medium
     /** Home extra: open the edit mode (Settings › Home). */
     const val EXTRA_EDIT = "edit_cards"
 
@@ -237,7 +237,7 @@ object CardsEditor {
         }
 
         /** A large place: its cards as tiles with the icon above the name, six to a row. */
-        private fun large(size: HomeSlots.Size) = size.span == 2 || size == HomeSlots.Size.TALL || size == HomeSlots.Size.HALF
+        private fun large(size: HomeSlots.Size) = size.span >= 2 || size == HomeSlots.Size.TALL || size == HomeSlots.Size.HALF
 
         private fun placeTitle(size: HomeSlots.Size) = when {
             large(size) -> R.string.wc_place_big
@@ -297,7 +297,7 @@ object CardsEditor {
                     if ((i == 1) != media) change(HomeSlots.setKind(config, id, if (i == 1) HomeSlots.Kind.MEDIA else HomeSlots.Kind.CARDS, unavailable))
                 }, LinearLayout.LayoutParams(-2, dp(50)))
             } else {
-                header.addView(View(context).apply { background = glyph(id, accent, sub) }, LinearLayout.LayoutParams(dp(34), dp(18)))
+                header.addView(View(context).apply { background = glyph(id, accent, sub) }, LinearLayout.LayoutParams(dp(36), dp(16)))
             }
             box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
@@ -308,10 +308,10 @@ object CardsEditor {
                 val offered = Card.entries.filter { it != Card.PHONE && it !in unavailable && HomeSlots.fits(it, size) }   // Fork ASSE03 : pas de carte Téléphone
                 // About four to a third of the screen, more only in a clearly wider place (29/11)
                 val third = resources.displayMetrics.widthPixels / 3f
-                val cols = maxOf(4, (t.view.width / third * 4).toInt())
+                val cols = (t.view.width / third * 4).toInt().coerceIn(4, 8)
                 val grid = Grid(context, cols, dp(if (wide) 76 else 58), dp(if (wide) 8 else 6))
                 offered.forEach { card ->
-                    grid.addView(tile(card, cards.indexOf(card) + 1, c.slotOf(card)?.takeIf { it != id }, wide) {
+                    grid.addView(tile(card, cards.indexOf(card) + 1, if (card.repeatable) null else c.slotOf(card)?.takeIf { it != id }, wide) {
                         change(HomeSlots.toggle(config, id, card, unavailable))
                     })
                 }
@@ -471,7 +471,7 @@ object CardsEditor {
                 addView(TextView(context).apply {
                     text = l; setTextColor(if (on) onTint else sub); typeface = MEDIUM
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                    setPadding(dp(12), 0, dp(12), 0)
+                    setPadding(dp(if (labels.size > 2) 10 else 12), 0, dp(if (labels.size > 2) 10 else 12), 0)
                     if (on) background = rounded(9, tint, accent)
                     setOnClickListener { onPick(i) }
                 }, LinearLayout.LayoutParams(if (fill) 0 else -2, -1, if (fill) 1f else 0f).apply { if (i > 0) leftMargin = dp(2) })

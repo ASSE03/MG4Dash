@@ -21,16 +21,16 @@ object HomeSlots {
      * height) ≈ 659 × 516, BAND (two columns, half the height) ≈ 1330 × 252.
      */
     enum class Size {
-        SMALL, MEDIUM, TALL, LARGE, WIDE, QUARTER, HALF, BAND;
+        SMALL, MEDIUM, TALL, LARGE, WIDE, PANORAMA, QUARTER, HALF, BAND;
 
         /** Columns it spans. */
-        val span: Int get() = if (this == LARGE || this == WIDE || this == BAND) 2 else 1
+        val span: Int get() = when (this) { PANORAMA -> 3; LARGE, WIDE, BAND -> 2; else -> 1 }
 
         /** A place of Grand affichage's grid. */
         val big: Boolean get() = this == QUARTER || this == HALF || this == BAND
 
         /** The normal place of the closest shape, whose form the cards take until they have their own (step 3). */
-        val form: Size get() = when (this) { QUARTER -> SMALL; HALF -> TALL; BAND -> WIDE; else -> this }
+        val form: Size get() = when (this) { QUARTER -> SMALL; HALF -> TALL; BAND, PANORAMA -> WIDE; else -> this }
     }
 
     /**
@@ -39,7 +39,7 @@ object HomeSlots {
      * columns): the others would look lost in it, they are greyed there in the edit mode; [manual]: only placed by the
      * driver, never put in an empty place by itself (new cards: true).
      */
-    enum class Card(val id: String, val label: Int, val icon: Int, val big: Boolean = false, val manual: Boolean = false) {
+    enum class Card(val id: String, val label: Int, val icon: Int, val big: Boolean = false, val manual: Boolean = false, val repeatable: Boolean = false) {
         /** The climate (pinch mode v2): a card like the others, swiped with the other cards of its place. */
         CLIMATE("climate", R.string.wc_kind_climate, R.drawable.ic_fan, manual = true),
         MAP("map", R.string.wc_map, R.drawable.ic_map, big = true),
@@ -70,7 +70,9 @@ object HomeSlots {
         AA("aa", R.string.wc_aa, R.drawable.ic_sc_aa, big = true, manual = true),
         /** The driver's car, its pressures, battery, padlock and windows, and the plug film (#171): placed by the driver. */
         CAR("car", R.string.wc_car, R.drawable.ic_car, manual = true),
-        ENERGY_FLOW("energy_flow", R.string.wc_energy_flow, R.drawable.ic_bolt, big = true, manual = true);
+        ENERGY_FLOW("energy_flow", R.string.wc_energy_flow, R.drawable.ic_bolt, big = true, manual = true),
+        /** Empty frameless placeholder that can be placed in multiple slots and swiped like any card (#267). */
+        EMPTY("empty", R.string.wc_empty, R.drawable.ic_empty, big = true, manual = true, repeatable = true);
     }
 
     /**
@@ -157,6 +159,11 @@ object HomeSlots {
             Line(listOf(Slot("tl", Size.SMALL, 1f), Slot("tc", Size.SMALL, 1f), Slot("tr", Size.SMALL, 1f)), 40f),
             Line(listOf(Slot("bl", Size.MEDIUM, 1f), Slot("w", Size.WIDE, 2f)), 60f),
         ), "tl=hourly,daily;tc=energy;tr=trip,power,phone;bl=climate;w=map,consumption,shortcuts", rows = true),
+        /** Full-width band across all 3 columns on top, 3 small places on the bottom (#267). */
+        PANORAMA_TOP("panorama_top", R.string.ly_panorama_top, listOf(
+            Line(listOf(Slot("t", Size.PANORAMA, 3f)), 60f),
+            Line(listOf(Slot("bl", Size.SMALL, 1f), Slot("bc", Size.SMALL, 1f), Slot("br", Size.SMALL, 1f)), 40f),
+        ), "t=map,consumption,shortcuts;bl=energy;bc=hourly,daily;br=trip,power,phone", rows = true),
 
         // ── Grand affichage (study v4, 19/11): Four by default ──
         BIG_QUAD("big_quad", R.string.ly_big_quad, listOf(col(Q("tl"), Q("bl")), col(Q("tr"), Q("br"))),
@@ -324,7 +331,7 @@ object HomeSlots {
                 v == "media" && mediaFits(slot.size) && !media -> { media = true; Fill.Media }
                 else -> {
                     // Fork ASSE03 (comme le portage SWI68) : pas de carte Téléphone (contacts favoris) sur l'accueil
-                    val cards = v.split(',').mapNotNull { id -> Card.entries.firstOrNull { it.id == id } }.filter { it != Card.PHONE && used.add(it) }
+                    val cards = v.split(',').mapNotNull { id -> Card.entries.firstOrNull { it.id == id } }.filter { it != Card.PHONE && (it.repeatable || used.add(it)) }
                     misplaced += cards.filter { !fits(it, slot.size) }
                     Fill.Cards(cards.filter { fits(it, slot.size) }).ordered()
                 }
@@ -408,10 +415,12 @@ object HomeSlots {
             return Change(config.with(slot, Fill.Cards(here.cards - card)))
         }
         var c = config
-        val from = c.slotOf(card)
-        if (from != null) {
-            if (shown(c.cards(from) - card) == 0) return Change(config, Refusal.ONLY_CARD_THERE)
-            c = c.with(from, Fill.Cards(c.cards(from) - card))
+        if (!card.repeatable) {
+            val from = c.slotOf(card)
+            if (from != null) {
+                if (shown(c.cards(from) - card) == 0) return Change(config, Refusal.ONLY_CARD_THERE)
+                c = c.with(from, Fill.Cards(c.cards(from) - card))
+            }
         }
         return Change(c.with(slot, Fill.Cards(c.cards(slot) + card)))
     }

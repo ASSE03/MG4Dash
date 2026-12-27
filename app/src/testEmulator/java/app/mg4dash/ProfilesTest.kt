@@ -168,7 +168,11 @@ class ProfilesTest {
             // plug.json fields (PlugData, the car card's plug film)
             "fps", "cols", "rows", "charge", "v2l",
             // the profiles' own file
-            "drive_")
+            "drive_",
+            // Activity savedInstanceState Bundle key, not a SharedPreferences setting
+            "pending_open",
+            // BridgeService RDS Bundle keys (RadioBridgeClient), not SharedPreferences settings
+            "af", "ta", "reg", "dabFollow", "dabFallback", "fmLogos")
         val call = Regex("""(?:getString|getInt|getBoolean|getFloat|getLong|getStringSet|putString|putInt|putBoolean|putFloat|putLong|putStringSet|remove|contains)\(\s*"([A-Za-z0-9_]+)""")
         val dyn = Regex(""""([a-z][a-z0-9_]*_)(?:"\s*\+|\$)""")
         val missing = sortedSetOf<String>()

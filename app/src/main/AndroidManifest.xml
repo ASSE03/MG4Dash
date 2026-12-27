@@ -6,6 +6,7 @@
     <uses-permission android:name="com.allgo.app.androidauto.permission.PROJECTION_TILE" />
     <queries>
         <package android:name="com.allgo.app.androidauto" />
+        <package android:name="com.saicmotor.radio" />
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -100,6 +101,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="app.mg4dash.ACTION_OPEN_RADIO" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -294,6 +299,8 @@
         <receiver android:name=".system.FogOverlay$Result" android:exported="false" />
         <receiver android:name=".system.HvacPopupOverlay$Result" android:exported="false" />
         <receiver android:name=".system.VolumeOverlay$Result" android:exported="false" />
+        <receiver android:name=".system.CallOverlay$Result" android:exported="false" />
+        <receiver android:name=".system.HvacDrawerOverlay$Result" android:exported="false" />
         <receiver
             android:name=".system.Updater$Relaunch"
             android:exported="true">

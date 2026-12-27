@@ -76,10 +76,10 @@ object Uninstaller {
         // maintenance. Kept: mg4dash_theme (MG4Radio's colours and AM band), mg4dash_updates_wifi_only (MG4Link's
         // updates), immersive_managed (shared with MG4Control), radiodash_stock_takeover (Radio Dash's own)
         ImmersivePolicy.OWNER_KEYS.getValue(ImmersivePolicy.MG4DASH), "mg4dash_rescue_colors", "mg4dash_shortcuts_strip",
-        RadioDashGuard.KEY, app.mg4dash.energy.TrueSoc.KEY)
+        RadioDashGuard.KEY, app.mg4dash.energy.TrueSoc.KEY, app.mg4dash.radio.RadioBridgeClient.INTEGRATED_KEY)
 
     /** The resource overlays MG4Dash installs. */
-    val OVERLAYS = listOf(FogOverlay.PKG, HvacPopupOverlay.PKG) + VolumeOverlay.PKGS
+    val OVERLAYS = listOf(FogOverlay.PKG, HvacPopupOverlay.PKG) + VolumeOverlay.PKGS + CallOverlay.PKGS + HvacDrawerOverlay.PKGS
 
     /** MG4Dash's own uninstall, in its safe order. */
     fun uninstallDash(ops: Ops, self: String): Result {
@@ -99,6 +99,8 @@ object Uninstaller {
     class CarOps(private val context: Context) : Ops {
         override fun stockHomeBack(): Boolean {
             app.mg4dash.ui.VolumeBar.giveBack(context)
+            app.mg4dash.ui.GlobalCallBanner.giveBack(context)
+            HvacDrawerOverlay.giveBackNow(context)
             // The "*" on MG4Dash's climate pop-up opens the car's own again (#255)
             app.mg4dash.climate.ClimatePopup.giveBack(context); WheelNative.awaitWrites(2_000)
             return HomeSwitcher.stockHomeBack(context)

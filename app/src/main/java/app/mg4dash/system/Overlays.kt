@@ -24,8 +24,10 @@ internal object Overlays {
     internal var afterMaintenance: (Context, String) -> Unit = { c, why ->
         FogOverlay.maintenanceLeft(c, why)
         HvacPopupOverlay.applyAsync(c)
+        HvacDrawerOverlay.applyAsync(c, "maintenance left")
         app.mg4dash.climate.ClimatePopup.refresh(c)
         app.mg4dash.ui.VolumeBar.start(c)
+        app.mg4dash.ui.GlobalCallBanner.start(c)
     }
 
     /** Tests: the overlay manager. */

@@ -281,13 +281,26 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     }
 
     private fun openRequestedPage(intent: Intent?) {
-        if (intent?.action == app.mg4dash.radio.RadioBridgeClient.ACTION_OPEN_RADIO) {
-            if (!showPage(Dock.Page.RADIO)) app.mg4dash.radio.RadioBridgeClient.openStandalone(this)
+        if (intent?.action == ACTION_OPEN_RADIO) {
+            openStandaloneRadio()
             return
         }
         val name = intent?.getStringExtra(EXTRA_PAGE) ?: return
         val page = Dock.Page.entries.firstOrNull { it.name == name } ?: return
         if (!showPage(page)) launchStandalonePage(page)
+    }
+
+    private fun openStandaloneRadio() {
+        try {
+            val i = Intent(Intent.ACTION_MAIN).apply {
+                component = android.content.ComponentName("com.saicmotor.radio", "com.saicmotor.radio.activity.RadioMainActivity")
+                putExtra("rd_standalone", true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(i)
+        } catch (_: Throwable) {
+            app.mg4dash.system.Apps.open(this, app.mg4dash.system.Apps.RADIO, "Radio")
+        }
     }
 
     private fun launchStandalonePage(page: Dock.Page) {
@@ -1131,7 +1144,16 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         if (closedForMaintenance) { super.onWindowFocusChanged(hasFocus); return }
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) { Fullscreen.focusBack(this); Fullscreen.homeFocused(this) }
+        if (hasFocus) {
+            CarBridge.onAppFocusChanged(this, true)
+            Fullscreen.focusBack(this)
+            Fullscreen.homeFocused(this)
+        } else {
+            CarBridge.onAppFocusChanged(this, false)
+            if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                CarBridge.onAppFocusLost(this)
+            }
+        }
     }
 
 
@@ -1174,7 +1196,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         if (closedForMaintenance) { super.onNewIntent(intent); return }
         super.onNewIntent(intent)
         val wantsPage = intent?.getStringExtra(EXTRA_PAGE) != null ||
-            intent?.action == app.mg4dash.radio.RadioBridgeClient.ACTION_OPEN_RADIO
+            intent?.action == ACTION_OPEN_RADIO
         // Home key or inline page routing: close open overlays, dialogs and edit mode
         if (intent?.hasCategory(Intent.CATEGORY_HOME) == true || wantsPage) {
             app.mg4dash.ui.ShortcutsPanel.closeAll()
@@ -2388,7 +2410,8 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
             Dock.Page.PHONE -> PhoneActivity::class.java
             Dock.Page.SETTINGS -> SettingsActivity::class.java
             Dock.Page.HOME -> MainActivity::class.java
-            Dock.Page.RADIO, Dock.Page.APPS -> null
+            Dock.Page.RADIO -> app.mg4dash.radiopage.RadioActivity::class.java   // Fork ASSE03 : notre page Radio
+            Dock.Page.APPS -> null
         }
 
         internal fun openPage(activity: android.app.Activity, page: Dock.Page) {
@@ -2401,6 +2424,7 @@ class MainActivity : AppCompatActivity(), app.mg4dash.ui.Tutorial.Places {
         internal fun restsUntilTouched(shown: Card?, direct: Boolean = false) = !direct && (shown == Card.WEB || shown == Card.MAP)
         private const val KEY_MAP_FULL = "map_full"
         private const val KEY_PAGE = "inline_page"
+        private const val ACTION_OPEN_RADIO = "app.mg4dash.ACTION_OPEN_RADIO"
         /** Width of the consumption's logo, in text sizes: before the kWh/100, before the km (#29). */
         internal const val CONS_ICON = 0.8f
         internal const val RANGE_ICON = 0.66f

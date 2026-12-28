@@ -833,7 +833,7 @@ object MediaHub {
                     // The fixed source not there in time (a wireless phone slow to connect): it comes back later (#199)
                     s.fixedTarget?.takeIf { it != a.pkg && a.pkg in CAR_SOURCES }?.let { fixedLost(it, a.pkg) }
                 }
-                StartupSequence.Action.Play -> setPlaying(true, "startup")
+                StartupSequence.Action.Play -> setPlaying(true, "startup", s.target)
                 StartupSequence.Action.Pause -> {
                     setPlaying(false, "startup", s.target)
                     // The pause sent: the audio focus kept after the sound goes back a moment later
@@ -867,18 +867,56 @@ object MediaHub {
         if (pkg in CAR_SOURCES) activateSource(pkg)
     }
 
+    internal enum class PlayRoute { CONTROLLER, SAIC_RADIO, SAIC_USB, CURRENT, SKIP }
+
+    /** Pure routing decision for [setPlaying]: an explicit [pkg] never falls back to another player. */
+    internal fun playDecision(
+        pkg: String?,
+        hasController: Boolean,
+        legacyRadio: Boolean,
+        serviceMedia: Boolean,
+        usbShown: Boolean,
+        radioShown: Boolean,
+    ): PlayRoute = when {
+        pkg != null && pkg == RADIO && legacyRadio -> PlayRoute.SAIC_RADIO
+        pkg != null && pkg == USB && serviceMedia && !hasController -> PlayRoute.SAIC_USB
+        pkg != null && !hasController -> PlayRoute.SKIP
+        hasController -> PlayRoute.CONTROLLER
+        usbShown -> PlayRoute.SAIC_USB
+        radioShown -> PlayRoute.SAIC_RADIO
+        else -> PlayRoute.CURRENT
+    }
+
     /** Explicit play or pause on the source shown (never a toggle: a toggle on a late state did the opposite, #36). */
     private fun setPlaying(want: Boolean, why: String, pkg: String? = null) {
         // Sent with the switch: to the source switched to, not the one still shown
         val c0 = pkg?.let { p -> browserControllers[p] ?: lastCandidates.firstOrNull { it.packageName == p } }
-        Log.i(TAG, "$why: ${if (want) "play" else "pause"} on ${c0?.packageName ?: _now.value.packageName}")
-        if (c0 == null && usbShown) { usbCommand { if (want) SaicMedia.usbPlay() else SaicMedia.usbPause() }; return }
-        if (c0 == null && radioShown) { radioCommand { if (want) SaicRadio.play() else SaicRadio.pause() }; return }
-        if (pkg == RADIO && legacyRadio) { radioCommand { if (want) SaicRadio.play() else SaicRadio.pause() }; return }
-        val c = c0 ?: current ?: return
-        if (isAndroidAuto(c.packageName)) { aaControl(c, if (want) AA_PLAY else AA_PAUSE, if (want) KeyEvent.KEYCODE_MEDIA_PLAY else KeyEvent.KEYCODE_MEDIA_PAUSE); return }
-        if (want) c.transportControls.play() else c.transportControls.pause()
-        force(c.packageName, want)
+        when (playDecision(pkg, c0 != null, legacyRadio, serviceMedia, usbShown, radioShown)) {
+            PlayRoute.SKIP -> {
+                Log.i(TAG, "$why: ${if (want) "play" else "pause"} skipped, $pkg not ready yet")
+                return
+            }
+            PlayRoute.SAIC_RADIO -> {
+                Log.i(TAG, "$why: ${if (want) "play" else "pause"} on ${pkg ?: _now.value.packageName} (SAIC radio)")
+                radioCommand { if (want) SaicRadio.play() else SaicRadio.pause() }
+                return
+            }
+            PlayRoute.SAIC_USB -> {
+                Log.i(TAG, "$why: ${if (want) "play" else "pause"} on ${pkg ?: _now.value.packageName} (SAIC USB)")
+                usbCommand { if (want) SaicMedia.usbPlay() else SaicMedia.usbPause() }
+                return
+            }
+            PlayRoute.CONTROLLER, PlayRoute.CURRENT -> {
+                val c = c0 ?: current ?: return
+                Log.i(TAG, "$why: ${if (want) "play" else "pause"} on ${c.packageName}")
+                if (isAndroidAuto(c.packageName)) {
+                    aaControl(c, if (want) AA_PLAY else AA_PAUSE, if (want) KeyEvent.KEYCODE_MEDIA_PLAY else KeyEvent.KEYCODE_MEDIA_PAUSE)
+                    return
+                }
+                if (want) c.transportControls.play() else c.transportControls.pause()
+                force(c.packageName, want)
+            }
+        }
     }
 
     // ── The state at the last stop ("As at switch-off") ──
@@ -1638,6 +1676,27 @@ object MediaHub {
         try { browser.connect() } catch (e: Exception) { Log.w(TAG, "connecting ${component.packageName}: ${e.message}") }
     }
 
+    /** Boot window during which an expected car browser source (e.g. Radio) is waited for before falling back to a paused player. */
+    internal const val BOOT_EXPECTED_WAIT_MS = 15_000L
+
+    internal fun waitingForExpectedAtBoot(
+        expectedPkg: String?,
+        expectedReady: Boolean,
+        anyPlaying: Boolean,
+        elapsedSinceStartMs: Long,
+        isBrowserPkg: Boolean,
+        isGone: Boolean,
+    ): Boolean = expectedPkg != null && isBrowserPkg && !isGone && !expectedReady && !anyPlaying &&
+        elapsedSinceStartMs in 0L until BOOT_EXPECTED_WAIT_MS
+
+    internal fun pickFallbackPkg(
+        activePkgs: List<String>,
+        browserPkgs: List<String>,
+        gone: (String) -> Boolean,
+    ): String? = activePkgs.firstOrNull { !gone(it) } ?: browserPkgs.firstOrNull { !gone(it) }
+
+    private val bootWaitRecheck = Runnable { reevaluate() }
+
     /**
      * Choosing the player to show, without flickering:
      * 0) the one of the car's active audio source; 1) a playing session; 2) the session already shown as long as it exists;
@@ -1678,7 +1737,12 @@ object MediaHub {
         }
         if (showUsb != usbShown) Log.i(TAG, "player shown: ${if (showUsb) "USB (SAIC service)" else "not USB"}")
         usbShown = showUsb
-        if (showRadio || showUsb) { current = null; publish(); return }
+        if (showRadio || showUsb) {
+            main.removeCallbacks(bootWaitRecheck)
+            current = null
+            publish()
+            return
+        }
         // A player can have two controllers (active session, media browser): prefer the one
         // with a title, then the one with a state, then the browser.
         fun bestFor(pkg: String): MediaController? {
@@ -1688,13 +1752,38 @@ object MediaHub {
         }
         val pinned = pinnedPkg?.let { bestFor(it) }
         val fromSource = source?.let { bestFor(it) }
+        val expected = pinnedPkg ?: source
+        val waitExpected = waitingForExpectedAtBoot(
+            expectedPkg = expected,
+            expectedReady = expected != null && bestFor(expected) != null,
+            anyPlaying = playing != null,
+            elapsedSinceStartMs = if (carStart) nowUp - startedAt else Long.MAX_VALUE,
+            isBrowserPkg = expected != null && BROWSERS.any { it.packageName == expected },
+            isGone = expected != null && gone(expected),
+        )
+        main.removeCallbacks(bootWaitRecheck)
+        if (waitExpected) {
+            val remaining = (BOOT_EXPECTED_WAIT_MS - (nowUp - startedAt)).coerceAtLeast(100L)
+            main.postDelayed(bootWaitRecheck, remaining + 100L)
+        }
+        val fallback = if (waitExpected) null else {
+            current?.takeIf { cur -> candidates.any { it.sessionToken == cur.sessionToken } }
+                ?: pickFallbackPkg(
+                    activePkgs = active.map { it.packageName },
+                    browserPkgs = BROWSERS.mapNotNull { b ->
+                        browserControllers[b.packageName]?.takeUnless { gone(it.packageName) }?.let { b.packageName }
+                    },
+                    gone = ::gone,
+                )?.let { pkg ->
+                    active.firstOrNull { it.packageName == pkg && !gone(it.packageName) }
+                        ?: browserControllers[pkg]?.takeIf { !gone(it.packageName) }
+                }
+        }
         val chosen = held?.let { bestFor(it) }
             ?: pinned
             ?: fromSource
             ?: playing
-            ?: current?.takeIf { cur -> candidates.any { it.sessionToken == cur.sessionToken } }
-            ?: active.firstOrNull()
-            ?: BROWSERS.firstNotNullOfOrNull { browserControllers[it.packageName] }
+            ?: fallback
         if (chosen?.sessionToken != current?.sessionToken) {
             current = chosen
             Log.i(TAG, "player shown: ${chosen?.packageName ?: "none"}")
@@ -2317,15 +2406,46 @@ object MediaHub {
     }
 
     /**
-     * Wheel play button (#78): the stock launcher sends "play", which has no effect after a restart until
-     * the source changes, like the on-screen button above. Only while the source has not played since
-     * MG4Dash started: later, the late Bluetooth state (#36) would turn a pause into a restart.
+     * Wheel play button (#78 / MG4Radio#38):
+     * - For car sources (BT/USB), the stock launcher sends "play", which has no effect after a restart until
+     *   the source changes. Only while the source has not played since MG4Dash started.
+     * - For Android Auto (MG4Radio#38), on first boot before the user has tapped Play once, the car's
+     *   center wheel button (code 301) is not always routed to AA yet: relay an explicit PLAY command.
      */
+    internal fun shouldRelayWheelPlayToAa(
+        pkg: String?,
+        carPlay: Boolean,
+        radioShown: Boolean,
+        usbShown: Boolean,
+        playing: Boolean,
+        sourcePkg: String?,
+        aaEverPlayed: Boolean,
+    ): Boolean = !carPlay && !radioShown && !usbShown && isAndroidAuto(pkg) && !playing &&
+        (sourcePkg != AA_MBS || !aaEverPlayed)
+
     fun wheelPlayPressed() {
         if (BuildConfig.MOCK) return
         userAction("wheel play")
         val c = current ?: return
-        if (c.packageName == RADIO || c.packageName !in CAR_SOURCES) return
+        if (c.packageName == RADIO) return
+        if (shouldRelayWheelPlayToAa(c.packageName, carPlay, radioShown, usbShown, isPlaying(c), sourcePkg, aaMediaAt != null)) {
+            Log.i(TAG, "wheel play: relaying play to Android Auto (${c.packageName})")
+            val hadService = aaService != null
+            aaControl(c, AA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY)
+            if (!hadService) {
+                main.postDelayed({
+                    val cur = current ?: return@postDelayed
+                    if (aaService != null &&
+                        shouldRelayWheelPlayToAa(cur.packageName, carPlay, radioShown, usbShown, isPlaying(cur), sourcePkg, aaMediaAt != null)
+                    ) {
+                        Log.i(TAG, "wheel play: retrying play to Android Auto after service bind (${cur.packageName})")
+                        aaControl(cur, AA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY)
+                    }
+                }, 1000L)
+            }
+            return
+        }
+        if (c.packageName !in CAR_SOURCES) return
         if (playingAt.containsKey(c.packageName) || isPlaying(c)) return
         retryPlayIfSilent(c.packageName)
     }

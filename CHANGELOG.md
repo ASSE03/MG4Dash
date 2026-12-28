@@ -2,6 +2,28 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.3-beta13 (2026-12-28)
+
+## What's new
+
+- **SWI133 R30 overlay support & longer mid-slide HVAC close retries (#264)**: added `SystemUI 1.0.0` (SWI133 R30) to the HVAC drawer, volume bar and call banner overlays (screen restart required after updating), and extended mid-slide `stopHVAC` retries up to 1.5 s (stopping as soon as focus returns) so the top status bar doesn't linger on slower slides.
+- **Android Auto wheel play button relay (MG4Radio#38)**: pressing the right steering wheel centre button (`code 301`) now relays an explicit play command to Android Auto before its first playback, without affecting CarPlay, Radio or USB.
+- **Standalone Radio Dash**: removed the integrated Radio page from MG4Dash; tapping the Radio media card now opens Radio Dash directly (keeping the media card controls and automatic MG4Radio updater intact).
+
+## 1.9.3-beta12 (2026-12-28)
+
+## What's new
+
+- **Embedded ABRP telemetry uploader (#268)**: send live MG4 telemetry directly to A Better Routeplanner from *Settings â€º Advanced â€º ABRP* (token + optional personal API key, battery/charging/driving state, protected from backups, tracked in Data usage).
+- **Radio Dash startup reliability (MG4Radio#37)**: deferred bridge startup until Radio Dash is ready with live-binder state/logo/list retries and a startup grace window so the wrong media source no longer flashes on boot.
+- **Reduced top bar flash & faster overlay install on legacy SWIs (#264)**: faster focus-loss dismissal of SAIC's hidden climate drawer as soon as it finishes sliding, no redundant fullscreen toggle when no SAIC bar is visible, and improved home preference / overlay retry handling on multi-launcher setups after updates.
+
+## 1.9.3-beta11 (2026-12-27)
+
+## What's new
+
+- **Radar-only overlay mode on the Android Auto map card**: *Speed and zone on the map* now offers three choices (**Off / Full / Radar only**). In **Radar only**, only the red camera badge appears inside a speed camera zone (without duplicating the speed bubble and limit sign already shown by Google Maps). In **Full**, it also switches automatically to the radar-only badge whenever Google Maps guidance is active, and returns to the full speed bubble for Waze or free driving.
+
 ## 1.9.3-beta10 (2026-12-27)
 
 ## What's new

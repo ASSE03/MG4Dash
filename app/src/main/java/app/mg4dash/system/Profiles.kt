@@ -48,7 +48,7 @@ object Profiles {
         "units", "pressure_unit", "clock_12", "consumption_period",
         // Speed cameras: sounds, visual alerts, volumes, thresholds
         "radar_sound", "radar_visual", "radar_banner", "radar_percent", "radar_prepare_km", "radar_high", "radar_high_pct", "radar_low", "radar_low_pct",
-        "radar_on", "radar_on_map", "radar_threshold_mode", "radar_mixed_low", "radar_mixed_low_pct", "radar_mixed_high", "radar_mixed_high_pct",
+        "radar_on", "radar_on_map", "radar_on_map_mode", "radar_threshold_mode", "radar_mixed_low", "radar_mixed_low_pct", "radar_mixed_high", "radar_mixed_high_pct",
     )
 
     /** The settings that follow the profile, by family. */
@@ -92,6 +92,8 @@ object Profiles {
         // The global floating call banner replacing SAIC's (one choice for the car)
         "call_banner_overlay",
         "hvac_drawer_refused",
+        // ABRP live telemetry (shared by the car)
+        "abrp_enabled", "abrp_token", "abrp_api_key",
         // The state of the moment
         "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen", app.mg4dash.ui.HomeChooser.PENDING,
     )

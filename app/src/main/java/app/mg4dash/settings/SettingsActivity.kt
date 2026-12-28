@@ -587,6 +587,13 @@ class SettingsActivity : AppCompatActivity() {
         if (app.mg4dash.system.Fork.HOME_ASSISTANT) door(services, R.drawable.ic_ha, "Home Assistant", {
             if (prefs.haConfigured) getString(R.string.st_ha_url, prefs.haUrl) else getString(R.string.sm_ha_none)
         }) { HaWindow.show(this, closed) }
+        door(services, R.drawable.ic_navigation, "ABRP", {
+            when {
+                prefs.abrpEnabled && prefs.abrpToken.isNotBlank() -> getString(R.string.st_on)
+                prefs.abrpToken.isNotBlank() -> getString(R.string.st_off)
+                else -> getString(R.string.sm_ha_none)
+            }
+        }) { AbrpWindow.show(this, closed) }
 
         note(tab, getString(R.string.st_car_note))
     }
@@ -1041,6 +1048,20 @@ class SettingsActivity : AppCompatActivity() {
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (closedForMaintenance) { super.onWindowFocusChanged(hasFocus); return }
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            app.mg4dash.car.CarBridge.onAppFocusChanged(this, true)
+            Fullscreen.focusBack(this)
+        } else {
+            app.mg4dash.car.CarBridge.onAppFocusChanged(this, false)
+            if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                app.mg4dash.car.CarBridge.onAppFocusLost(this)
+            }
+        }
     }
 
     override fun onPause() {

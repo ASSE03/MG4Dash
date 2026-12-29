@@ -15,8 +15,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 38301
-        versionName = "1.9.3-beta13-fork.1"
+        versionCode = 38601
+        versionName = "1.9.3-fork.1"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -58,7 +58,7 @@ android {
     // Only the app's own languages kept from the libraries' resources (09/12, size pass): the others would show a
     // library's few strings in a language the rest of MG4Dash does not speak
     androidResources {
-        localeFilters += listOf("en", "cs", "de", "es", "fr", "it", "nl", "tr", "el")
+        localeFilters += listOf("en", "cs", "de", "es", "fr", "it", "nl", "tr", "el", "pt")
     }
 
     buildFeatures {

@@ -427,8 +427,11 @@ object Dock {
             // Fork ASSE03 : sans le pont radio de MG4Dash installé, le bouton Radio ouvre notre page Radio (portage SWI68)
             val ownRadio = page == Page.RADIO && !app.mg4dash.radio.bridge.BridgeInstall.isIntegratedActive(activity)
             if (page in INLINE_PAGES && !ownRadio) { if (activePage == page) return; if (activity.showPage(page)) return }
-        } else if (activity is SettingsActivity && page in INLINE_PAGES && MainActivity.canRouteInline(page) &&
-            !(page == Page.RADIO && !app.mg4dash.radio.bridge.BridgeInstall.isIntegratedActive(activity))) {
+        } else if ((activity is SettingsActivity && page in INLINE_PAGES && MainActivity.canRouteInline(page) &&
+            !(page == Page.RADIO && !app.mg4dash.radio.bridge.BridgeInstall.isIntegratedActive(activity))) ||
+            // Fork ASSE03 (30/12) : radio de Skittle active, le bouton Radio d'une page ouverte à part (ou de notre
+            // ancienne page Radio) revient sur sa page Radio dans l'accueil, plus sur notre ancienne page
+            (page == Page.RADIO && app.mg4dash.radio.bridge.BridgeInstall.isIntegratedActive(activity))) {
             activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(MainActivity.EXTRA_PAGE, page.name))
             activity.finish()
             @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)

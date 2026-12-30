@@ -20,14 +20,40 @@ object DabAtStart {
 
     /** [early] : appelé dès que la séquence de démarrage passe sur la radio (fork.6 : FM entendue 7 s sinon). */
     fun startupOver(context: Context, source: String?, early: Boolean = false) {
-        if (done || !Fork.DAB_AT_START || BuildConfig.MOCK || app.mg4dash.radio.RadioEngine.isTunerActive()) return   // le pont radio de MG4Dash gère sa propre bande
+        if (done || !Fork.DAB_AT_START || BuildConfig.MOCK) return
         if (early && source != Saic68Media.KEY_RADIO) return
         done = true
         if (source != Saic68Media.KEY_RADIO) { status = "démarrage sur $source : rien à faire"; return }
         val ctx = context.applicationContext
+        // Fork ASSE03 (30/12) : radio de Skittle (pont radio installé) : c'est elle qui tient la bande
+        if (app.mg4dash.radio.RadioEngine.isTunerActive() || app.mg4dash.radio.bridge.BridgeInstall.isAnyBridgeInstalled(ctx)) {
+            integrated(0); return
+        }
         Thread {
             try { run(ctx, early) } catch (e: Throwable) { status = "erreur ${e.javaClass.simpleName}: ${e.message}"; Log.w(TAG, status) }
         }.start()
+    }
+
+    /**
+     * Radio intégrée de Skittle : elle reprend sa dernière bande, et repasse en FM d'elle-même quand le DAB capte mal
+     * ou que le module DAB n'est pas encore vu au démarrage. Dès que son tuner est ouvert et le DAB disponible, elle
+     * est remise en DAB (sa dernière station DAB, sinon le premier favori DAB). Essayé chaque seconde pendant 30 s.
+     */
+    private fun integrated(tries: Int) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        main.post {
+            try {
+                val e = app.mg4dash.radio.RadioEngine
+                val dab = app.mg4dash.radio.model.RadioBands.DAB
+                val ready = e.isTunerActive() && e.hasDabModule() && dab in e.availableBands()
+                when {
+                    ready && e.state.value.band == dab -> { status = "radio intégrée : déjà en DAB"; Log.i(TAG, status) }
+                    ready -> { e.setBand(dab); status = "radio intégrée : passée en DAB"; Log.i(TAG, status) }
+                    tries < 30 -> { status = "radio intégrée : attente du tuner DAB (${tries + 1})"; main.postDelayed({ integrated(tries + 1) }, 1_000) }
+                    else -> { status = "radio intégrée : DAB pas disponible après 30 s"; Log.w(TAG, status) }
+                }
+            } catch (t: Throwable) { status = "radio intégrée : erreur ${t.javaClass.simpleName}: ${t.message}"; Log.w(TAG, status) }
+        }
     }
 
     private fun run(ctx: Context, early: Boolean) {

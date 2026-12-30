@@ -655,6 +655,8 @@ class Prefs(context: Context) {
     /** Simple home: the pages of its pane on the driver's side (ui.SimplePages' bits) and the one shown at the start. */
     var simplePages by int("simple_pages", 7)
     var simpleStart by int("simple_start", 0)
+    /** Manual choice for the Simple home's middle carousel (#280): "weather" (default) or "car". */
+    var simpleCenterFace by string("simple_center_face", "weather")
     /** Simple home: show heated seats and steering wheel row on the climate card when equipped (default on). */
     var simpleHeating by bool("simple_heating", true)
 
@@ -740,6 +742,9 @@ class Prefs(context: Context) {
 
     /** ADB turned on at each start (once unlocked), as the adbutil app does; off by default. */
     var adbAtStart by bool("adb_at_start", false)
+
+    /** Re-detect a USB phone (CarPlay / Android Auto) plugged in before boot; hidden when MG4Link is installed. */
+    var usbPhoneKick by bool("usb_phone_kick", false)
 
     /** SAIC's offline debug log kept off (SaicLog, #111); on by default, a choice made stays. */
     var saicLogOff: Boolean

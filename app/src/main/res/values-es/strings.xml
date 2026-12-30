@@ -285,6 +285,7 @@
     <string name="vh_aeb">Freno de emerg.</string>
     <string name="vh_tsr">Lectura señales</string>
     <string name="vh_udw">Somnolencia</string>
+    <string name="vh_auto_high_beam">Luces largas auto</string>
     <string name="vh_battery">Batería</string>
     <string name="vh_range">Autonomía</string>
     <string name="vh_avg_cons">Consumo medio</string>
@@ -1029,11 +1030,14 @@
     <string name="sc_adb">ADB</string>
     <string name="st_adb_start">ADB al arrancar</string>
     <string name="st_adb_start_desc">Activa ADB por USB en cada arranque (pone el puerto USB-C en modo dispositivo y desactiva los accesorios USB-C mientras esté activo). Al desactivarlo se restablece el modo host USB-C.</string>
+    <string name="st_usb_kick">Redetectar teléfono USB al arrancar</string>
+    <string name="st_usb_kick_desc">Reinicia un teléfono CarPlay o Android Auto ya conectado al arrancar si no hay sesión activa, sin tener que volver a enchufar el cable. Se ignora con ADB por USB activo.</string>
     <string name="sc_lights_off">Luces apagadas</string>
     <string name="sc_lights_needed">Enciende las luces (Auto o cruce)</string>
     <string name="sc_lane">Mantenimiento de carril</string>
     <string name="sc_fcw">Alerta de colisión</string>
     <string name="sc_udw">Alerta de somnolencia</string>
+    <string name="sc_auto_high_beam">Luces largas automáticas</string>
     <string name="sc_all_off">Apagar todo</string>
     <string name="sc_close">Cerrar</string>
     <string name="tu_cards_3">Ventana separada: un doble toque la devuelve a su sitio; pulsación larga › Mover / cambiar tamaño, y luego Aceptar.</string>

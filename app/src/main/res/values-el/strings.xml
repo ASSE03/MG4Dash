@@ -285,6 +285,7 @@
     <string name="vh_aeb">Φρένο ανάγκης</string>
     <string name="vh_tsr">Σήματα</string>
     <string name="vh_udw">Κόπωση</string>
+    <string name="vh_auto_high_beam">Αυτόμ. μεγάλα</string>
     <string name="vh_battery">Μπαταρία</string>
     <string name="vh_range">Αυτονομία</string>
     <string name="vh_avg_cons">Μέση κατανάλωση</string>
@@ -1029,11 +1030,14 @@
     <string name="sc_adb">ADB</string>
     <string name="st_adb_start">ADB κατά την εκκίνηση</string>
     <string name="st_adb_start_desc">Ενεργοποιεί το ADB μέσω USB σε κάθε εκκίνηση (θέτει τη θύρα USB-C σε λειτουργία συσκευής, απενεργοποιώντας τα αξεσουάρ USB-C όσο είναι ενεργό). Η απενεργοποίηση επαναφέρει τη λειτουργία host USB-C.</string>
+    <string name="st_usb_kick">Επανανίχνευση τηλεφώνου USB στην εκκίνηση</string>
+    <string name="st_usb_kick_desc">Επαναφέρει ένα ήδη συνδεδεμένο τηλέφωνο CarPlay ή Android Auto κατά την εκκίνηση όταν δεν υπάρχει ενεργή συνεδρία, ώστε να μη χρειάζεται επανασύνδεση του καλωδίου. Αγνοείται όσο είναι ενεργό το ADB μέσω USB.</string>
     <string name="sc_lights_off">Φώτα σβηστά</string>
     <string name="sc_lights_needed">Ανάψτε τα φώτα (Auto ή μεσαία σκάλα)</string>
     <string name="sc_lane">Διατήρηση λωρίδας</string>
     <string name="sc_fcw">Προειδοποίηση σύγκρουσης</string>
     <string name="sc_udw">Προειδοποίηση υπνηλίας</string>
+    <string name="sc_auto_high_beam">Αυτόματα μεγάλα φώτα</string>
     <string name="sc_all_off">Απενεργοποίηση όλων</string>
     <string name="sc_close">Κλείσιμο</string>
     <string name="tu_cards_3">Αποσπασμένο παράθυρο: ένα διπλό πάτημα το επαναφέρει· παρατεταμένο πάτημα › Μετακίνηση / αλλαγή μεγέθους, έπειτα OK.</string>

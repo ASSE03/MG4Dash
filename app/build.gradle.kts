@@ -15,8 +15,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 38602
-        versionName = "1.9.3-fork.2"
+        versionCode = 38701
+        versionName = "2.0.0-beta1-fork.1"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -73,16 +73,23 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // The screenshot renders build many home screens: more than the default 512 MB
+        // The screenshot renders and full Robolectric suite require 2 GB per worker JVM (1280 MB risks OOM)
         unitTests.all {
             it.maxHeapSize = "2g"
             // The embedded APKs' versions are checked (EmbeddedApksTest): a new one reruns the tests
             it.inputs.dir("src/car/assets")
-            // The suite keeps memory from test to test: 2 GB filled up at 80 classes on CI (OOM in Robolectric)
+            // The suite keeps memory from test to test: recycle worker JVMs periodically to avoid Robolectric OOM
             it.forkEvery = 35L
-            // Several classes at once: half the cores, as far as the free memory allows (about 1.5 GB each)
+            // Parallel workers: optional -PtestForks=N override; 2 forks x 2 GB on a 16 GB PC (total/6 GB, max 3),
+            // conservative 1..2 forks on 7 GB CI runners to guarantee zero OOM.
             val os = ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean
-            it.maxParallelForks = minOf(os.availableProcessors / 2, (os.freeMemorySize / 1_500_000_000L).toInt()).coerceAtLeast(1)
+            val ci = System.getenv("CI")?.equals("true", ignoreCase = true) == true
+            val overrideForks = (project.findProperty("testForks") as? String)?.toIntOrNull()
+            it.maxParallelForks = overrideForks?.coerceAtLeast(1) ?: if (ci) {
+                minOf(2, (os.freeMemorySize / 2_500_000_000L).toInt()).coerceAtLeast(1)
+            } else {
+                (os.totalMemorySize / 6_000_000_000L).toInt().coerceIn(1, minOf(3, (os.availableProcessors / 2).coerceAtLeast(1)))
+            }
             // The pictures the checks also save (Pictures.kt)
             it.systemProperty("mg4dash.pictures", (project.hasProperty("pictures") || project.hasProperty("allTests")).toString())
             // No test asks a real site (the lyrics of a test song…): a proxy that is not there; Robolectric's own downloads pass
@@ -105,6 +112,7 @@ android {
 }
 
 dependencies {
+    compileOnly(project(":radio-stubs"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

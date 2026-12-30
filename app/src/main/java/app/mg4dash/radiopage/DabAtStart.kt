@@ -20,7 +20,7 @@ object DabAtStart {
 
     /** [early] : appelé dès que la séquence de démarrage passe sur la radio (fork.6 : FM entendue 7 s sinon). */
     fun startupOver(context: Context, source: String?, early: Boolean = false) {
-        if (done || !Fork.DAB_AT_START || BuildConfig.MOCK) return
+        if (done || !Fork.DAB_AT_START || BuildConfig.MOCK || app.mg4dash.radio.RadioEngine.isTunerActive()) return   // le pont radio de MG4Dash gère sa propre bande
         if (early && source != Saic68Media.KEY_RADIO) return
         done = true
         if (source != Saic68Media.KEY_RADIO) { status = "démarrage sur $source : rien à faire"; return }

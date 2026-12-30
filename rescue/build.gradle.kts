@@ -8,13 +8,15 @@ plugins {
 android {
     namespace = "app.mg4dash.rescue"
     compileSdk = 34
+    // Java only: no Kotlin library in the APK (2.3 MB, added by the Android plugin otherwise)
+    enableKotlin = false
 
     defaultConfig {
         applicationId = "app.mg4dash.rescue"
         minSdk = 28
         targetSdk = 28
-        versionCode = 26
-        versionName = "1.22"
+        versionCode = 27
+        versionName = "1.23"
     }
 
     buildTypes {
@@ -56,8 +58,3 @@ tasks.withType<Test>().configureEach {
 }
 
 apply(from = rootProject.file("gradle/robolectric-offline.gradle.kts"))
-
-// Plain Java: the Kotlin library the build tools add on their own (AGP 9) is kept out of the APK (2.3 MB instead of 37 KB)
-configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
-    exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
-}

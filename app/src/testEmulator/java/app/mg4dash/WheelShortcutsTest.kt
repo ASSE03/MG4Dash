@@ -134,8 +134,8 @@ class WheelShortcutsTest {
     @Test fun noFunctionByFirmware() {
         for (gen in Firmware.Gen.values()) {
             val none = when (gen) {
-                Firmware.Gen.SWI69, Firmware.Gen.SWI131, Firmware.Gen.SWI132, Firmware.Gen.SWI173 -> -1
-                Firmware.Gen.SWI68, Firmware.Gen.SWI133, Firmware.Gen.SWI165 -> 1
+                Firmware.Gen.SWI69, Firmware.Gen.SWI131, Firmware.Gen.SWI132, Firmware.Gen.SWI173, Firmware.Gen.SWI86 -> -1
+                Firmware.Gen.SWI68, Firmware.Gen.SWI133, Firmware.Gen.SWI165, Firmware.Gen.DBI68 -> 1
                 else -> null
             }
             assertEquals("$gen", none, WheelNative.carValue(WheelNative.NONE, gen))
@@ -278,5 +278,31 @@ class WheelShortcutsTest {
         } finally {
             WheelShortcuts.topApp = prev
         }
+    }
+
+    @Test fun profileNextCyclesWrapsAndSurvivesForgetAndSingleProfile() {
+        assertEquals(c.getString(R.string.wh_profile_next), WheelShortcuts.label(c, WheelShortcuts.PROFILE_NEXT))
+        assertTrue(WheelShortcuts.runs(WheelShortcuts.PROFILE_NEXT, popupShown = true))
+
+        // Single profile: no crash, keeps current active
+        val only = Profiles.current(c)
+        WheelShortcuts.run(c, WheelShortcuts.PROFILE_NEXT)
+        assertEquals(only.id, Profiles.current(c).id)
+
+        // Three profiles: cycles A -> B -> C -> A
+        val b = Profiles.create(c, "Driver B", false).first!!
+        val p3 = Profiles.create(c, "Driver C", false).first!!
+        assertEquals(only.id, Profiles.current(c).id)
+        WheelShortcuts.run(c, WheelShortcuts.PROFILE_NEXT)
+        assertEquals(b.id, Profiles.current(c).id)
+        WheelShortcuts.run(c, WheelShortcuts.PROFILE_NEXT)
+        assertEquals(p3.id, Profiles.current(c).id)
+        WheelShortcuts.run(c, WheelShortcuts.PROFILE_NEXT)
+        assertEquals(only.id, Profiles.current(c).id)
+
+        // forgetProfile must NOT clear a star bound to PROFILE_NEXT
+        WheelShortcuts.set(c, WheelSide.RIGHT, WheelPress.SHORT, WheelShortcuts.PROFILE_NEXT)
+        WheelShortcuts.forgetProfile(c, b.id)
+        assertEquals(WheelShortcuts.PROFILE_NEXT, WheelShortcuts.action(c, WheelSide.RIGHT, WheelPress.SHORT))
     }
 }

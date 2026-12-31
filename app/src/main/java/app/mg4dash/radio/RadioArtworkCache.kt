@@ -23,7 +23,9 @@ internal class RadioArtworkCache(
     private val onArtUpdated: () -> Unit,
 ) {
     private val dabSlides = LruCache<Long, Pair<Bitmap, Long>>(12)
-    private val dabLogosMem = LruCache<Long, Bitmap>(64)
+    private val dabLogosMem = object : LruCache<Long, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: Long, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
+    }
     private val dabLogosNegative = ConcurrentHashMap.newKeySet<Long>()
     private val dabLogosLoading = ConcurrentHashMap.newKeySet<Long>()
     private val logoIo = Executors.newSingleThreadExecutor { r ->
@@ -45,14 +47,15 @@ internal class RadioArtworkCache(
     fun onDabLogo(serviceId: Long, ensembleId: Int, buffer: ByteArray) {
         storeProvider().saveDabLogo(serviceId, ensembleId, buffer)
         dabLogosNegative.remove(serviceId)
-        BitmapFactory.decodeByteArray(buffer, 0, buffer.size)?.let {
+        decodeBounded(buffer)?.let {
             dabLogosMem.put(serviceId, it)
             artRev++
         }
     }
 
     fun onDabSlideshow(serviceId: Long, bitmap: Bitmap) {
-        dabSlides.put(serviceId, bitmap to SystemClock.elapsedRealtime())
+        val normalized = RadioLogoHelper.cropUniformSideBars(bitmap)
+        dabSlides.put(serviceId, normalized to SystemClock.elapsedRealtime())
         artRev++
     }
 
@@ -64,9 +67,7 @@ internal class RadioArtworkCache(
             logoIo.execute {
                 try {
                     val bytes = storeProvider().getDabLogo(serviceId)
-                    val bmp = bytes?.takeIf { it.isNotEmpty() }?.let {
-                        BitmapFactory.decodeByteArray(it, 0, it.size)
-                    }
+                    val bmp = bytes?.takeIf { it.isNotEmpty() }?.let { decodeBounded(it) }
                     if (bmp != null) {
                         dabLogosMem.put(serviceId, bmp)
                         main.post {
@@ -90,15 +91,9 @@ internal class RadioArtworkCache(
     fun tileLogo(targetBand: Int, khz: Int, serviceId: Long, name: String): Pair<Bitmap, Boolean>? {
         val logos = logosProvider()
         return if (targetBand == RadioBands.DAB) {
-            val slide = dabSlides.get(serviceId)?.first?.takeUnless { it.isRecycled }
-            val fmLogo = logos.forDab(serviceId, name)
-            val spi = lookupDabSpiLogoAsync(serviceId)
-            when {
-                fmLogo != null -> fmLogo to true
-                spi != null -> spi to true
-                slide != null -> slide to false
-                else -> null
-            }
+            logos.forDab(serviceId, name)?.let { return it to true }
+            lookupDabSpiLogoAsync(serviceId)?.let { return it to true }
+            dabSlides.get(serviceId)?.first?.takeUnless { it.isRecycled }?.let { it to false }
         } else if (targetBand == RadioBands.FM) {
             logos.forChannel(khz)?.let { it to true }
         } else null
@@ -113,25 +108,33 @@ internal class RadioArtworkCache(
         return if (band == RadioBands.DAB) {
             val d = currentDab ?: return null
             val slide = dabSlides.get(d.serviceId)
-            val slideBmp = slide?.first?.takeUnless { it.isRecycled }
             val recentSlide = slide?.takeIf {
                 SystemClock.elapsedRealtime() - it.second < SLIDESHOW_MAX_AGE_MS
             }?.first?.takeUnless { it.isRecycled }
-            val fmLogo = logos.forDab(d.serviceId, d.serviceName)
-            val spi = lookupDabSpiLogoAsync(d.serviceId)
-            when {
-                recentSlide != null -> recentSlide to false
-                fmLogo != null -> fmLogo to true
-                spi != null -> spi to true
-                slideBmp != null -> slideBmp to false
-                else -> null
-            }
+            if (recentSlide != null) return recentSlide to false
+            logos.forDab(d.serviceId, d.serviceName)?.let { return it to true }
+            lookupDabSpiLogoAsync(d.serviceId)?.let { return it to true }
+            slide?.first?.takeUnless { it.isRecycled }?.let { it to false }
         } else if (band == RadioBands.FM) {
             logos.forChannel(currentFmKhz)?.let { it to true }
         } else null
     }
 
+    private fun decodeBounded(bytes: ByteArray): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > SPI_LOGO_MAX_PX * 2 || bounds.outHeight / sample > SPI_LOGO_MAX_PX * 2) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    } catch (_: Throwable) {
+        null
+    }
+
     companion object {
         const val SLIDESHOW_MAX_AGE_MS = 5L * 60L * 1000L
+        private const val SPI_LOGO_MAX_PX = 192
     }
 }

@@ -24,7 +24,7 @@ object Profiles {
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
         "climate_layout", "phone_layout", "energy_layout", "vehicle_layout", "radio_layout",
-        "home_style", "simple_pages", "simple_start", "simple_center_face", "simple_heating", "simple_gauge_tab_driver", "simple_gauge_tab_other", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
+        "home_style", "simple_pages", "simple_start", "simple_show_car", "simple_heating", "simple_gauge_tab_driver", "simple_gauge_tab_other", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
         "theme_mode", "theme_bg", "theme_accent", "theme_style", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
@@ -70,7 +70,7 @@ object Profiles {
         // The shortcuts menu itself (MG's fog button), its aids memory
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode", "towing_tile",
         // The system: updates, ADB, maintenance mode, Settings' tab, the option of the drive mode per profile
-        "update_auto", "update_beta", "update_skipped", "upd_checked_at", "upd_new_app", "upd_new_rd", "upd_new_aa", "radio_dash_pending", "radio_dash_version",
+        "update_auto", "update_beta", "update_skipped", "upd_checked_at", "upd_new_app", "upd_new_rd", "upd_new_aa", "upd_new_play", "radio_dash_pending", "radio_dash_version",
         "adb_at_start", "usb_phone_kick", "saic_log_off", "log_full", "climate_at_start", "climate_restore", "valet_mode", "valet_auto", "settings_tab", "settings_tabs_v2", "settings_tabs_v3", "settings_tabs_v4", "settings_tabs_v5", "settings_tabs_v6", "app_language", "diag_mode", "radar_prepared_at", "defaults_v1", "fell_back", "stock_home", "alive_at",
         "warmup_boot", "conn_migrated", "connection_icons", "connection_off", "last_night", "profiles_drive", "mock_offline",
         // The settings backup's two options (#129)

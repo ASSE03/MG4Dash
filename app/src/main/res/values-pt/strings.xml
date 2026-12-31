@@ -1837,6 +1837,8 @@
     <string name="st_bar_simple">No Épuré, a barra é larga do lado do condutor: na parte inferior ocuparia muito espaço nas colunas.</string>
     <string name="sh_pane">Painel esquerdo</string>
     <string name="sh_pane_right">Painel direito</string>
+    <string name="sh_car_under_weather">Carro sob a meteorologia</string>
+    <string name="sh_car_under_weather_desc">Mostrar o carro e a pressão dos pneus abaixo da meteorologia</string>
     <string name="sh_pages">As suas páginas, lado do condutor</string>
     <string name="sh_climate_sub">Temperatura, ventilação, bancos e volante</string>
     <string name="sh_driving_sub">Modo de condução, regeneração, manutenção de faixa</string>
@@ -2003,6 +2005,14 @@
     <string name="rd_info_cluster_art">Mostra o logótipo ou a capa da estação na página multimédia do painel de instrumentos enquanto o rádio tem o foco de áudio. Cede lugar a outras aplicações (MG4Link, MG4 Control).</string>
     <string name="rd_info_cluster_fade">Funde suavemente as bordas do cartão no fundo do painel de instrumentos.</string>
     <string name="rd_info_bridge">Substitui o rádio original para que o ecrã inicial, a barra superior e o painel abram e controlem diretamente o rádio integrado. Desativado: o rádio original regressa.</string>
+    <string name="st_play_title">MG4Play (experimental)</string>
+    <string name="st_play_info">Substituto experimental do CarPlay para o MG4, atualmente em pré-lançamento. O feedback dos testadores é muito bem-vindo, pois o programador não dispõe de iPhone para validar tudo.</string>
+    <string name="st_play_available">MG4Play %1$s disponível</string>
+    <string name="st_play_installing">A instalar MG4Play…</string>
+    <string name="st_play_done">MG4Play está instalado. O CarPlay volta a ligar-se sozinho.</string>
+    <string name="st_play_session_warning">O CarPlay para cerca de um minuto durante a instalação.</string>
+    <string name="st_play_no_release">ainda não há pré-lançamento disponível</string>
+    <string name="un_play_what">Remove o MG4Play: o CarPlay original do carro volta após reiniciar o ecrã central (pressão longa em Início cerca de 20 s).</string>
     <string name="st_map_titles">Ocultar títulos de widgets (todos os estilos): %1$s</string>
     <string name="st_media_radio">Multimédia e rádio</string>
     <string name="st_hs_title">WI-FI</string>

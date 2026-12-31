@@ -26,7 +26,9 @@ class FmLogoStore private constructor(context: Context) {
     private val appContext = context.applicationContext ?: context
     private val cacheDir = File(appContext.filesDir, "fm_logos").apply { mkdirs() }
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "mg4-fm-logos").apply { isDaemon = true } }
-    private val memory = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+    private val memory = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 10L).toInt().coerceIn(12 * 1024 * 1024, 24 * 1024 * 1024)
+    ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
     }
     private val piPrefs = appContext.getSharedPreferences("mg4dash_radio", Context.MODE_PRIVATE)
@@ -37,7 +39,10 @@ class FmLogoStore private constructor(context: Context) {
     private val decoding = ConcurrentHashMap.newKeySet<String>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     private val missedAt = ConcurrentHashMap<String, Long>()
+    private val dabKnownPiCache = ConcurrentHashMap<String, Int>()
     @Volatile var stamp: Long = 0L
+        private set
+    @Volatile var resetSeq: Long = 0L
         private set
     @Volatile var onUpdated: (() -> Unit)? = null
 
@@ -98,6 +103,7 @@ class FmLogoStore private constructor(context: Context) {
         memory.evictAll()
         missedAt.clear()
         negativeMem.clear()
+        resetSeq++
         io.execute { rebuildFileIndex() }
     }
 
@@ -123,7 +129,7 @@ class FmLogoStore private constructor(context: Context) {
         private const val REVALIDATE_MS = 30L * 24L * 60L * 60L * 1000L
         private const val RETRY_MISS_MS = 6L * 60L * 60L * 1000L
         private const val MAX_DOWNLOAD_BYTES = 1024 * 1024
-        private const val LOGO_TARGET_PX = 320
+        private const val LOGO_TARGET_PX = 192
         private val EXTS = arrayOf(".png", ".svg", ".jpg", ".webp")
 
         /** ISO-2 country code -> FM-DX ITU folder code (exact parity with MG4Radio FmLogo.java). */
@@ -155,9 +161,14 @@ class FmLogoStore private constructor(context: Context) {
     fun rememberPi(khz: Int, pi: Int) {
         if (khz > 0 && pi > 0) {
             val code = pi and 0xFFFF
-            if (piByFreq.put(khz, code) != code) {
+            val prev = piByFreq.put(khz, code)
+            if (prev != code) {
                 val serialized = piByFreq.entries.joinToString(",") { "${it.key}=${FmLogoBrands.piHex(it.value)}" }
                 piPrefs.edit().putString("rd_fm_pi_map", serialized).apply()
+                if (hasLogo(khz, code) || (prev != null && prev > 0 && hasLogo(khz, prev))) {
+                    stamp = System.currentTimeMillis()
+                    onUpdated?.invoke()
+                }
             }
         }
     }
@@ -171,14 +182,29 @@ class FmLogoStore private constructor(context: Context) {
         return forPi(pi)
     }
 
+    private fun resolveKnownDabPi(name: String): Int {
+        if (name.isEmpty()) return 0
+        dabKnownPiCache[name]?.let { return it }
+        var resolved = FmLogoBrands.knownPi(name) ?: 0
+        if (resolved == 0) {
+            for (prefix in LocalName.prefixes(name)) {
+                val kp = FmLogoBrands.KNOWN_FR_PI[prefix]
+                if (kp != null && kp > 0) {
+                    resolved = kp
+                    break
+                }
+            }
+        }
+        if (dabKnownPiCache.size >= 512) dabKnownPiCache.clear()
+        dabKnownPiCache[name] = resolved
+        return resolved
+    }
+
     fun forDab(serviceId: Long, name: String): Bitmap? {
         val pi = (serviceId and 0xFFFFL).toInt()
         if (pi > 0) forPi(pi)?.let { return it }
-        val known = FmLogoBrands.knownPi(name)
-        if (known != null) forPi(known)?.let { return it }
-        for (prefix in LocalName.prefixes(name)) {
-            FmLogoBrands.knownPi(prefix)?.let { kp -> forPi(kp)?.let { return it } }
-        }
+        val known = resolveKnownDabPi(name)
+        if (known > 0) forPi(known)?.let { return it }
         return null
     }
 
@@ -189,8 +215,7 @@ class FmLogoStore private constructor(context: Context) {
      */
     fun requestDabLogo(serviceId: Long, name: String, countryCode: String) {
         val sidPi = (serviceId and 0xFFFFL).toInt()
-        val known = FmLogoBrands.knownPi(name)
-            ?: LocalName.prefixes(name).firstNotNullOfOrNull { FmLogoBrands.knownPi(it) }
+        val known = resolveKnownDabPi(name).takeIf { it > 0 }
         if (sidPi > 0) {
             requestLogo(sidPi, countryCode, fallbackPi = known?.takeIf { it != sidPi })
         } else if (known != null) {
@@ -296,6 +321,7 @@ class FmLogoStore private constructor(context: Context) {
         synchronized(indexLock) { fileIndex = emptyMap() }
         negativeMem.clear()
         missedAt.clear()
+        resetSeq++
         stamp = System.currentTimeMillis()
         onUpdated?.invoke()
         io.execute {
@@ -390,7 +416,12 @@ class FmLogoStore private constructor(context: Context) {
     private fun decodeFile(f: File): Bitmap? = try {
         val bytes = f.readBytes()
         val ext = if (f.name.endsWith(".svg", ignoreCase = true)) ".svg" else ".png"
-        decodeBytes(bytes, ext)
+        val bmp = decodeBytes(bytes, ext) ?: return null
+        if (bmp.width > LOGO_TARGET_PX || bmp.height > LOGO_TARGET_PX) {
+            val scaled = square(bmp, LOGO_TARGET_PX)
+            if (scaled !== bmp) bmp.recycle()
+            scaled
+        } else bmp
     } catch (_: Throwable) {
         null
     }

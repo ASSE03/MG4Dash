@@ -2,6 +2,35 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 2.0.0-beta7 (2026-12-31)
+
+- **Updates**: added **MG4Play (experimental)** row in Settings › Updates & Uninstall with an info badge explaining it is a pre-release seeking tester feedback. **Update all** now only updates apps that are already installed and never installs missing ones.
+- **Backup (#292)**: charge history sessions (including curves) are now saved and restored when the History option is enabled, without touching any live session in progress.
+- **Radio (#290)**: reduced decoded DAB+ logo size, raised the in-memory logo cache budget and stopped loaded DAB+ tiles from flickering back to initials while scrolling or switching pages.
+- **Radio (#290)**: possible fix for FM scan getting stuck at 87.9 MHz when the tuner reports a frequency change before locking or sends early RDS, plus a retry when a seek stalls.
+- **Home (#273)**: built-in OpenStreetMap and its controls are now hidden behind embedded map apps so they no longer flash during the 5-finger 16:9 flip.
+
+## 2.0.0-beta6 (2026-12-31)
+
+- **Built-in Radio (UI freeze / ANR on large DAB+ lists, #290)**: pre-compiled regexes, added an ASCII fast path and caching for DAB+ logo lookups, coalesced artwork publish bursts, and skipped redundant tile image updates when artwork hasn't changed.
+
+## 2.0.0-beta5 (2026-12-31)
+
+- **Built-in Radio (FM DSP scan, #282)**: ignore repeated placeholder RDS names (e.g. `rockband` on SWI173) when no real RDS name is decoded and show the FM frequency instead; previously saved placeholder names are cleaned up automatically.
+- **Media card (Fixed Android Auto, #282)**: keep a fixed Android Auto source selected when it starts paused instead of falling back to Radio after 6 seconds, until another source plays or you switch manually.
+- **Built-in Radio (DAB+ artwork)**: crop uniform side bars on wide DAB+ slideshow covers to match standalone MG4Radio while keeping full resolution.
+
+## 2.0.0-beta4 (2026-12-30)
+
+- ABRP telemetry: stop sending \att_temp\ since the MG4 infotainment does not expose a real pack temperature (#286)
+- 16:9 home layouts: place the medium side card on top and the small card at the bottom, and add a 5-finger tap to flip the 16:9 card between left and right in place with a slide animation without reloading the embedded app (#273)
+
+## 2.0.0-beta3 (2026-12-30)
+
+- Auto high beams (IHC) added to Driver assistances in the shortcuts menu, the Vehicle page (Full & Simple), and driver profiles — hidden automatically if the car doesn't support it (#283)
+- Media card (Simple & Full): align wide DAB+ slideshow covers to the top above the text and controls with a bottom edge fade
+- Simple Home: full-height weather by default with swipe to Android Auto / guidance when available; optional sober car and tyre pressures view under the weather forecast (off by default, long press the weather or Settings > Home) (#280)
+
 ## 2.0.0-beta2 (2026-12-30)
 
 ## What's new

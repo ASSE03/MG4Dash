@@ -1837,6 +1837,8 @@
     <string name="st_bar_simple">V Jednoduchém je lišta široká na straně řidiče: dole by zabírala sloupcům příliš místa.</string>
     <string name="sh_pane">Levý panel</string>
     <string name="sh_pane_right">Pravý panel</string>
+    <string name="sh_car_under_weather">Auto pod počasím</string>
+    <string name="sh_car_under_weather_desc">Zobrazit auto a tlaky pneumatik pod předpovědí počasí</string>
     <string name="sh_pages">Jeho stránky na straně řidiče</string>
     <string name="sh_climate_sub">Teplota, ventilátor, sedadla a volant</string>
     <string name="sh_driving_sub">Jízdní režim, rekuperace, udržení v pruhu</string>
@@ -2003,6 +2005,14 @@
     <string name="rd_info_cluster_art">Zobrazí logo nebo obrázek stanice na stránce médií přístrojového štítu, dokud má rádio zvukový fokus. Uvolní místo jiným aplikacím (MG4Link, MG4 Control).</string>
     <string name="rd_info_cluster_fade">Jemně prolne okraje karty do pozadí přístrojového štítu.</string>
     <string name="rd_info_bridge">Nahradí původní rádio, aby domovská obrazovka, horní lišta a přístrojový štít přímo otevíraly a ovládaly integrované rádio. Vypnuto: vrátí se původní rádio.</string>
+    <string name="st_play_title">MG4Play (experimentální)</string>
+    <string name="st_play_info">Experimentální náhrada CarPlay pro MG4, aktuálně v předběžné verzi (pre-release). Zpětná vazba testerů je velmi vítána, protože vývojář nemá iPhone k ověření všeho.</string>
+    <string name="st_play_available">MG4Play %1$s k dispozici</string>
+    <string name="st_play_installing">Instalace MG4Play…</string>
+    <string name="st_play_done">MG4Play je nainstalován. CarPlay se znovu připojí sám.</string>
+    <string name="st_play_session_warning">CarPlay se během instalace asi na minutu zastaví.</string>
+    <string name="st_play_no_release">zatím není k dispozici žádná předběžná verze</string>
+    <string name="un_play_what">Odebere MG4Play: původní CarPlay vozu se vrátí po restartu centrální obrazovky (dlouhé stisknutí Domů asi 20 s).</string>
     <string name="st_map_titles">Skrýt názvy widgetů (všechna rozložení): %1$s</string>
     <string name="st_media_radio">Média a rádio</string>
     <string name="st_hs_title">WI-FI</string>

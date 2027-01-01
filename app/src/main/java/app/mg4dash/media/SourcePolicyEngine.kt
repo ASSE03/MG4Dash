@@ -415,11 +415,11 @@ internal class SourcePolicyEngine(
     fun watchProjection(ctx: Context) {
         io.launch {
             while (true) {
-                val s = app.mg4dash.system.Projection.session(ctx).let {
-                    if (it is app.mg4dash.system.Projection.Session.Read && it.target != null &&
-                        app.mg4dash.system.ConnectionToggle.isOff(ctx, it.target.packageName)
-                    ) app.mg4dash.system.Projection.Session.Read(null) else it
-                }
+                val raw = app.mg4dash.system.Projection.session(ctx, publish = false)
+                val s = if (raw is app.mg4dash.system.Projection.Session.Read && raw.target != null &&
+                    app.mg4dash.system.ConnectionToggle.isOff(ctx, raw.target.packageName)
+                ) app.mg4dash.system.Projection.Session.Read(null) else raw
+                app.mg4dash.system.Projection.publish(s)
                 val live = (s as? app.mg4dash.system.Projection.Session.Read)?.let { it.target != null }
                 // Fork ASSE03 (07/12) : coupé, le téléphone perdait son appairage depuis le fork (absent du portage SWI68)
                 if (app.mg4dash.system.Fork.BT_MUSIC_AFTER_PROJECTION && projectionLive == true && live == false) {

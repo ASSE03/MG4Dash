@@ -2,6 +2,27 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 2.0.0-beta12 (2027-01-01)
+
+- **Home / Dock (CarPlay):** when **MG4Play** is installed over stock AllGo CarPlay, tapping the CarPlay button or the CarPlay map tile now opens MG4Play directly even when no phone is connected (so you can access Settings, Connect and Export logs), matching MG4Link's behaviour. Stock AllGo CarPlay still shows the No
+
+## 2.0.0-beta11 (2027-01-01)
+
+- **Radio (#282)**: persisted the DSP placeholder RDS filter (e.g. `RockBand` with no PI code) and re-ran cleanup right after hardware capability detection so manually-tuned frequencies stay cleared across restarts.
+- **Radio (#282)**: on A9 firmwares (e.g. SWI173), FM/AM stations with no RDS name now send the formatted frequency (e.g. `101.4 MHz`) to the instrument cluster without duplicating the frequency on the Home media card.
+
+## 2.0.0-beta10 (2026-12-31)
+
+- **Radio (#294)**: possible fix for stale FM RadioText (and DAB+ DLS) from the previous station reappearing on a different station after a few seconds — the previous text is now tied to its source station (frequency, PI code and brand) so late HAL echoes stay blocked on other stations.
+
+## 2.0.0-beta9 (2026-12-31)
+
+- **Radio (#292)**: the integrated radio bridge is now always enabled on supported firmwares (the disable toggle has been removed and legacy `bridge_on = false` backups are ignored so a restore can no longer lock you back into the stock radio). Maintenance mode and unsupported firmwares are unchanged.
+
+## 2.0.0-beta8 (2026-12-31)
+
+- **Home (CarPlay secondary map tile):** the projection map card (and Simple Home navigation carousel) now automatically switches between **MG4Link** (Android Auto) and **MG4Play** (CarPlay) when a CarPlay session is active, displaying Apple Maps directly inside MG4Dash's home tile (including on single-screen `SWI69` head units). Includes dedicated CarPlay status labels across all 10 languages with zero impact on existing MG4Link tile behaviour.
+
 ## 2.0.0-beta7 (2026-12-31)
 
 - **Updates**: added **MG4Play (experimental)** row in Settings › Updates & Uninstall with an info badge explaining it is a pre-release seeking tester feedback. **Update all** now only updates apps that are already installed and never installs missing ones.

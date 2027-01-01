@@ -1042,6 +1042,58 @@ class IntegratedRadioEngineTest {
         assertEquals("", RadioEngine.state.value.stationName)
         RadioEngine.onProgramChanged(RadioBands.FM, 90100, "RTL", 0xF211, true)
         assertEquals("RTL", RadioEngine.state.value.stationName)
+
+        // #282: placeholder filter persists across RadioEngine restarts and cleans manually-tuned
+        // frequencies even when backend.isDsp flips to true only inside start(listener) (CarRadioTunerBackend boot order)
+        assertEquals("rockband", store.placeholderFmPs)
+        RadioEngine.stop()
+        store.placeholderFmPs = null
+        store.fmChannelKhz = 101400
+        store.setFmName(101400, "RockBand")
+        var lateDspFlag = false
+        val lateDspBackend = object : RadioTunerBackend {
+            override val isMock: Boolean = false
+            override val isDsp: Boolean get() = lateDspFlag
+            override val hasDabModule: Boolean = false
+            override var isMuted: Boolean = false
+            override var hasAudioFocus: Boolean = true
+            override fun start(listener: RadioTunerBackend.Listener) { lateDspFlag = true }
+            override fun stop() {}
+            override fun openBand(band: Int): Boolean = true
+            override fun tuneAnalog(band: Int, frequencyKhz: Int) {}
+            override fun tuneDab(station: DabStation) {}
+            override fun stepAnalog(forward: Boolean) {}
+            override fun seekAnalog(forward: Boolean) {}
+            override fun scanAnalog(forward: Boolean) {}
+            override fun cancelAnalog() {}
+            override fun stepDab(forward: Boolean) {}
+            override fun scanDab(start: Boolean) {}
+            override fun queryDabStationList() {}
+            override fun setDabServiceFollow(enabled: Boolean) {}
+            override fun setDabAnnouncements(flags: Int) {}
+            override fun stopDabAnnouncement() {}
+            override fun setRdsConfig(flags: Int) {}
+            override fun setMute(muted: Boolean) { isMuted = muted }
+            override fun requestAudioFocus(band: Int): Boolean { hasAudioFocus = true; return true }
+            override fun abandonAudioFocus() { hasAudioFocus = false }
+        }
+        RadioEngine.start(ctx, lateDspBackend)
+        assertEquals("Manually-tuned RockBand must be purged at startup once isDsp is detected", "", RadioEngine.state.value.stationName)
+        assertEquals("", store.fmName(101400))
+        RadioEngine.onProgramChanged(RadioBands.FM, 101400, "RockBand", 0, true)
+        assertEquals("", RadioEngine.state.value.stationName)
+        assertEquals("101.4 MHz", RadioEngine.state.value.displayName)
+
+        // #282: A9 bridge publishes formatted frequency when FM has no RDS name; legacy _P keeps blank
+        val unnamedSnap = RadioEngine.state.value
+        assertEquals("101.4 MHz", app.mg4dash.radio.bridge.RadioBridgeService.stationBundleName(unnamedSnap, isA9 = true))
+        assertEquals("", app.mg4dash.radio.bridge.RadioBridgeService.stationBundleName(unnamedSnap, isA9 = false))
+
+        // Named RDS station still publishes its name on both A9 and _P
+        RadioEngine.onProgramChanged(RadioBands.FM, 101400, "HIT FM", 0xE222, true)
+        val namedSnap = RadioEngine.state.value
+        assertEquals("Hit FM", app.mg4dash.radio.bridge.RadioBridgeService.stationBundleName(namedSnap, isA9 = true))
+        assertEquals("Hit FM", app.mg4dash.radio.bridge.RadioBridgeService.stationBundleName(namedSnap, isA9 = false))
     }
 
     @Test fun dabSlideshowCropsUniformSideBarsAndPreservesRealWidescreen() {
@@ -1078,6 +1130,7 @@ class IntegratedRadioEngineTest {
         val ctx = RuntimeEnvironment.getApplication()
         RadioStore.get(ctx).band = RadioBands.FM
         val seeks = mutableListOf<Boolean>()
+        val rdsConfigs = mutableListOf<Int>()
         val backend = object : RadioTunerBackend {
             override val isMock: Boolean = false
             override val isDsp: Boolean = false
@@ -1099,15 +1152,17 @@ class IntegratedRadioEngineTest {
             override fun setDabServiceFollow(enabled: Boolean) {}
             override fun setDabAnnouncements(flags: Int) {}
             override fun stopDabAnnouncement() {}
-            override fun setRdsConfig(flags: Int) {}
+            override fun setRdsConfig(flags: Int) { rdsConfigs.add(flags) }
             override fun setMute(muted: Boolean) { isMuted = muted }
             override fun requestAudioFocus(band: Int): Boolean { hasAudioFocus = true; return true }
             override fun abandonAudioFocus() { hasAudioFocus = false }
         }
         RadioEngine.start(ctx, backend)
         RadioEngine.tuneAnalog(RadioBands.FM, 102700)
+        rdsConfigs.clear()
         RadioEngine.startScan()
         assertTrue(RadioEngine.state.value.scanning)
+        assertTrue("RDS AF must be temporarily disabled during FM scan", rdsConfigs.isNotEmpty() && (rdsConfigs.last() and RdsFlags.AF) == 0)
 
         // Advance past initial 87.5 MHz settle -> first seekAnalog(true) issued
         ShadowLooper.idleMainLooper(500L, TimeUnit.MILLISECONDS)
@@ -1137,12 +1192,144 @@ class IntegratedRadioEngineTest {
         ShadowLooper.idleMainLooper(5_500L, TimeUnit.MILLISECONDS)
         assertEquals("Scan must advance to 3rd seek after 88.5 MHz dwell", 3, seeks.size)
 
+        // #294: delayed callback on seekStartKhz (88.5 MHz) after 2 s when 2 stations are settled must NOT abort scan
+        ShadowLooper.idleMainLooper(2_000L, TimeUnit.MILLISECONDS)
+        RadioEngine.onProgramChanged(RadioBands.FM, 88500, "", 0, isTuned = true)
+        assertTrue("Delayed same-frequency callback after 2 stations must not abort FM scan", RadioEngine.state.value.scanning)
+
         // Narrow-band wraparound back to settled 87.9 MHz where early onRdsMainInfo arrives BEFORE isTuned=true
         ShadowLooper.idleMainLooper(400L, TimeUnit.MILLISECONDS)
         RadioEngine.onProgramChanged(RadioBands.FM, 87900, "", 0, isTuned = false)
         RadioEngine.onRdsMainInfo(87900, "RADIO 1", 0x5201)
         assertFalse("Scan must finish cleanly on narrow-band wraparound via early RDS", RadioEngine.state.value.scanning)
+        assertTrue("RDS AF must be restored after FM scan completes", (rdsConfigs.last() and RdsFlags.AF) != 0)
         assertEquals(2, RadioEngine.state.value.fmStations.size)
         assertEquals(102700, RadioEngine.state.value.frequencyKhz)
+    }
+
+    @Test fun staleFmRtFromPreviousStationBlockedEvenAfter15SecondsOnDifferentStation() {
+        // #294: RNE 1 (88.2 MHz) has RT; switching to Vida FM (94.2 MHz, no RT) must block
+        // RNE 1's buffered HAL RT echo even 15+ seconds after RDS lock on Vida FM.
+        RadioEngine.setBand(RadioBands.FM)
+        RadioEngine.tuneAnalog(RadioBands.FM, 88200)
+        RadioEngine.onRdsMainInfo(88200, "RNE 1", 0xE211)
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Las Tardes En Rne (David Cantero, Marta Solano)", RadioEngine.state.value.radioText)
+
+        // Switch to Vida FM (94.2 MHz) and confirm its RDS PS/PI
+        RadioEngine.tuneAnalog(RadioBands.FM, 94200)
+        assertEquals("", RadioEngine.state.value.radioText)
+        RadioEngine.onRdsMainInfo(94200, "Vida FM", 0xE599)
+
+        // 15 seconds later, SAIC HAL re-emits RNE 1's cached RT buffer -> must STILL be dropped on Vida FM
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(15))
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Stale RT from RNE 1 must never leak onto Vida FM", "", RadioEngine.state.value.radioText)
+
+        // #294: even if hardware AF jump leaves RNE 1's PI (0xE211) on Vida FM, conflicting brand blocks stale RT
+        RadioEngine.onProgramChanged(RadioBands.FM, 94200, "Vida FM", 0xE211, isTuned = true)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(15))
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Conflicting station brand must block stale RT even with stale matching PI", "", RadioEngine.state.value.radioText)
+
+        // Multi-hop switch to a 3rd station with no RT still blocks RNE 1's buffered RT
+        RadioEngine.tuneAnalog(RadioBands.FM, 98100)
+        RadioEngine.onRdsMainInfo(98100, "Local FM", 0xE777)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(15))
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Stale RT from RNE 1 must stay blocked across multi-hop switches", "", RadioEngine.state.value.radioText)
+
+        // Returning to RNE 1 (88.2 MHz) past the grace window accepts RNE 1's RT again
+        RadioEngine.tuneAnalog(RadioBands.FM, 88200)
+        RadioEngine.onRdsMainInfo(88200, "RNE 1", 0xE211)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Las Tardes En Rne (David Cantero, Marta Solano)", RadioEngine.state.value.radioText)
+
+        // Switching to another RNE 1 simulcast frequency (same PI 0xE211) also accepts the same RT past grace
+        RadioEngine.tuneAnalog(RadioBands.FM, 91600)
+        RadioEngine.onRdsMainInfo(91600, "RNE 1", 0xE211)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+        RadioEngine.onRdsText("Las Tardes En Rne (David Cantero, Marta Solano)")
+        assertEquals("Las Tardes En Rne (David Cantero, Marta Solano)", RadioEngine.state.value.radioText)
+
+        // Switching to Vida FM again and receiving Vida FM's own genuine RT is accepted
+        RadioEngine.tuneAnalog(RadioBands.FM, 94200)
+        RadioEngine.onRdsMainInfo(94200, "Vida FM", 0xE599)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+        RadioEngine.onRdsText("Musica sin pausas en Vida FM")
+        assertEquals("Musica sin pausas en Vida FM", RadioEngine.state.value.radioText)
+    }
+
+    @Test fun staleDabDlsFromPreviousServiceBlockedEvenAfter15SecondsOnDifferentService() {
+        // Use a silent non-mock backend (like the real car HAL where new DAB services may send no DLS)
+        RadioEngine.stop()
+        val ctx = RuntimeEnvironment.getApplication()
+        val silentBackend = object : RadioTunerBackend {
+            override val isMock: Boolean = false
+            override val isDsp: Boolean = false
+            override val hasDabModule: Boolean = true
+            override var isMuted: Boolean = false
+            override var hasAudioFocus: Boolean = true
+            override fun start(listener: RadioTunerBackend.Listener) {}
+            override fun stop() {}
+            override fun openBand(band: Int): Boolean = true
+            override fun tuneAnalog(band: Int, frequencyKhz: Int) {}
+            override fun tuneDab(station: DabStation) {}
+            override fun stepAnalog(forward: Boolean) {}
+            override fun seekAnalog(forward: Boolean) {}
+            override fun scanAnalog(forward: Boolean) {}
+            override fun cancelAnalog() {}
+            override fun stepDab(forward: Boolean) {}
+            override fun scanDab(start: Boolean) {}
+            override fun queryDabStationList() {}
+            override fun setDabServiceFollow(enabled: Boolean) {}
+            override fun setDabAnnouncements(flags: Int) {}
+            override fun stopDabAnnouncement() {}
+            override fun setRdsConfig(flags: Int) {}
+            override fun setMute(muted: Boolean) { isMuted = muted }
+            override fun requestAudioFocus(band: Int): Boolean { hasAudioFocus = true; return true }
+            override fun abandonAudioFocus() { hasAudioFocus = false }
+        }
+        RadioEngine.start(ctx, silentBackend)
+        RadioEngine.onDabStationList(mock.mockDabStations)
+        RadioEngine.setBand(RadioBands.DAB)
+        val stA = mock.mockDabStations[0]
+        val stB = mock.mockDabStations[1]
+        val stC = mock.mockDabStations[2]
+        RadioEngine.tuneDab(stA)
+        RadioEngine.onDabMainInfo(stA.frequencyKhz, stA.serviceId, stA.ensembleId, stA.pty)
+        RadioEngine.onDabDlsText("Show on Station A")
+        assertEquals("Show on Station A", RadioEngine.state.value.dabDls)
+
+        // Switch stA -> stB (no DLS)
+        RadioEngine.tuneDab(stB)
+        RadioEngine.onDabMainInfo(stB.frequencyKhz, stB.serviceId, stB.ensembleId, stB.pty)
+        assertEquals("", RadioEngine.state.value.dabDls)
+
+        // 15 seconds later, stale DLS from stA arrives while tuned to stB -> must be dropped
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(15))
+        RadioEngine.onDabDlsText("Show on Station A")
+        assertEquals("Stale DLS from stA must not leak onto stB", "", RadioEngine.state.value.dabDls)
+
+        // Multi-hop stB -> stC (no DLS) -> stale DLS from stA still blocked
+        RadioEngine.tuneDab(stC)
+        RadioEngine.onDabMainInfo(stC.frequencyKhz, stC.serviceId, stC.ensembleId, stC.pty)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(15))
+        RadioEngine.onDabDlsText("Show on Station A")
+        assertEquals("Stale DLS from stA must stay blocked on stC", "", RadioEngine.state.value.dabDls)
+
+        // Returning to stA past grace accepts stA's DLS again
+        RadioEngine.tuneDab(stA)
+        RadioEngine.onDabMainInfo(stA.frequencyKhz, stA.serviceId, stA.ensembleId, stA.pty)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+        RadioEngine.onDabDlsText("Show on Station A")
+        assertEquals("Show on Station A", RadioEngine.state.value.dabDls)
+
+        // Switching to stB and receiving genuine DLS for stB is accepted
+        RadioEngine.tuneDab(stB)
+        RadioEngine.onDabMainInfo(stB.frequencyKhz, stB.serviceId, stB.ensembleId, stB.pty)
+        RadioEngine.onDabDlsText("Show on Station B")
+        assertEquals("Show on Station B", RadioEngine.state.value.dabDls)
     }
 }
